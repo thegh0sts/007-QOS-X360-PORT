@@ -857,6 +857,24 @@ user 0 (as the keyboard/mouse device already was); off = pad N is player N. Not 
   - **Shader refs from the full playthrough (28 Nov 18:00; committed 166a80e, 20:48, 937 KB; `check` not run):** ff_shader_refs.py index on the PC's
     manifest (~4,400 pipelines) with --keep and --cover -> pipelines/415607FF.refs for 0.2.4 (installer ships the
     folder; existing installs rebuild only new shaders). Needs numpy on the PC.
+  - **SMAA works (user A/B screenshots 29 Nov 14:50, Siena market, 4K):** handrail edges smooth like FXAA, textures
+    as sharp as no AA, HUD text crisp (FXAA ragged). Launcher Display "Anti-aliasing": Off / SMAA / FXAA
+    (BOTS_GFX_SMAA=1 for SMAA, 0 otherwise; launcher, not committed). "FXAA (strong)" dropped (user, 14:59): a saved
+    choice becomes FXAA; the renderer still takes BOTS_GFX_FXAA=2. Note: the present pass's FXAA only runs when the
+    render size equals the output size; SMAA runs at any ratio. Left: cost A/B (BOTS_DRAW_PROFILE=1), a
+    cutscene and a dark scene.
+  - **SMAA session 1 (29 Nov 13:10, native 0121-smaa, on the PC; for 0.2.5):** BOTS_GFX_SMAA=1 (high) / low /
+    medium / ultra. present.cpp: InitSmaa (3 pipelines from the reference SMAA.hlsl via SMAA_CUSTOM_SL: every texture
+    a sampler2DArray at layer 0, offsets added to coordinates since the renderer's glslang limits allow no texel
+    offsets; RT metrics push constant; VS parts run in the FS from gl_FragCoord; area/search textures uploaded once)
+    and Smaa(source): edges R8G8 (cleared, luma edge detection discards), weights R8G8B8A8 (cleared; search texture
+    point sampled), blend into A2B10G10R10 that the present pass reads instead of the front buffer; FXAA skipped while
+    on. smaa_data.h: SMAA.hlsl in raw-string pieces < 15 KB (MSVC literal limit) + AreaTex/SearchTex RLE (0 byte +
+    run length) as hex; decoding checked byte-exact in the cloud. All three passes x four presets compiled with
+    glslangValidator using the renderer's resource limits (cloud /tmp/glslang build, renderer.conf). Fails safe:
+    "gfx native: SMAA off: ..." and the plain present. Log "gfx native: SMAA 1x (HIGH preset)". Next: build_native +
+    game build, A/B screenshots vs FXAA and off (same spot: geometry edges, foliage, HUD text), cost with
+    BOTS_DRAW_PROFILE.
   - **To do: SMAA (user, 29 Nov 00:40; start when fresh), est. 1-2 sessions + 1 optional:** SMAA 1x only (T2x needs
     motion vectors, S2x real MSAA). FXAA today is one step inside the present shader (present.cpp kPresentShader,
     BOTS_GFX_FXAA, GLSL compiled at run time with glslang). SMAA = 3 passes (edges RG8, blend weights RGBA8,
@@ -873,6 +891,62 @@ user 0 (as the keyboard/mouse device already was); off = pad N is player N. Not 
     should ask for feedback: do the game's Options switches match the launcher; does Target Snap work with the mouse
     (if not, drop the keyboard switch); and say the launcher's values now replace changes made in the game's Options.
     Single player only (multiplayer has no aim assist hook yet).
+  - **0.2.4 released (GitHub v0.2.4, 29 Nov 12:38).** **0.2.5 queue (user, 14:43):** SMAA (native 0121, once tested),
+    1080p render resolution and black text on selected launcher buttons (both launcher, written after 0.2.4 was
+    published; uncommitted).
+  - **Last save's mission in the launcher (29 Nov 15:15, launcher, on the PC, not committed; for 0.2.5):** the save
+    file (<user data>\<profile>\415607FF\00000001\savegame.svg\savegame.svg) starts with the CoD4 SaveHeader,
+    big-endian: map name at 0x20 (256), build string 0x120, campaign 0x1A0 ("american"), description 0x2E0 ("Start
+    Level Save"), file name 0x3E0, health 0x420, skill 0x424 (g_gameskill 0-3: New Recruit, Field Operative, Agent,
+    007; 0 read from the user's New Recruit? save, to confirm), qtime 0x42C, body size 0x450. The XCONTENT name is
+    always "James Bond Save Game". Map names and titles: the XEX's Live presence table at image 0x4BD80 (0x24
+    stride, context id at +0x20) with the presence strings in each language (siena_rooftops id 0x11 has none: "Siena
+    Rooftops" is its own string). Launcher: read_save_header + MISSIONS / DIFFICULTIES; Saves tab columns Mission,
+    Difficulty, Last saved, Size (Save name and Folder dropped); a bold "Last save: <mission> · <difficulty> ·
+    <date>" line above the status line, refreshed when the launcher regains focus. Strings in launcher_text.py.
+  - **Launcher language buttons (29 Nov 15:25, launcher, on the PC, not committed; for 0.2.5; user: "very nice"):**
+    the header's drop-down is a toggle button group Game | EN | DE | FR | ES | IT (_buttons got a width argument,
+    5 here); "Game" = the old "same". The "Translated by AI" note moved to the right end of the "Last save" line.
+    The installer's first screen still has the drop-down.
+  - **Multiplayer on its own (29 Nov 15:35-15:50, written to the PC, not built or run; for 0.2.5):** launcher footer
+    "Play SP" | "Play MP" (user; was one Play; the Multiplayer tab's note says what Play MP does). Play MP starts
+    qosmp.exe with mp_args + --mp_only=true. mp/src/relaunch_log.cpp: cvar mp_only; leaving multiplayer
+    (sub_82372B60 "default.xex") then skips title_switch::Start, so the launch just ends the process (log "leaving
+    multiplayer started on its own"). A Sys_Error restart keeps the flag (title_switch copies the command line); MP
+    from SP's MULTIPLAYER item never has it. The MP menu's way-back item keeps its text.
+  - **Back from multiplayer skips the whole intro (29 Nov 15:50; works, user 16:19, "works better" than going to the
+    main menu; Play MP / --mp_only works too, logs 15:42/15:49):** src/title_switch.h, MP -> SP
+    adds --no_intro=true (any --no_intro dropped first). src/skip_intro.cpp: --no_intro skips the logo videos (as
+    --skip_intro) and, hooking sub_823D2098 (front end start, picks the first screen), sets com_introPlayed's value
+    (dvar ptr 0x83375324, +12) to 1 first, so the front end opens on Press Start (log "legal screen skipped").
+    Check: after coming back, loading a save and the profile settings still work (the legal screen's exit runs
+    xsigninandselsavelegal / updatedvarsfromprofile in the movies; Press Start should sign in as after a level).
+    MP's own addresses for later: video start sub_824D4820, cinematic state 0x854FFF78, com_introPlayed ptr
+    0x83A678E4 (MP's Com_Init sets it to 1 unless launch data has a message).
+  - **Launcher translations filled in (29 Nov 16:25; user: the shader cache buttons weren't translated):** a scan of
+    every tr()/note/setting_name/_toggle/_choice/_button_stack string in qos_launcher.py and qos_installer.py against
+    launcher_text.TEXT found 23 without a translation (Clear and rebuild, Save settings, V-sync, Upscaling, Controller
+    vibration, Invert mouse, several notes and messages): all added. The footer status line now says "Play SP or Play
+    MP" (its existing translated key). Rerun that scan after adding strings.
+  - **Launcher wording and layout for the translations (29 Nov 16:25-16:43, launcher_text.py / qos_launcher.py, on
+    the PC, not committed; user: "good"):** "Original" replaced in DE/FR/ES/IT (Standard / Estándar; longer texts
+    reworded: "ursprünglich", "tel quel", "tal cual", "così com'è"); DE Defaults = "Standardwerte" (was
+    "Standard"); Auto in every language (render threads were cut off in ES/IT). Footer buttons sized to their text
+    (padx, no fixed width); "Close launcher when the game starts" moved to the right end of the status line (the
+    translated buttons pushed it off the footer). Watch: the footer's width in Italian.
+  - **Main menu straight after MP: tried, crashed, reverted (29 Nov 16:00, user).** Was: --no_intro_main_menu wrote
+    "cmmainmenu" over the "cmpressstart" string (0x82047DA8, the 2nd argument of the front end start's vtable +72
+    call in sub_823D2098) for that call, then Cbuf_AddText "xsigninandselsave; updatedvarsfromprofile; set
+    ui_reachedIIS 3". Crash (crash-25676, 15:57): exactly the .rdata write: "guest access violation: write of guest
+    0x82047DA8", page 82040000 protect 1 (read-only). Same run confirms --no_intro ("legal screen skipped"), MP -> SP
+    passing --no_intro=true, and --mp_only ("leaving multiplayer started on its own ... closing", 15:42 and 15:49). A
+    retry could unprotect that page for the call (the SDK heap's Protect) rather than drop the idea. Other
+    first-screen cases in sub_823D2098: bool dvar ptr 0x83A1666C (set by sub_8223F178 when nextmap is "credits")
+    and flag 0x83725B80 (sub_822CF3E8, back from an unlock_ map). skip_intro.cpp back to --no_intro only (Press
+    Start). If retried: read the crash first; better to let Press Start open and send it the Accept itself.
+  - **1080p render resolution (29 Nov 13:00, launcher, on the PC, not committed):** BOTS_GFX_RENDER_SCALE=1.5 checked
+    by the user after the 0023/0014/0024/0025/0026 fixes: no problems (the old "whole steps only" note came from Eat
+    Lead's launcher). Launcher render resolutions now 1280x720 / 1920x1080 / 2560x1440 / 3840x2160 (factor 1.5).
   - **Release 0.2.4 prepared (29 Nov 12:35, user: "compile and release as 0.2.4"):** QOS_RELEASE, launcher VERSION
     and GAME_VERSION 0.2.4 (installs rebuild), SDK bundle qos14 (native renderer to 0120, SDK own33), notes
     docs/releases/0.2.4.md (asks for aim assist and DLC removal feedback). The user builds (build_native, game,
