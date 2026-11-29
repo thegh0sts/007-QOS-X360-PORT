@@ -7,8 +7,10 @@ and drawing it with [Skullburglar](https://github.com/nlwstein/skullburglar)'s n
 **No game files are included.** You need your own copy of the Xbox 360 disc. Everything here is our own code, patches,
 tools and art.
 
-**Status: in progress.** The game runs from the title screen through the levels tested so far, at up to 60 FPS.
-Expect bugs; see [HANDOFF.md](HANDOFF.md) for the detailed state of the work.
+**Status: playable, tailored for 60 FPS.** The whole single-player campaign has been played through from start to
+finish at 60 FPS, with the parts of the game that broke above 30 FPS fixed (see
+[Playing at 60 FPS](#playing-at-60-fps)). Bugs can still turn up: please report them. [HANDOFF.md](HANDOFF.md) has the
+detailed state of the work.
 
 ## Features
 
