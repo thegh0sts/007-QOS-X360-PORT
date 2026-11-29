@@ -869,6 +869,14 @@ user 0 (as the keyboard/mouse device already was); off = pad N is player N. Not 
     trace extras, mission 11 cutscene camera (letterbox.cpp), shader refs, README "Playing at 60 FPS", **Skip intro**
     (src/skip_intro.cpp + launcher switch; works, user 00:13) and **DLC Remove / Add back** (dlc_folder.cpp +
     launcher; not tested yet). Not in 0.2.4: ultrawide (parked; widescreen.cpp is inert without --screen_ratio).
+    **Aim assist (launcher Controls) ships in 0.2.4 untested (user, 29 Nov 12:31): players test it.** Release notes
+    should ask for feedback: do the game's Options switches match the launcher; does Target Snap work with the mouse
+    (if not, drop the keyboard switch); and say the launcher's values now replace changes made in the game's Options.
+    Single player only (multiplayer has no aim assist hook yet).
+  - **Release 0.2.4 prepared (29 Nov 12:35, user: "compile and release as 0.2.4"):** QOS_RELEASE, launcher VERSION
+    and GAME_VERSION 0.2.4 (installs rebuild), SDK bundle qos14 (native renderer to 0120, SDK own33), notes
+    docs/releases/0.2.4.md (asks for aim assist and DLC removal feedback). The user builds (build_native, game,
+    installer) and publishes with gh.
   - **Mission 11 cutscene camera with the bars off (28 Nov 15:56, fixed, works, user; for 0.2.4, not committed):**
     after the reception keypad the cutscene showed the wrong camera and Bond out of place: letterbox.cpp held
     r_pipMainMode at 0, but that cutscene frames its shot through the main PIP window. Now the window stays and only
