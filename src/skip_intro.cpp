@@ -15,6 +15,11 @@
 // once (+772 flags 0, +776 0, +777 1), so the next frame stops it as if it had played and the chain moves on (mgm after
 // atvi_treyarch, then Press Start) without a frame of video. Other videos (level intros, cutscenes, the menus'
 // background loops) play as normal.
+//
+// --no_intro (user, 29 Nov: for coming back from multiplayer, which passes it; title_switch.h) skips the legal screen
+// too: com_introPlayed's value (dvar pointer 0x83375324, bool at +12) is set to 1 before sub_823D2098 picks the first
+// screen, so the front end opens on Press Start, and the logo videos are skipped as with --skip_intro (leaving the
+// legal screen is what starts them, so they shouldn't come; skipped anyway in case).
 
 #include "generated/default/qos_pch.h"
 
@@ -28,10 +33,17 @@
 REXCVAR_DEFINE_BOOL(skip_intro, false, "Game",
                     "Skip the intro's logo videos (Activision, Treyarch, MGM); the legal screen stays");
 
+REXCVAR_DEFINE_BOOL(no_intro, false, "Game",
+                    "Skip the whole intro, legal screen included (set when coming back from multiplayer)");
+
 REX_EXTERN(__imp__sub_82566580);  // start a video (r3 name)
+REX_EXTERN(__imp__sub_823D2098);  // front end start: picks the first screen
 
 namespace {
 constexpr uint32_t kCinematic = 0x841E56A0;  // +256 name (256 bytes), +776 start requested, +777 ended
+constexpr uint32_t kIntroPlayedDvar = 0x83375324;  // com_introPlayed's dvar pointer; bool value at +12
+
+uint32_t LoadBE32(const uint8_t* p) { return uint32_t(p[0]) << 24 | uint32_t(p[1]) << 16 | uint32_t(p[2]) << 8 | p[3]; }
 
 bool IsIntroLogo(const char* name) {
   std::string n(name);
@@ -42,7 +54,7 @@ bool IsIntroLogo(const char* name) {
 
 extern "C" REX_FUNC(sub_82566580) {
   const uint32_t name_address = ctx.r3.u32;
-  if (!REXCVAR_GET(skip_intro) || !name_address) {
+  if (!(REXCVAR_GET(skip_intro) || REXCVAR_GET(no_intro)) || !name_address) {
     __imp__sub_82566580(ctx, base);
     return;
   }
@@ -59,4 +71,15 @@ extern "C" REX_FUNC(sub_82566580) {
   state[776] = 0;
   state[777] = 1;
   REXLOG_INFO("skip intro: {} skipped", name);
+}
+
+extern "C" REX_FUNC(sub_823D2098) {
+  if (REXCVAR_GET(no_intro)) {
+    const uint32_t dvar = LoadBE32(base + kIntroPlayedDvar);
+    if (dvar && !base[dvar + 12]) {
+      base[dvar + 12] = 1;
+      REXLOG_INFO("skip intro: legal screen skipped (--no_intro)");
+    }
+  }
+  __imp__sub_823D2098(ctx, base);
 }

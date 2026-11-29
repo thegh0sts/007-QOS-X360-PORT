@@ -11,7 +11,9 @@
 // parsing keeps unknown --name=value), with these changes:
 //  - to multiplayer: --mp_extra_args's text added (the launcher puts the gamertag and XUID there: single player
 //    doesn't take them, the SDK's profile folder is named after the gamertag), log game.log -> game_mp.log;
-//  - to single player: --user_gamertag / --user_xuid dropped, game_mp.log -> game.log.
+//  - to single player: --user_gamertag / --user_xuid dropped, game_mp.log -> game.log, and --no_intro=true (user,
+//    29 Nov): coming back from multiplayer skips the whole intro, legal screen and logo videos (src/skip_intro.cpp),
+//    straight to Press Start.
 // Header-only, included by one .cpp in each program.
 
 #pragma once
@@ -134,7 +136,8 @@ inline bool Start(bool to_multiplayer, bool relaunch, const std::string& mp_extr
   std::wstring args;
   for (auto& a : RawArgs(OwnArgs())) {
     const std::wstring_view bare = std::wstring_view(a).substr(a.starts_with(L'"') ? 1 : 0);
-    if (!relaunch && !to_multiplayer && (bare.starts_with(L"--user_gamertag") || bare.starts_with(L"--user_xuid"))) {
+    if (!relaunch && !to_multiplayer && (bare.starts_with(L"--user_gamertag") || bare.starts_with(L"--user_xuid") ||
+                                         bare.starts_with(L"--no_intro"))) {
       continue;
     }
     if (!args.empty()) args += L' ';
@@ -146,6 +149,7 @@ inline bool Start(bool to_multiplayer, bool relaunch, const std::string& mp_extr
       if (!mp_extra_args.empty()) args += L' ' + Widen(mp_extra_args);
     } else {
       ReplaceAll(args, L"\\game_mp.log", L"\\game.log");
+      args += L" --no_intro=true";
     }
   }
 

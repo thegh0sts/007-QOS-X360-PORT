@@ -34,6 +34,12 @@
 REXCVAR_DEFINE_STRING(test_sys_error, "", "Game",
                       "Test: raise a Sys_Error with this text about 10 s after start (not in the restarted copy)");
 
+// The launcher's Play multiplayer passes it (user, 29 Nov): multiplayer started on its own closes when it's left,
+// instead of starting single player. A Sys_Error restart keeps it (title_switch passes this command line on);
+// multiplayer started from single player's MULTIPLAYER item never has it (single player's command line doesn't).
+REXCVAR_DEFINE_BOOL(mp_only, false, "Game",
+                    "Multiplayer started on its own: leaving it closes the game instead of starting single player");
+
 REX_EXTERN(__imp__sub_82372B60);  // launch title (name, flags)
 REX_EXTERN(sub_822E14E0);         // Sys_Error(format, ...)
 
@@ -85,7 +91,12 @@ extern "C" REX_FUNC(sub_82372B60) {
     PassLaunchData();
     qos::title_switch::Start(true, true, "");
   } else if (name.find("default.xex") != std::string::npos) {
-    qos::title_switch::Start(false, false, "");
+    if (REXCVAR_GET(mp_only)) {
+      // No single player to start: the launch below ends this process, so the game simply closes.
+      REXLOG_INFO("game relaunch: leaving multiplayer started on its own (--mp_only), closing the game");
+    } else {
+      qos::title_switch::Start(false, false, "");
+    }
   }
   __imp__sub_82372B60(ctx, base);
 }
