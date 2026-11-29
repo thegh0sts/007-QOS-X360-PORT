@@ -61,17 +61,18 @@ RESOLUTIONS = ["Original (720p)", "1080p", "1440p", "4K"]
 RES_FLAG = {"1080p": "1080p", "1440p": "1440p", "4K": "4k"}
 RES_SIZE = {"Original (720p)": (1280, 720), "1080p": (1920, 1080), "1440p": (2560, 1440), "4K": (3840, 2160)}
 # Render resolution: the size the native renderer draws at (BOTS_GFX_RENDER_SCALE); the game itself draws 1280x720.
-# Whole steps only: at 1.5x (1920x1080) effects that work from exact pixel positions broke (the main menu's model in
-# green and orange stripes, a cutscene all cyan), at 2x they're right (2026-11-19).
-SCALES = ["1280×720 (original)", "2560×1440", "3840×2160 (demanding)"]  # 1.5x not tested in this game yet
-SCALE_FACTOR = {SCALES[0]: 1, SCALES[1]: 2, SCALES[2]: 3}
-AA = ["Off", "FXAA", "FXAA (strong)"]
+# 1.5x (1920x1080) checked in this game on 2026-11-29: no problems (in Eat Lead, where this launcher came from, effects
+# that work from exact pixel positions broke at 1.5x; 007's don't).
+SCALES = ["1280×720 (original)", "1920×1080", "2560×1440", "3840×2160 (demanding)"]
+SCALE_FACTOR = {SCALES[0]: 1, SCALES[1]: 1.5, SCALES[2]: 2, SCALES[3]: 3}
+# SMAA 1x (native 0121, BOTS_GFX_SMAA): smoother edges than no AA without FXAA's blur (A/B 29 Nov).
+AA = ["Off", "SMAA", "FXAA"]  # "FXAA (strong)" dropped in 0.2.5 (saved choice becomes FXAA)
 # How the picture is scaled to the window (the runtime presenter's --present_effect, Vulkan and D3D12 alike): AMD
 # FidelityFX FSR 1 (EASU upscaling + RCAS sharpening) or CAS (sharpening). Spatial only: FSR 2/3 need motion vectors,
 # which the native renderer doesn't make.
 UPSCALING = ["Bilinear (original)", "AMD FSR 1", "AMD CAS (sharpen only)"]
 UPSCALING_EFFECT = {UPSCALING[1]: "fsr", UPSCALING[2]: "cas"}
-FXAA_MODE = {"FXAA": "1", "FXAA (strong)": "2"}
+FXAA_MODE = {"FXAA": "1"}
 TEXTURE_FILTERING = ["Game's own", "Anisotropic 4x", "Anisotropic 8x", "Anisotropic 16x"]
 ANISOTROPY = {TEXTURE_FILTERING[1]: 4, TEXTURE_FILTERING[2]: 8, TEXTURE_FILTERING[3]: 16}
 # --frame_rate (src/fps_unlock.cpp: com_maxfps): the engine times its frames in real milliseconds, so any rate runs at
@@ -286,6 +287,8 @@ def load_settings():
         s["render_threads_auto"] = 1
     if "input_device" not in s or s.get("input_device") not in INPUT_DEVICES:
         s["input_device"] = OLD_PAD_PROMPTS.get(s.get("pad_prompts"), "Auto")
+    if s.get("aa") == "FXAA (strong)":
+        s["aa"] = "FXAA"
     for key, values in (("resolution", RESOLUTIONS), ("render_scale", SCALES), ("aa", AA), ("upscaling", UPSCALING),
                         ("texture_filtering", TEXTURE_FILTERING), ("fps", FPS), ("fps_counter", FPS_COUNTER),
                         ("input_device", INPUT_DEVICES), ("render_threads", RENDER_THREADS),
@@ -430,6 +433,41 @@ def save_display_name(header: Path):
         return None
 
 
+# The single-player levels by the map name a save's header keeps, with their titles: the game's own (its Live
+# presence strings, translated in launcher_text.py; "Siena Rooftops" from its own string).
+MISSIONS = {
+    "whites_estate": "White's Estate", "siena": "Siena", "siena_rooftops": "Siena Rooftops",
+    "operahouse": "Opera House", "sink_hole": "Sink Hole", "shantytown": "Shanty Town",
+    "constructionsite": "Construction Site", "sciencecenter_a": "Science Center Exterior",
+    "sciencecenter_b": "Science Center Interior", "airport": "Airport", "montenegrotrain": "Montenegro Train",
+    "casino": "Casino Royale", "casino_poison": "Casino Poison", "barge": "Barge", "gettler": "Venice",
+    "eco_hotel": "Eco Hotel", "haines_estate": "Haines Estate",
+}
+# g_gameskill 0-3, the names the achievements use.
+DIFFICULTIES = ["New Recruit", "Field Operative", "Agent", "007"]
+
+
+def read_save_header(folder: Path):
+    """The level and difficulty of a saved game: the engine's SaveHeader at the start of the save file
+    (big-endian; map name at 0x20, 256 bytes; skill at 0x424). None for a file that isn't one."""
+    files = [folder / folder.name] + sorted(f for f in folder.iterdir() if f.is_file()) if folder.is_dir() else []
+    for f in files:
+        try:
+            with open(f, "rb") as fh:
+                data = fh.read(0x428)
+        except OSError:
+            continue
+        if len(data) < 0x428:
+            continue
+        mapname = data[0x20:0x120].split(b"\0", 1)[0].decode("ascii", errors="ignore")
+        if not mapname:
+            continue
+        skill = int.from_bytes(data[0x424:0x428], "big")
+        return {"map": mapname, "mission": MISSIONS.get(mapname.lower()),
+                "difficulty": DIFFICULTIES[skill] if 0 <= skill < len(DIFFICULTIES) else None}
+    return None
+
+
 def list_saves(root: Path):
     """The game's saved games: <user data>\\<profile>\\<title id>\\00000001\\<file name>\\, newest first."""
     saves = []
@@ -442,7 +480,7 @@ def list_saves(root: Path):
         modified = max([f.stat().st_mtime for f in files] or [folder.stat().st_mtime])
         header = folder.parent.parent / "Headers" / "00000001" / (folder.name + ".header")
         saves.append({"path": folder, "name": save_display_name(header) or folder.name, "modified": modified,
-                      "size": sum(f.stat().st_size for f in files)})
+                      "size": sum(f.stat().st_size for f in files), "header": read_save_header(folder)})
     return sorted(saves, key=lambda s: s["modified"], reverse=True)
 
 
@@ -663,6 +701,7 @@ def game_env(s):
     env["BOTS_GFX_RENDER_SCALE"] = f"{k:g}"
     if s.get("aa") in FXAA_MODE:
         env["BOTS_GFX_FXAA"] = FXAA_MODE[s["aa"]]
+    env["BOTS_GFX_SMAA"] = "1" if s.get("aa") == "SMAA" else "0"
     aniso = ANISOTROPY.get(s.get("texture_filtering"), 0)
     if aniso:
         env["BOTS_GFX_FORCE_ANISO"] = str(aniso)
@@ -792,18 +831,17 @@ class SettingsView(tk.Frame):
         tk.Label(head, text="PC PORT", font=("Segoe UI", 9), fg=DIM, bg=BG
                  ).pack(side="left", anchor="s", padx=(12, 0), pady=(0, 8))
         choices = ["same"] + list(launcher_text.LANGUAGE_CODES)
-        names = [tr("Same as game")] + [launcher_text.NATIVE_NAMES[c] for c in launcher_text.LANGUAGE_CODES]
         current = self.s.get("launcher_language", "same")
         self.vars["launcher_language"] = tk.StringVar(value=current if current in choices else "same")
-        dropdown(head, BG, names, lambda: choices.index(self.vars["launcher_language"].get()),
-                 lambda i: self._launcher_language(choices[i]), width=16).pack(side="right", anchor="s")
+        # A toggle button group like the settings' (user, 29 Nov): Game (the game's language), then the codes.
+        names = [tr("Game")] + [c.upper() for c in launcher_text.LANGUAGE_CODES]
+        self._buttons(head, BG, names, lambda: choices.index(self.vars["launcher_language"].get()),
+                      lambda i: self._launcher_language(choices[i]), self.vars["launcher_language"],
+                      width=5).pack(side="right", anchor="s")
         tk.Label(head, text=tr("Launcher language"), font=("Segoe UI", 9), fg=DIM, bg=BG
                  ).pack(side="right", anchor="s", padx=(16, 6), pady=(0, 2))
         tk.Label(head, text=tr("Launcher {version}", version=VERSION), font=("Segoe UI", 9), fg=DIM, bg=BG
                  ).pack(side="right", anchor="s", pady=(0, 2))
-        if launcher_text.language() != "en":
-            tk.Label(self, text=tr("Translated by AI, not yet checked by native speakers."), font=("Segoe UI", 8),
-                     fg=DIM, bg=BG).pack(anchor="e", padx=28)
         self.update_line = tk.Frame(self, bg=BG)
         self.update_line.pack(fill="x", padx=28)
         if version_key(built_version(info)) < version_key(GAME_VERSION):
@@ -864,10 +902,10 @@ class SettingsView(tk.Frame):
         self._toggle(box, 0, "fullscreen", "Fullscreen")
         self._choice(box, 1, "resolution", "Output resolution", RESOLUTIONS, ["720p", "1080p", "1440p", "4K"])
         self._choice(box, 2, "render_scale", "Render resolution (sharper, slower)", SCALES,
-                     ["720p", "1440p", "2160p"])
+                     ["720p", "1080p", "1440p", "2160p"])
         note(box, 3, "The game draws at 720p; the render resolution is what the native renderer draws it at. "
                      "Output resolution is the size of the picture on your screen.")
-        self._choice(box, 4, "aa", "Anti-aliasing", AA, ["Off", "FXAA", "FXAA strong"])
+        self._choice(box, 4, "aa", "Anti-aliasing", AA, ["Off", "SMAA", "FXAA"])
         self._choice(box, 5, "upscaling", "Upscaling", UPSCALING, ["Bilinear", "FSR 1", "CAS"])
         note(box, 6, "How the picture is scaled to your screen. FSR 1 upscales with sharper edges than bilinear: "
                      "best with a render resolution below the output (e.g. 1440p on a 4K screen).")
@@ -963,8 +1001,11 @@ class SettingsView(tk.Frame):
         tk.Label(box, text=self.s.get("xuid", ""), font=("Consolas", 10), fg=FG, bg=PANEL).grid(
             row=2, column=1, sticky="w", pady=2)
         note(box, 3, "Your profile's ID, made for this install. The game tells players apart by it.")
-        note(box, 4, "Start multiplayer from MULTIPLAYER on the game's main menu; leaving it returns to single player. "
-                     "System Link over your local network. Display and controller settings are shared with single player.")
+        # Multiplayer on its own (user, 29 Nov): Play MP in the footer passes --mp_only, so leaving it closes the game
+        # (mp/src/relaunch_log.cpp).
+        note(box, 4, "Play MP starts multiplayer on its own; leaving it closes the game. MULTIPLAYER on the game's "
+                     "main menu works too: leaving it then returns to single player. System Link over your local "
+                     "network. Display and controller settings are shared with single player.")
         setting_name(box, 5, "Host addresses (optional)")
         v = self.vars["host_addresses"] = tk.StringVar(value=self.s.get("host_addresses", ""))
         ttk.Entry(box, textvariable=v, width=1).grid(row=5, column=1, sticky="ew", pady=2)
@@ -1042,9 +1083,11 @@ class SettingsView(tk.Frame):
         tree_box = tk.Frame(self.pages["Saves"], bg=PANEL)
         tree_box.pack(fill="both", expand=True, pady=(4, 0))
         self.saves_tree = ttk.Treeview(tree_box, style="Saves.Treeview", show="headings",
-                                       columns=("name", "modified", "size", "folder"))
-        for col, text, width in (("name", "Save", 220), ("modified", "Last saved", 150), ("size", "Size", 70),
-                                 ("folder", "Folder", 160)):
+                                       columns=("name", "difficulty", "modified", "size"))
+        # The mission and difficulty from the save's header (user, 29 Nov): every save has the same name and folder
+        # ("James Bond Save Game", savegame.svg), so those columns told saves apart by nothing.
+        for col, text, width in (("name", "Mission", 220), ("difficulty", "Difficulty", 130),
+                                 ("modified", "Last saved", 150), ("size", "Size", 70)):
             self.saves_tree.heading(col, text=tr(text, "column"), anchor="w")
             self.saves_tree.column(col, width=width, anchor="w", stretch=col == "name")
         bar = SlimScrollbar(tree_box, self.saves_tree.yview, PANEL)
@@ -1075,25 +1118,48 @@ class SettingsView(tk.Frame):
         foot.pack(side="bottom", fill="x", padx=28, pady=18)
         # One Play: multiplayer starts from the game's own MULTIPLAYER item and comes back to single player when
         # it's left (src/title_switch.h), so a separate Play MP would end in single player anyway (user, 25 Nov).
-        tk.Button(foot, text=tr("Play"), width=16, command=self.play, font=("Segoe UI", 13, "bold"), bg=ACCENT,
-                  fg=ON_ACCENT, activebackground=ACCENT_HOVER, activeforeground=ON_ACCENT, bd=0, pady=8
-                  ).pack(side="left")
-        tk.Button(foot, text=tr("Save settings"), width=13, command=self.save, font=("Segoe UI", 12), bd=0, pady=8,
+        # Play SP and Play MP side by side (user, 29 Nov): Play MP starts multiplayer on its own (--mp_only), closing
+        # the game when it's left; single player's MULTIPLAYER item still works as before.
+        for i, (text, cmd) in enumerate(((tr("Play SP"), self.play),
+                                         (tr("Play MP"), lambda: self.play(multiplayer=True)))):
+            # Sized to the text (padx), not a fixed width: the translations are longer ("Giocatore singolo").
+            tk.Button(foot, text=text, command=cmd, font=("Segoe UI", 13, "bold"), bg=ACCENT, padx=22,
+                      fg=ON_ACCENT, activebackground=ACCENT_HOVER, activeforeground=ON_ACCENT, bd=0, pady=8
+                      ).pack(side="left", padx=(0 if i == 0 else 6, 0))
+        # Footer buttons sized to their text (user, 29 Nov: "Save settings" and "Defaults" were cut off in the
+        # translations), not to a fixed width.
+        tk.Button(foot, text=tr("Save settings"), padx=16, command=self.save, font=("Segoe UI", 12), bd=0, pady=8,
                   fg=ACCENT_HOVER, bg="#23272d", activebackground="#2c3039", activeforeground=ACCENT_HOVER,
                   highlightthickness=1, highlightbackground=ACCENT).pack(side="left", padx=(10, 0))
-        tk.Button(foot, text=tr("Quit"), width=10, command=self.quit_launcher, font=("Segoe UI", 12),
+        tk.Button(foot, text=tr("Quit"), padx=16, command=self.quit_launcher, font=("Segoe UI", 12),
                   bd=0, pady=8).pack(side="left", padx=10)
-        tk.Button(foot, text=tr("Defaults"), width=10, command=self.reset, font=("Segoe UI", 11),
+        tk.Button(foot, text=tr("Defaults"), padx=14, command=self.reset, font=("Segoe UI", 11),
                   bd=0, pady=6).pack(side="right")
+        # The status line, with "Close launcher when the game starts" at its right (user, 29 Nov: in the footer the
+        # translated buttons pushed it off). A switch without the Enabled/Disabled word.
+        status_line = tk.Frame(self, bg=BG)
+        status_line.pack(side="bottom", fill="x", padx=28)
         v = self.vars["close_on_play"] = tk.BooleanVar(value=self.s["close_on_play"])
-        # A switch too, without the Enabled/Disabled word: the footer has no room for it.
-        self._slide_switch(foot, v, BG).pack(side="right", padx=(6, 10))
-        tk.Label(foot, text=tr("Close launcher when the game starts"), font=("Segoe UI", 9), fg=DIM, bg=BG
+        self._slide_switch(status_line, v, BG).pack(side="right", padx=(6, 0))
+        tk.Label(status_line, text=tr("Close launcher when the game starts"), font=("Segoe UI", 9), fg=DIM, bg=BG
                  ).pack(side="right")
-
-        self.status = tk.StringVar(value=tr("Settings are saved with Save settings, or when you press Play."))
-        tk.Label(self, textvariable=self.status, font=("Segoe UI", 9), fg=DIM, bg=BG, wraplength=700,
-                 justify="left").pack(side="bottom", anchor="w", padx=28)
+        self.status = tk.StringVar(value=tr("Settings are saved with Save settings, or when you press Play SP or Play MP."))
+        tk.Label(status_line, textvariable=self.status, font=("Segoe UI", 9), fg=DIM, bg=BG, wraplength=430,
+                 justify="left", anchor="w").pack(side="left", fill="x", expand=True)
+        # Where single player carries on (user, 29 Nov): above the status line, from the newest save's header.
+        # The AI translation note shares its line, at the right (user, 29 Nov; was under the header).
+        self.last_save = tk.StringVar(value="")
+        line = tk.Frame(self, bg=BG)
+        line.pack(side="bottom", fill="x", padx=28)
+        tk.Label(line, textvariable=self.last_save, font=("Segoe UI", 9, "bold"), fg=FG, bg=BG,
+                 justify="left").pack(side="left")
+        if launcher_text.language() != "en":
+            tk.Label(line, text=tr("Translated by AI, not yet checked by native speakers."), font=("Segoe UI", 8),
+                     fg=DIM, bg=BG).pack(side="right")
+        self.refresh_last_save()
+        # Again when the launcher comes back to the front, e.g. after a play session with it left open.
+        top = self.winfo_toplevel()
+        top.bind("<FocusIn>", lambda e: self.refresh_last_save() if e.widget is top else None, add="+")
         body.pack(fill="both", expand=True, padx=28, pady=(14, 4))
         self.saved = saved if saved is not None else self._snapshot()
 
@@ -1224,7 +1290,7 @@ class SettingsView(tk.Frame):
         return holder
 
 
-    def _buttons(self, parent, bg, labels, current, choose, var):
+    def _buttons(self, parent, bg, labels, current, choose, var, width=1):
         """A toggle button group: joined buttons, one per label, the current one lit (user, 27 Nov). current() gives
         the lit button's index, choose(i) picks one; redrawn whenever var changes. Click a button, or Left/Right when
         the group has focus (Space moves to the next one)."""
@@ -1234,14 +1300,15 @@ class SettingsView(tk.Frame):
         for i, label in enumerate(labels):
             # The group fills the control column, its buttons sharing it equally (user, 27 Nov).
             holder.columnconfigure(i, weight=1, uniform="buttons")
-            b = tk.Label(holder, text=label, font=("Segoe UI", 9), width=1, pady=2, cursor="hand2")
+            # width: 1 in the settings (the grid stretches the group); more where it sits at its own size.
+            b = tk.Label(holder, text=label, font=("Segoe UI", 9), width=width, pady=2, cursor="hand2")
             b.grid(row=0, column=i, sticky="nsew", padx=(0, 1) if i < len(labels) - 1 else 0)
             buttons.append(b)
 
         def draw(*_):
             lit = current()
             for i, b in enumerate(buttons):
-                b.config(bg=ACCENT if i == lit else "#2a2d35", fg=FG if i == lit else DIM)
+                b.config(bg=ACCENT if i == lit else "#2a2d35", fg=ON_ACCENT if i == lit else DIM)
 
         def pick(i):
             choose(max(0, min(len(buttons) - 1, i)))
@@ -1555,14 +1622,40 @@ class SettingsView(tk.Frame):
         for i, save in enumerate(saves):
             iid = str(i)
             self.save_paths[iid] = save["path"]
+            header = save["header"] or {}
             self.saves_tree.insert("", "end", iid=iid, values=(
-                save["name"], self._date(time.localtime(save["modified"])) +
-                time.strftime("  %H:%M", time.localtime(save["modified"])),
-                tr("{n} KB", n=f"{save['size'] / 1024:.0f}"), save["path"].name))
+                self._mission(save), tr(header["difficulty"]) if header.get("difficulty") else "",
+                self._saved_at(save), tr("{n} KB", n=f"{save['size'] / 1024:.0f}")))
         where = tr("Saves folder: {folder}", folder=root)
         count = (tr("{n} saved game. ", n=1) if len(saves) == 1 else tr("{n} saved games. ", n=len(saves))) if saves \
             else tr("No saved games yet. ")
         self.saves_label.configure(text=count + where + "\n" + tr("Double-click a save to open its folder."))
+        self.refresh_last_save(saves)
+
+    @staticmethod
+    def _mission(save):
+        header = save["header"] or {}
+        if header.get("mission"):
+            return tr(header["mission"])
+        return header.get("map") or save["name"]
+
+    def _saved_at(self, save):
+        t = time.localtime(save["modified"])
+        return self._date(t) + time.strftime("  %H:%M", t)
+
+    def refresh_last_save(self, saves=None):
+        """The footer's line on where single player carries on: the newest save's mission and difficulty."""
+        if saves is None:
+            saves = list_saves(user_data_dir(self.info))
+        save = next((x for x in saves if x["header"]), None)
+        if not save:
+            self.last_save.set("")
+            return
+        parts = [self._mission(save)]
+        if save["header"].get("difficulty"):
+            parts.append(tr(save["header"]["difficulty"]))
+        parts.append(self._saved_at(save))
+        self.last_save.set(tr("Last save: {mission}", mission=" · ".join(parts)))
 
     @staticmethod
     def _date(t):
@@ -1718,7 +1811,8 @@ class SettingsView(tk.Frame):
         if multiplayer:
             log = logs_dir(self.info) / "game_mp.log"
         args = [str(exe), "--game_data_root", str(game)] + \
-            (mp_args(s, screen) if multiplayer else game_args(s, screen) + [mp_extra_arg(s)]) + ["--log_file", str(log)]
+            (mp_args(s, screen) + ["--mp_only=true"] if multiplayer else game_args(s, screen) + [mp_extra_arg(s)]) + \
+            ["--log_file", str(log)]
         try:
             # The working folder is the exe's: the renderer finds its files there (hints\, prompts\, pipelines\).
             start_game(args, exe.parent, game_env(s))

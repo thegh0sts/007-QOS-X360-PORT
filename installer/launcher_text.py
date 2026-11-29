@@ -251,10 +251,10 @@ TEXT = {
         'Resolución de salida',
         'Risoluzione di uscita'),
     'Original (720p)': (
-        'Original (720p)',
-        'Originale (720p)',
-        'Original (720p)',
-        'Originale (720p)'),
+        'Standard (720p)',
+        'Standard (720p)',
+        'Estándar (720p)',
+        'Standard (720p)'),
     '1080p': (
         '1080p',
         '1080p',
@@ -296,10 +296,10 @@ TEXT = {
         'Resolución de renderizado (más nítida, más lenta)',
         'Risoluzione di rendering (più nitida, più lenta)'),
     '1280×720 (original)': (
-        '1280×720 (original)',
-        '1280×720 (originale)',
-        '1280×720 (original)',
-        '1280×720 (originale)'),
+        '1280×720 (Standard)',
+        '1280×720 (standard)',
+        '1280×720 (estándar)',
+        '1280×720 (standard)'),
     '1920×1080 (Xenos: 1440p)': (
         '1920×1080 (Xenos: 1440p)',
         '1920×1080 (Xenos : 1440p)',
@@ -316,10 +316,10 @@ TEXT = {
         '3840×2160 (muy exigente)',
         '3840×2160 (molto impegnativo)'),
     ' (original height)': (
-        ' (Originalhöhe)',
-        " (hauteur d'origine)",
-        ' (altura original)',
-        ' (altezza originale)'),
+        ' (Standardhöhe)',
+        ' (hauteur standard)',
+        ' (altura estándar)',
+        ' (altezza standard)'),
     ' (your screen)': (
         ' (dein Bildschirm)',
         ' (votre écran)',
@@ -336,10 +336,10 @@ TEXT = {
         'Ruta gráfica',
         'Percorso grafico'),
     'Auto (ROV above 720p)': (
-        'Automatisch (ROV über 720p)',
+        'Auto (ROV über 720p)',
         'Auto (ROV au-dessus de 720p)',
-        'Automático (ROV por encima de 720p)',
-        'Automatico (ROV sopra 720p)'),
+        'Auto (ROV por encima de 720p)',
+        'Auto (ROV sopra 720p)'),
     'Render targets (RTV)': (
         'Render-Targets (RTV)',
         'Cibles de rendu (RTV)',
@@ -356,10 +356,10 @@ TEXT = {
         'Filtro de escalado',
         'Filtro di upscaling'),
     'Bilinear (original)': (
-        'Bilinear (original)',
-        "Bilinéaire (d'origine)",
-        'Bilineal (original)',
-        'Bilineare (originale)'),
+        'Bilinear (Standard)',
+        'Bilinéaire (standard)',
+        'Bilineal (estándar)',
+        'Bilineare (standard)'),
     'FSR (sharper 3D, softer text)': (
         'FSR (schärferes 3D, weicherer Text)',
         'FSR (3D plus net, texte plus doux)',
@@ -385,21 +385,16 @@ TEXT = {
         'FXAA',
         'FXAA',
         'FXAA'),
-    'FXAA (strong)': (
-        'FXAA (stark)',
-        'FXAA (fort)',
-        'FXAA (fuerte)',
-        'FXAA (forte)'),
     'Frame rate': (
         'Bildrate',
         "Fréquence d'images",
         'Velocidad de fotogramas',
         'Frequenza fotogrammi'),
     '30 (original)': (
-        '30 (original)',
-        "30 (d'origine)",
-        '30 (original)',
-        '30 (originale)'),
+        '30 (Standard)',
+        '30 (standard)',
+        '30 (estándar)',
+        '30 (standard)'),
     '120 (experimental)': (
         '120 (experimentell)',
         '120 (expérimental)',
@@ -436,10 +431,10 @@ TEXT = {
         'VSync (desactivada: puede haber tearing, puede ir más rápido)',
         'VSync (disattivata: possibile tearing, può essere più veloce)'),
     'Original Xbox 360 frame pacing (slower)': (
-        'Original-Xbox-360-Bildtakt (langsamer)',
-        "Cadence d'images de la Xbox 360 d'origine (plus lente)",
-        'Ritmo de fotogramas original de Xbox 360 (más lento)',
-        'Cadenza fotogrammi originale Xbox 360 (più lenta)'),
+        'Bildtakt der Xbox 360 (langsamer)',
+        "Cadence d'images de la Xbox 360 (plus lente)",
+        'Ritmo de fotogramas de Xbox 360 (más lento)',
+        'Cadenza fotogrammi della Xbox 360 (più lenta)'),
     'Achievement pop-ups': (
         'Erfolgs-Pop-ups',
         'Notifications de succès',
@@ -676,7 +671,7 @@ TEXT = {
         'Salir',
         'Esci'),
     'Defaults': (
-        'Standard',
+        'Standardwerte',
         'Par défaut',
         'Predeterminado',
         'Predefiniti'),
@@ -686,10 +681,10 @@ TEXT = {
         'Cerrar el lanzador al iniciar el juego',
         "Chiudi il launcher all'avvio del gioco"),
     'Experimental options may cause glitches. Set them back to default to restore the original game.': (
-        'Experimentelle Optionen können Fehler verursachen. Setze sie auf Standard zurück, um das Originalspiel wiederherzustellen.',
-        "Les options expérimentales peuvent causer des problèmes. Remettez-les par défaut pour retrouver le jeu d'origine.",
-        'Las opciones experimentales pueden causar fallos. Devuélvelas a sus valores predeterminados para recuperar el juego original.',
-        'Le opzioni sperimentali possono causare problemi. Riportale ai valori predefiniti per ripristinare il gioco originale.'),
+        'Experimentelle Optionen können Fehler verursachen. Setze sie auf Standard zurück, um das ursprüngliche Spiel wiederherzustellen.',
+        'Les options expérimentales peuvent causer des problèmes. Remettez-les par défaut pour retrouver le jeu tel quel.',
+        'Las opciones experimentales pueden causar fallos. Devuélvelas a sus valores predeterminados para recuperar el juego tal cual.',
+        "Le opzioni sperimentali possono causare problemi. Riportale ai valori predefiniti per ripristinare il gioco così com'è."),
     'Settings saved.': (
         'Einstellungen gespeichert.',
         'Paramètres enregistrés.',
@@ -701,10 +696,10 @@ TEXT = {
         'Iniciado con {summary}.',
         'Avviato con {summary}.'),
     'original game config': (
-        'Original-Spielkonfiguration',
-        "configuration d'origine du jeu",
-        'configuración original del juego',
-        'configurazione originale del gioco'),
+        'ursprüngliche Spielkonfiguration',
+        'configuration standard du jeu',
+        'configuración estándar del juego',
+        'configurazione standard del gioco'),
     '{n} config change(s)': (
         '{n} Konfigurationsänderung(en)',
         '{n} modification(s) de configuration',
@@ -1051,10 +1046,10 @@ TEXT = {
         'No se pudieron actualizar los archivos de configuración del juego. ¿Ya está abierto el juego?',
         'Impossibile aggiornare i file di configurazione del gioco. Il gioco è già in esecuzione?'),
     "Couldn't apply the config settings ({error}).\n\nStart the game with its original config instead?": (
-        'Die Konfigurationseinstellungen konnten nicht angewendet werden ({error}).\n\nDas Spiel stattdessen mit seiner Originalkonfiguration starten?',
-        "Impossible d'appliquer les paramètres de configuration ({error}).\n\nLancer le jeu avec sa configuration d'origine à la place ?",
-        'No se pudieron aplicar los ajustes de configuración ({error}).\n\n¿Iniciar el juego con su configuración original?',
-        'Impossibile applicare le impostazioni di configurazione ({error}).\n\nAvviare il gioco con la configurazione originale?'),
+        'Die Konfigurationseinstellungen konnten nicht angewendet werden ({error}).\n\nDas Spiel stattdessen mit seiner ursprünglichen Konfiguration starten?',
+        "Impossible d'appliquer les paramètres de configuration ({error}).\n\nLancer le jeu avec sa configuration standard à la place ?",
+        'No se pudieron aplicar los ajustes de configuración ({error}).\n\n¿Iniciar el juego con su configuración estándar?',
+        'Impossibile applicare le impostazioni di configurazione ({error}).\n\nAvviare il gioco con la configurazione standard?'),
     "Couldn't change the intro movies ({error}). Starting anyway.": (
         'Die Intro-Videos konnten nicht geändert werden ({error}). Starte trotzdem.',
         "Impossible de modifier les vidéos d'introduction ({error}). Lancement quand même.",
@@ -1526,10 +1521,10 @@ TEXT = {
         'Dispositivo de entrada',
         'Dispositivo di input'),
     'Auto': (
-        'Automatisch',
         'Auto',
-        'Automático',
-        'Automatico'),
+        'Auto',
+        'Auto',
+        'Auto'),
     'Xbox controller': (
         'Xbox-Controller',
         'Manette Xbox',
@@ -1546,20 +1541,20 @@ TEXT = {
         'Mando',
         'Controller'),
     'Auto plays with a controller, with Xbox or PlayStation buttons to match the one connected.': (
-        'Automatisch spielt mit einem Controller, mit Xbox- oder PlayStation-Tasten passend zum angeschlossenen.',
+        'Auto spielt mit einem Controller, mit Xbox- oder PlayStation-Tasten passend zum angeschlossenen.',
         "Auto joue avec une manette, avec les boutons Xbox ou PlayStation de la manette branchée.",
-        'Automático juega con un mando, con botones de Xbox o PlayStation según el mando conectado.',
-        'Automatico gioca con un controller, con i tasti Xbox o PlayStation del controller collegato.'),
+        'Auto juega con un mando, con botones de Xbox o PlayStation según el mando conectado.',
+        'Auto gioca con un controller, con i tasti Xbox o PlayStation del controller collegato.'),
     'Render threads': (
         'Render-Threads',
         'Threads de rendu',
         'Hilos de renderizado',
         'Thread di rendering'),
     '1 (original)': (
-        '1 (Original)',
-        '1 (original)',
-        '1 (original)',
-        '1 (originale)'),
+        '1 (Standard)',
+        '1 (standard)',
+        '1 (estándar)',
+        '1 (standard)'),
     '2 records the drawing on a second thread: faster in busy scenes. 3 also copies textures on a third thread, for fewer hitches when areas load. Go back to 1 if the picture flickers or objects go missing.': (
         '2 zeichnet die Befehle in einem zweiten Thread auf: schneller in vollen Szenen. 3 kopiert zusätzlich Texturen in einem dritten Thread, für weniger Ruckler beim Laden von Bereichen. Zurück auf 1, wenn das Bild flackert oder Objekte fehlen.',
         "2 enregistre le rendu sur un deuxième thread : plus rapide dans les scènes chargées. 3 copie aussi les textures sur un troisième thread, pour moins d'à-coups au chargement des zones. Revenez à 1 si l'image scintille ou si des objets disparaissent.",
@@ -1571,10 +1566,10 @@ TEXT = {
         '2 graba el dibujado en un segundo hilo: más rápido en escenas cargadas. 3 también copia las texturas en un tercer hilo, para menos tirones al cargar zonas. 4 copia además los datos cambiantes del juego en un cuarto. Automático elige {n} en este PC. Vuelve a 1 si la imagen parpadea o faltan objetos.',
         "2 registra il disegno su un secondo thread: più veloce nelle scene affollate. 3 copia anche le texture su un terzo thread, per meno scatti quando si caricano le zone. 4 copia inoltre i dati che cambiano del gioco su un quarto. Automatico sceglie {n} su questo PC. Torna a 1 se l'immagine sfarfalla o mancano oggetti."),
     '30 is the original. The game runs at normal speed at any rate, but some scripted moments may misbehave above 30. 90 and 120 are experimental: busy scenes can drop below them, and multiplayer stays at 60.': (
-        '30 ist das Original. Das Spiel läuft bei jeder Bildrate in normaler Geschwindigkeit, aber manche geskripteten Momente können über 30 Probleme machen. 90 und 120 sind experimentell: Volle Szenen können darunter fallen, und der Mehrspielermodus bleibt bei 60.',
-        "30 est l'original. Le jeu tourne à vitesse normale à toutes les cadences, mais certains moments scriptés peuvent mal se comporter au-delà de 30. 90 et 120 sont expérimentaux : les scènes chargées peuvent descendre en dessous, et le multijoueur reste à 60.",
-        '30 es el original. El juego va a velocidad normal a cualquier tasa, pero algunos momentos guionizados pueden fallar por encima de 30. 90 y 120 son experimentales: las escenas cargadas pueden bajar de ahí, y el multijugador se queda en 60.',
-        "30 è l'originale. Il gioco va a velocità normale a qualsiasi frequenza, ma alcuni momenti scriptati possono comportarsi male sopra 30. 90 e 120 sono sperimentali: le scene affollate possono scendere sotto, e il multigiocatore resta a 60."),
+        '30 ist der Standardwert. Das Spiel läuft bei jeder Bildrate in normaler Geschwindigkeit, aber manche geskripteten Momente können über 30 Probleme machen. 90 und 120 sind experimentell: Volle Szenen können darunter fallen, und der Mehrspielermodus bleibt bei 60.',
+        '30 est la valeur standard. Le jeu tourne à vitesse normale à toutes les cadences, mais certains moments scriptés peuvent mal se comporter au-delà de 30. 90 et 120 sont expérimentaux : les scènes chargées peuvent descendre en dessous, et le multijoueur reste à 60.',
+        '30 es el valor estándar. El juego va a velocidad normal a cualquier tasa, pero algunos momentos guionizados pueden fallar por encima de 30. 90 y 120 son experimentales: las escenas cargadas pueden bajar de ahí, y el multijugador se queda en 60.',
+        '30 è il valore standard. Il gioco va a velocità normale a qualsiasi frequenza, ma alcuni momenti scriptati possono comportarsi male sopra 30. 90 e 120 sono sperimentali: le scene affollate possono scendere sotto, e il multigiocatore resta a 60.'),
     'Controller map': (
         'Controller-Belegung',
         'Commandes de la manette',
@@ -1902,7 +1897,7 @@ TEXT = {
     'Enabled': ('Aktiviert', 'Activé', 'Activado', 'Attivato'),
     'Disabled': ('Deaktiviert', 'Désactivé', 'Desactivado', 'Disattivato'),
     'Detail distance': ('Detailentfernung', 'Distance des détails', 'Distancia de detalle', 'Distanza dei dettagli'),
-    'Original': ('Original', 'Original', 'Original', 'Originale'),
+    'Original': ('Standard', 'Standard', 'Estándar', 'Standard'),
     'Far (2x)': ('Weit (2x)', 'Loin (2x)', 'Lejos (2x)', 'Lontano (2x)'),
     'Very far (4x)': ('Sehr weit (4x)', 'Très loin (4x)', 'Muy lejos (4x)', 'Molto lontano (4x)'),
     'Maximum (always detailed)': ('Maximum (immer detailliert)', 'Maximum (toujours détaillé)',
@@ -1921,14 +1916,10 @@ TEXT = {
     'Longer (2x)': ('Weiter (2x)', 'Plus loin (2x)', 'Más lejos (2x)', 'Più lontano (2x)'),
     'Longest (4x)': ('Am weitesten (4x)', 'Le plus loin (4x)', 'Lo más lejos (4x)', 'Il più lontano (4x)'),
     'How far from you outdoor shadows are drawn. Further makes them softer unless the render resolution is raised: 2x looks as sharp as the original with 1440p; 4x stays a little softer even with 2160p.': (
-        'Wie weit entfernt Schatten im Freien gezeichnet werden. Weiter macht sie weicher, außer die Renderauflösung wird '
-        'erhöht: 2x sieht mit 1440p so scharf aus wie das Original; 4x bleibt selbst mit 2160p etwas weicher.',
-        'Jusqu\'à quelle distance les ombres extérieures sont dessinées. Plus loin les rend plus douces, sauf si la '
-        'résolution de rendu est augmentée : 2x est aussi net que l\'original en 1440p ; 4x reste un peu plus doux même en 2160p.',
-        'Hasta qué distancia se dibujan las sombras en exteriores. Más lejos las suaviza, salvo que se suba la '
-        'resolución de renderizado: 2x se ve tan nítido como el original con 1440p; 4x sigue algo más suave incluso con 2160p.',
-        'Fino a che distanza vengono disegnate le ombre all\'aperto. Più lontano le rende più morbide, a meno che la '
-        'risoluzione di rendering non venga alzata: 2x è nitido come l\'originale con 1440p; 4x resta un po\' più morbido anche con 2160p.'),
+        'Wie weit entfernt Schatten im Freien gezeichnet werden. Weiter macht sie weicher, außer die Renderauflösung wird erhöht: 2x sieht mit 1440p so scharf aus wie der Standard; 4x bleibt selbst mit 2160p etwas weicher.',
+        "Jusqu'à quelle distance les ombres extérieures sont dessinées. Plus loin les rend plus douces, sauf si la résolution de rendu est augmentée : 2x est aussi net que le standard en 1440p ; 4x reste un peu plus doux même en 2160p.",
+        'Hasta qué distancia se dibujan las sombras en exteriores. Más lejos las suaviza, salvo que se suba la resolución de renderizado: 2x se ve tan nítido como el estándar con 1440p; 4x sigue algo más suave incluso con 2160p.',
+        "Fino a che distanza vengono disegnate le ombre all'aperto. Più lontano le rende più morbide, a meno che la risoluzione di rendering non venga alzata: 2x è nitido come lo standard con 1440p; 4x resta un po' più morbido anche con 2160p."),
     'Install location': ('Installationsort', "Emplacement d'installation", 'Ubicación de la instalación',
                          'Percorso di installazione'),
     'If the game crashes or misbehaves: the logs show what happened, and a crash report gathers them into one file to send with a bug report.': (
@@ -2011,7 +2002,6 @@ TEXT = {
         '007: Quantum of Solace è un marchio dei rispettivi proprietari. Questo progetto non è affiliato né '
         'approvato da Activision, Treyarch, MGM, Danjaq o Microsoft.'),
     # Toggle button group labels (27 Nov).
-    'FXAA strong': ('FXAA stark', 'FXAA fort', 'FXAA fuerte', 'FXAA forte'),
     'Detailed': ('Detailliert', 'Détaillé', 'Detallado', 'Dettagliato'),
     'Bilinear': ('Bilinear', 'Bilinéaire', 'Bilineal', 'Bilineare'),
     'Max': ('Max', 'Max', 'Máx.', 'Max'),
@@ -2032,10 +2022,10 @@ TEXT = {
         'Activado',
         'Attivato'),
     'Original: the game blurs the view during takedowns. Off: never. On: always.': (
-        'Original: Das Spiel verwischt das Bild bei Takedowns. Aus: nie. An: immer.',
-        'Original : le jeu floute la vue pendant les éliminations. Désactivé : jamais. Activé : toujours.',
-        'Original: el juego desenfoca la vista en los derribos. Desactivado: nunca. Activado: siempre.',
-        'Originale: il gioco sfoca la visuale durante le eliminazioni. Disattivato: mai. Attivato: sempre.'),
+        'Standard: Das Spiel verwischt das Bild bei Takedowns. Aus: nie. An: immer.',
+        'Standard : le jeu floute la vue pendant les éliminations. Désactivé : jamais. Activé : toujours.',
+        'Estándar: el juego desenfoca la vista en los derribos. Desactivado: nunca. Activado: siempre.',
+        'Standard: il gioco sfoca la visuale durante le eliminazioni. Disattivato: mai. Attivato: sempre.'),
     'Damage blur': (
         'Schadensunschärfe',
         'Flou de dégâts',
@@ -2051,4 +2041,253 @@ TEXT = {
         'La lueur autour des lumières et des surfaces claires. Désactivé : pas de lueur ; les rayons de lumière restent.',
         'El resplandor alrededor de luces y superficies brillantes. Desactivado: sin resplandor; los rayos de luz se mantienen.',
         'Il bagliore intorno a luci e superfici chiare. Disattivato: nessun bagliore; i raggi di luce restano.'),
+    # Saves: the mission and difficulty from a save's header. Level and difficulty names are the game's own
+    # (its Live presence and achievement strings).
+    'Mission': (
+        'Mission',
+        'Mission',
+        'Misión',
+        'Missione'),
+    'Difficulty': (
+        'Schwierigkeit',
+        'Difficulté',
+        'Dificultad',
+        'Difficoltà'),
+    'Last save: {mission}': (
+        'Letzter Spielstand: {mission}',
+        'Dernière sauvegarde : {mission}',
+        'Última partida guardada: {mission}',
+        'Ultimo salvataggio: {mission}'),
+    'New Recruit': (
+        'Neuer Rekrut',
+        'Recrue',
+        'Nuevo recluta',
+        'Nuova recluta'),
+    'Field Operative': (
+        'Feldagent',
+        'Agent de terrain',
+        'Agente de campo',
+        'Agente sul campo'),
+    'Agent': (
+        'Agent',
+        'Agent',
+        'Agente',
+        'Agente'),
+    "White's Estate": (
+        'Whites Anwesen',
+        'Demeure de White',
+        'Finca de White',
+        'Tenuta di White'),
+    'Siena': (
+        'Siena',
+        'Sienne',
+        'Siena',
+        'Siena'),
+    'Siena Rooftops': (
+        'Dächer von Siena',
+        'Toits de Sienne',
+        'Tejados de Siena',
+        'Tetti di Siena'),
+    'Opera House': (
+        'Opernhaus',
+        'Opéra',
+        'Casa de la Ópera',
+        "Teatro dell'opera"),
+    'Sink Hole': (
+        'Senke',
+        'Gouffre',
+        'Hundimiento',
+        'Scavo'),
+    'Shanty Town': (
+        'Elendsviertel',
+        'Bidonville',
+        'Poblado chabolista',
+        'Baraccopoli'),
+    'Construction Site': (
+        'Baustelle',
+        'Chantier de construction',
+        'Obras',
+        'Cantiere edile'),
+    'Science Center Exterior': (
+        'Science Center, außen',
+        'Extérieur Musée des Sciences',
+        'Exterior del centro de ciencias',
+        'Centro scientifico (esterno)'),
+    'Science Center Interior': (
+        'Science Center, innen',
+        'Intérieur Musée des Sciences',
+        'Interior del centro de ciencias',
+        'Centro scientifico (interno)'),
+    'Airport': (
+        'Flughafen',
+        'Aéroport',
+        'Aeropuerto',
+        'Aeroporto'),
+    'Montenegro Train': (
+        'Montenegro-Zug',
+        'Train du Monténégro',
+        'Tren de Montenegro',
+        'Treno - Montenegro'),
+    'Casino Royale': (
+        'Casino Royale',
+        'Casino Royale',
+        'Casino Royale',
+        'Casino Royale'),
+    'Casino Poison': (
+        'Casino Poison',
+        'Empoisonnement',
+        'Casino Poison',
+        'Casino Poison'),
+    'Barge': (
+        'Boot',
+        'Barge',
+        'Barcaza',
+        'Chiatta'),
+    'Venice': (
+        'Venedig',
+        'Venise',
+        'Venecia',
+        'Venezia'),
+    'Eco Hotel': (
+        'Eco Hotel',
+        'Eco Hotel',
+        'Hotel Eco',
+        'Eco-albergo'),
+    'Haines Estate': (
+        'Haines Anwesen',
+        'Demeure de Haines',
+        'Finca de Haines',
+        'Tenuta di Haines'),
+    # Multiplayer on its own (29 Nov).
+    "Play MP starts multiplayer on its own; leaving it closes the game. MULTIPLAYER on the game's main menu works too: leaving it then returns to single player. System Link over your local network. Display and controller settings are shared with single player.": (
+        '„Mehrspieler“ startet den Mehrspielermodus allein; beim Verlassen schließt sich das Spiel. MULTIPLAYER im Hauptmenü des Spiels geht auch: beim Verlassen kehrst du dann zum Einzelspieler zurück. System Link über dein lokales Netzwerk. Anzeige- und Controller-Einstellungen gelten auch für den Einzelspieler.',
+        "« Multijoueur » lance le multijoueur seul ; le quitter ferme le jeu. MULTIJOUEUR dans le menu principal du jeu fonctionne aussi : le quitter ramène alors au mode solo. System Link sur votre réseau local. Les réglages d'affichage et de manette sont partagés avec le mode solo.",
+        '«Multijugador» inicia el multijugador por sí solo; al salir se cierra el juego. MULTIJUGADOR en el menú principal del juego también funciona: al salir vuelves al modo un jugador. System Link en tu red local. Los ajustes de pantalla y mando se comparten con el modo un jugador.',
+        '«Multigiocatore» avvia il multigiocatore da solo; uscendo il gioco si chiude. MULTIGIOCATORE nel menu principale del gioco funziona comunque: uscendo si torna al giocatore singolo. System Link sulla rete locale. Le impostazioni di schermo e controller sono condivise con il giocatore singolo.'),
+    # Strings that had no translation (user, 29 Nov: the shader cache buttons; the rest found by a scan).
+    'Clear and rebuild': (
+        'Leeren und neu erstellen',
+        'Vider et reconstruire',
+        'Vaciar y reconstruir',
+        'Svuota e ricrea'),
+    '65 is the original.': (
+        '65 ist der Standardwert.',
+        '65 est la valeur standard.',
+        '65 es el valor estándar.',
+        '65 è il valore standard.'),
+    'Already installed? Locate qos.exe...': (
+        'Schon installiert? qos.exe suchen...',
+        'Déjà installé ? Localiser qos.exe...',
+        '¿Ya instalado? Buscar qos.exe...',
+        'Già installato? Trova qos.exe...'),
+    'Black and white stay as they are.': (
+        'Schwarz und Weiß bleiben, wie sie sind.',
+        'Le noir et le blanc restent tels quels.',
+        'El negro y el blanco no cambian.',
+        'Il nero e il bianco restano invariati.'),
+    'Controller vibration': (
+        'Controller-Vibration',
+        'Vibration de la manette',
+        'Vibración del mando',
+        'Vibrazione del controller'),
+    "Couldn't delete {folder}: {error}\nIs the game still running?": (
+        '{folder} konnte nicht gelöscht werden: {error}\nLäuft das Spiel noch?',
+        'Impossible de supprimer {folder} : {error}\nLe jeu est-il encore lancé ?',
+        'No se pudo eliminar {folder}: {error}\n¿Sigue abierto el juego?',
+        'Impossibile eliminare {folder}: {error}\nIl gioco è ancora in esecuzione?'),
+    'Delete the shader cache? The next start builds it again (a few seconds longer).': (
+        'Shader-Cache löschen? Der nächste Start erstellt ihn neu (ein paar Sekunden länger).',
+        'Supprimer le cache des shaders ? Le prochain démarrage le reconstruit (quelques secondes de plus).',
+        '¿Eliminar la caché de shaders? El próximo inicio la vuelve a crear (unos segundos más).',
+        'Eliminare la cache degli shader? Il prossimo avvio la ricrea (qualche secondo in più).'),
+    'Game started.': (
+        'Spiel gestartet.',
+        'Jeu lancé.',
+        'Juego iniciado.',
+        'Gioco avviato.'),
+    'How the picture is scaled to your screen. FSR 1 upscales with sharper edges than bilinear: best with a render resolution below the output (e.g. 1440p on a 4K screen).': (
+        'Wie das Bild auf deinen Bildschirm skaliert wird. FSR 1 skaliert mit schärferen Kanten als bilinear: am besten mit einer Renderauflösung unter der Ausgabe (z. B. 1440p auf einem 4K-Bildschirm).',
+        "Comment l'image est mise à l'échelle de votre écran. FSR 1 agrandit avec des contours plus nets que le bilinéaire : idéal avec une résolution de rendu inférieure à la sortie (par ex. 1440p sur un écran 4K).",
+        'Cómo se escala la imagen a tu pantalla. FSR 1 escala con bordes más nítidos que el bilineal: mejor con una resolución de renderizado inferior a la de salida (p. ej., 1440p en una pantalla 4K).',
+        "Come l'immagine viene adattata allo schermo. FSR 1 ingrandisce con bordi più nitidi del bilineare: ideale con una risoluzione di rendering inferiore a quella di uscita (es. 1440p su uno schermo 4K)."),
+    'Invert mouse up/down': (
+        'Maus oben/unten umkehren',
+        'Inverser la souris haut/bas',
+        'Invertir ratón arriba/abajo',
+        'Inverti mouse su/giù'),
+    "Keeps floors and walls sharp at an angle. The HUD and text keep the game's own filtering.": (
+        'Hält Böden und Wände auch schräg scharf. HUD und Text behalten die Filterung des Spiels.',
+        'Garde les sols et les murs nets vus en biais. Le HUD et le texte gardent le filtrage du jeu.',
+        'Mantiene nítidos suelos y paredes en ángulo. El HUD y el texto conservan el filtrado del juego.',
+        'Mantiene nitidi pavimenti e pareti visti di sbieco. HUD e testo mantengono il filtro del gioco.'),
+    'Locate qos.exe': (
+        'qos.exe suchen',
+        'Localiser qos.exe',
+        'Buscar qos.exe',
+        'Trova qos.exe'),
+    'Off can smooth heavy scenes at 60 FPS, with some tearing.': (
+        'Aus kann schwere Szenen bei 60 FPS flüssiger machen, mit etwas Tearing.',
+        "Désactivé peut fluidifier les scènes chargées à 60 FPS, avec un peu de déchirement d'image.",
+        'Desactivado puede suavizar escenas exigentes a 60 FPS, con algo de tearing.',
+        "Disattivato può rendere più fluide le scene pesanti a 60 FPS, con un po' di tearing."),
+    "On top of the game's own; raise it if the camera or Bond drifts on his own. 0: the game's alone.": (
+        'Zusätzlich zu der des Spiels; erhöhen, wenn Kamera oder Bond von selbst driften. 0: nur die des Spiels.',
+        'En plus de celle du jeu ; augmentez-la si la caméra ou Bond dérive tout seul. 0 : celle du jeu seule.',
+        'Además de la del juego; súbela si la cámara o Bond se desplazan solos. 0: solo la del juego.',
+        'In aggiunta a quella del gioco; aumentala se la telecamera o Bond si muovono da soli. 0: solo quella del gioco.'),
+    'Save settings': (
+        'Einstellungen speichern',
+        'Enregistrer les réglages',
+        'Guardar ajustes',
+        'Salva impostazioni'),
+    "Shader cache cleared: it's built again at the next start.": (
+        'Shader-Cache geleert: Er wird beim nächsten Start neu erstellt.',
+        'Cache des shaders vidé : il sera reconstruit au prochain démarrage.',
+        'Caché de shaders vaciada: se vuelve a crear en el próximo inicio.',
+        'Cache degli shader svuotata: verrà ricreata al prossimo avvio.'),
+    'The game draws at 720p; the render resolution is what the native renderer draws it at. Output resolution is the size of the picture on your screen.': (
+        'Das Spiel zeichnet in 720p; die Renderauflösung ist die, in der der native Renderer es zeichnet. Die Ausgabeauflösung ist die Größe des Bildes auf deinem Bildschirm.',
+        "Le jeu dessine en 720p ; la résolution de rendu est celle utilisée par le moteur de rendu natif. La résolution de sortie est la taille de l'image à l'écran.",
+        'El juego dibuja a 720p; la resolución de renderizado es la que usa el renderizador nativo. La resolución de salida es el tamaño de la imagen en tu pantalla.',
+        "Il gioco disegna a 720p; la risoluzione di rendering è quella usata dal renderer nativo. La risoluzione di uscita è la dimensione dell'immagine sullo schermo."),
+    "The game's voices, subtitles and text. The achievement names follow it too.": (
+        'Stimmen, Untertitel und Texte des Spiels. Die Erfolgsnamen folgen ihr auch.',
+        'Les voix, sous-titres et textes du jeu. Les noms des succès suivent aussi.',
+        'Las voces, subtítulos y textos del juego. Los nombres de los logros también.',
+        'Voci, sottotitoli e testi del gioco. Anche i nomi degli obiettivi la seguono.'),
+    "The native renderer (rexgpu-native) isn't next to qos.exe. Reinstall to rebuild the game.": (
+        'Der native Renderer (rexgpu-native) liegt nicht neben qos.exe. Neu installieren, um das Spiel neu zu erstellen.',
+        "Le moteur de rendu natif (rexgpu-native) n'est pas à côté de qos.exe. Réinstallez pour reconstruire le jeu.",
+        'El renderizador nativo (rexgpu-native) no está junto a qos.exe. Reinstala para reconstruir el juego.',
+        'Il renderer nativo (rexgpu-native) non è accanto a qos.exe. Reinstalla per ricreare il gioco.'),
+    "The shader cache is already empty: it's built at the next start.": (
+        'Der Shader-Cache ist bereits leer: Er wird beim nächsten Start erstellt.',
+        'Le cache des shaders est déjà vide : il sera créé au prochain démarrage.',
+        'La caché de shaders ya está vacía: se crea en el próximo inicio.',
+        'La cache degli shader è già vuota: verrà creata al prossimo avvio.'),
+    "The shaders are built from the game's files at the first start, so levels don't pop in on their first visit. Clearing makes the next start build them again (a few seconds longer).": (
+        'Die Shader werden beim ersten Start aus den Spieldateien erstellt, damit Level beim ersten Besuch nicht nachladen. Leeren lässt den nächsten Start sie neu erstellen (ein paar Sekunden länger).',
+        "Les shaders sont créés à partir des fichiers du jeu au premier démarrage, pour que les niveaux ne s'affichent pas par à-coups à la première visite. Vider oblige le prochain démarrage à les recréer (quelques secondes de plus).",
+        'Los shaders se crean a partir de los archivos del juego en el primer inicio, para que los niveles no aparezcan a trozos en la primera visita. Vaciar hace que el próximo inicio los vuelva a crear (unos segundos más).',
+        'Gli shader vengono creati dai file del gioco al primo avvio, così i livelli non compaiono a scatti alla prima visita. Svuotare li fa ricreare al prossimo avvio (qualche secondo in più).'),
+    'Upscaling': (
+        'Hochskalierung',
+        "Mise à l'échelle",
+        'Escalado',
+        'Upscaling'),
+    'V-sync': (
+        'V-Sync',
+        'V-sync',
+        'V-sync',
+        'V-sync'),
+    'The build finished but qos.exe wasn\'t produced. Click "Open log" for details.': (
+        'Der Build ist fertig, aber qos.exe wurde nicht erstellt. Klicke auf „Log öffnen“ für Details.',
+        "La compilation est terminée mais qos.exe n'a pas été créé. Cliquez sur « Ouvrir le journal » pour les détails.",
+        'La compilación terminó pero no se creó qos.exe. Haz clic en «Abrir registro» para ver los detalles.',
+        'La compilazione è terminata ma qos.exe non è stato creato. Fai clic su «Apri il log» per i dettagli.'),
+    'This disc image is a different game (title ID {id}).\nThis installer needs 007: Quantum of Solace (title ID 415607FF).': (
+        'Dieses Disc-Image ist ein anderes Spiel (Titel-ID {id}).\nDieser Installer braucht 007: Ein Quantum Trost (Titel-ID 415607FF).',
+        'Cette image disque est un autre jeu (ID de titre {id}).\nCet installateur a besoin de 007 : Quantum of Solace (ID de titre 415607FF).',
+        'Esta imagen de disco es otro juego (ID de título {id}).\nEste instalador necesita 007: Quantum of Solace (ID de título 415607FF).',
+        'Questa immagine disco è un altro gioco (ID titolo {id}).\nQuesto installer richiede 007: Quantum of Solace (ID titolo 415607FF).'),
 }
