@@ -4,7 +4,7 @@
   "wikidata": "Q1070821",
   "system": "Xbox 360",
   "type": "recomp",
-  "status": "in-progress",
+  "status": "playable",
   "targets": ["Windows"],
   "toolchain": "Rexglue",
   "maintainers": "thegh0sts"
