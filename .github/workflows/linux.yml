@@ -1,0 +1,119 @@
+name: Linux build
+
+# Builds what Linux players download: the ReXGlue SDK with our patches and the native Vulkan renderer
+# (tools/build_sdk.sh), packed into the launcher + installer (installer/build_installer.sh). Nothing from the game is
+# built here: as on Windows, the installer recompiles the game on the player's own PC from their own disc.
+#
+# Runs by hand (Actions -> Linux build -> Run workflow) and for every v* tag; for a tag it adds the files to that
+# tag's GitHub release (made by "gh release create", which pushes the tag).
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  linux-amd64:
+    runs-on: ubuntu-latest
+    # Ubuntu 22.04 keeps the glibc floor at 2.35 (as the SDK's own Linux builds): the SDK libraries the installer
+    # links the game against then run on Debian 12, Ubuntu 22.04+, Fedora, Arch and SteamOS 3.5+.
+    container: ubuntu:22.04
+    timeout-minutes: 300
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Bootstrap the container
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl wget gnupg git git-lfs lsb-release \
+            software-properties-common
+          git config --global --add safe.directory '*'
+          # The SDK's work folder, beside the checkout (github.workspace names the host's path in a container job).
+          work="$(dirname "$GITHUB_WORKSPACE")/sdk-work"
+          echo "SDK_WORK=$work" >> "$GITHUB_ENV"
+          echo "SDK_INSTALL=$work/rexglue-sdk/out/install/linux-amd64" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v4
+
+      - name: Install clang 20
+        run: |
+          wget -qO llvm.sh https://apt.llvm.org/llvm.sh
+          chmod +x llvm.sh
+          ./llvm.sh 20
+          apt-get install -y clang-20 lld-20
+          rm llvm.sh
+
+      - name: Install the build dependencies
+        # As the SDK's own Linux build: jammy's libstdc++ 11 has no <format> (g++-13 from the toolchain PPA) and its
+        # CMake is 3.22 (Kitware's); the LunarG Vulkan SDK brings glslangValidator for FidelityFX's shaders.
+        run: |
+          wget -qO- https://packages.lunarg.com/lunarg-signing-key-pub.asc | tee /etc/apt/trusted.gpg.d/lunarg.asc
+          wget -qO /etc/apt/sources.list.d/lunarg-vulkan-jammy.list \
+            http://packages.lunarg.com/vulkan/lunarg-vulkan-jammy.list
+          add-apt-repository -y ppa:ubuntu-toolchain-r/test
+          wget -qO- https://apt.kitware.com/keys/kitware-archive-latest.asc | gpg --dearmor -o /usr/share/keyrings/kitware.gpg
+          echo "deb [signed-by=/usr/share/keyrings/kitware.gpg] https://apt.kitware.com/ubuntu/ jammy main" \
+            > /etc/apt/sources.list.d/kitware.list
+          apt-get update
+          apt-get install -y cmake ninja-build build-essential g++-13 pkg-config curl unzip zip autoconf \
+            libgtk-3-dev libx11-xcb-dev libxss-dev vulkan-sdk \
+            libwayland-dev libwayland-bin wayland-protocols libxkbcommon-dev libdecor-0-dev \
+            libasound2-dev libpulse-dev libpipewire-0.3-dev \
+            python3 python3-venv python3-pip python3-tk binutils
+
+      - name: Set up sccache
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          variant: sccache
+          key: linux-amd64-sdk-${{ hashFiles('tools/build_sdk.sh', 'tools/sdk-patches/**', 'native-plugin/**') }}
+          restore-keys: linux-amd64-sdk-
+
+      - name: Build the SDK and the native renderer
+        env:
+          CC: clang-20
+          CXX: clang++-20
+          CMAKE_EXTRA: -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
+        run: tools/build_sdk.sh "$SDK_WORK"
+
+      - name: Check the SDK has what the installer needs
+        run: |
+          ls -la "$SDK_INSTALL/bin" "$SDK_INSTALL/lib" | head -n 60
+          test -x "$SDK_INSTALL/bin/rexglue"
+          ls "$SDK_INSTALL"/lib/librexgpu-native*.so
+          ls "$SDK_INSTALL"/lib/librexruntime*.so
+
+      - name: Build the launcher and installer
+        run: |
+          python3 -m venv /opt/pyi
+          PYTHON=/opt/pyi/bin/python installer/build_installer.sh "$SDK_INSTALL"
+          mkdir -p release
+          cp installer/dist/QuantumOfSolace release/QuantumOfSolace-linux-x86_64
+          chmod +x release/QuantumOfSolace-linux-x86_64
+          # The same program in a .tar.gz, which keeps its execute bit for players who download it by hand.
+          mkdir -p pack/QuantumOfSolace
+          cp installer/dist/QuantumOfSolace pack/QuantumOfSolace/
+          cp docs/linux.md pack/QuantumOfSolace/README.md
+          tar -czf release/QuantumOfSolace-linux-x86_64.tar.gz -C pack QuantumOfSolace
+          ls -la release
+
+      - name: sccache stats
+        if: always()
+        run: sccache --show-stats || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: QuantumOfSolace-linux-x86_64
+          path: release/*
+          retention-days: 14
+
+      - name: Add to the tag's release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          # Adds the files to the existing release; its notes and which release is the latest stay as they are.
+          files: release/*
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

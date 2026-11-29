@@ -58,11 +58,36 @@ if(QOS_FFX_DLLS)
         COMMAND ${CMAKE_COMMAND} -E copy_if_different ${QOS_FFX_DLLS} $<TARGET_FILE_DIR:qosmp>
         COMMENT "Copying FidelityFX runtime")
 endif()
+# The plugin's file: rexgpu-native[rd].dll in the SDK's bin\ on Windows, librexgpu-native[rd].so in its lib/ on Linux.
+set(QOS_NATIVE_POSTFIX "$<$<CONFIG:RelWithDebInfo>:rd>$<$<CONFIG:Debug>:d>")
+if(WIN32)
+    set(QOS_NATIVE_PLUGIN "${QOS_SDK_BIN}/rexgpu-native${QOS_NATIVE_POSTFIX}.dll")
+elseif(APPLE)
+    set(QOS_NATIVE_PLUGIN "${QOS_SDK_BIN}/../lib/librexgpu-native${QOS_NATIVE_POSTFIX}.dylib")
+else()
+    set(QOS_NATIVE_PLUGIN "${QOS_SDK_BIN}/../lib/librexgpu-native${QOS_NATIVE_POSTFIX}.so")
+    # FidelityFX's Vulkan library (FSR / CAS output filters), when the SDK was built with it.
+    file(GLOB QOS_FFX_VK "${QOS_SDK_BIN}/../lib/libamd_fidelityfx_vk*.so")
+    if(QOS_FFX_VK)
+        add_custom_command(TARGET qosmp POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different ${QOS_FFX_VK} $<TARGET_FILE_DIR:qosmp>
+            COMMENT "Copying FidelityFX runtime")
+    endif()
+    # The SDK stages its shared runtime (librexruntime, libTracyClient) beside the program on Windows and macOS only;
+    # on Linux the program's rpath is $ORIGIN, so it needs them beside it too.
+    foreach(_lib rex::runtime rexruntime rex::TracyClient TracyClient)
+        if(TARGET ${_lib})
+            add_custom_command(TARGET qosmp POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:${_lib}> $<TARGET_FILE_DIR:qosmp>
+                VERBATIM)
+        endif()
+    endforeach()
+endif()
 file(WRITE ${CMAKE_BINARY_DIR}/copy_if_exists.cmake
     "if(EXISTS \"\${SRC}\")\n  file(COPY \"\${SRC}\" DESTINATION \"\${DST}\")\nendif()\n")
 add_custom_target(qosmp_native_plugin ALL
     COMMAND ${CMAKE_COMMAND}
-        "-DSRC=${QOS_SDK_BIN}/rexgpu-native$<$<CONFIG:RelWithDebInfo>:rd>$<$<CONFIG:Debug>:d>.dll"
+        "-DSRC=${QOS_NATIVE_PLUGIN}"
         "-DDST=$<TARGET_FILE_DIR:qosmp>"
         -P ${CMAKE_BINARY_DIR}/copy_if_exists.cmake
     VERBATIM)

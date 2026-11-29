@@ -4,7 +4,8 @@
 Builds the game on the player's own PC from their own disc image:
   1. reads the Xbox 360 ISO (XDVDFS) and extracts the game files
   2. checks default.xex is the right game (title ID 415607FF)
-  3. finds or installs Visual Studio Build Tools (C++, Clang, CMake)
+  3. finds or installs Visual Studio Build Tools (C++, Clang, CMake); on Linux, checks for Clang, CMake, Ninja and
+     the development libraries and says which packages to install
   4. downloads the ReXGlue SDK
   5. copies in the bundled project files and builds qos.exe
   6. creates a desktop shortcut
@@ -19,9 +20,12 @@ import os
 import queue
 import re
 import shutil
+import stat
 import struct
 import subprocess
 import sys
+import tarfile
+import tempfile
 import threading
 import time
 import traceback
@@ -39,10 +43,88 @@ TITLE_ID = 0x415607FF
 SDK_VERSION = "0.10.1"
 SDK_REPO = "rexglue/rexglue-sdk"
 VS_BOOTSTRAPPER = "https://aka.ms/vs/17/release/vs_buildtools.exe"
-PRESET = "win-amd64-relwithdebinfo"
+IS_WINDOWS = os.name == "nt"
+PRESET = "win-amd64-relwithdebinfo" if IS_WINDOWS else "linux-amd64-relwithdebinfo"
 MIN_FREE_GB = 25
-DEFAULT_DIR = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "QuantumOfSolacePC"
 LAUNCHER_EXE_NAME = "QuantumOfSolace"
+# Program names: qos.exe / qosmp.exe on Windows, qos / qosmp on Linux.
+EXE_SUFFIX = ".exe" if IS_WINDOWS else ""
+
+
+def data_home() -> Path:
+    """Linux's per-user data folder (XDG_DATA_HOME, else ~/.local/share): where ReXGlue keeps a game's user data
+    there (rex::filesystem::GetUserFolder), and where the launcher keeps its own."""
+    xdg = os.environ.get("XDG_DATA_HOME")
+    return Path(xdg) if xdg else Path.home() / ".local" / "share"
+
+
+DEFAULT_DIR = (Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) if IS_WINDOWS else data_home()) / "QuantumOfSolacePC"
+
+
+def exe_name(stem: str) -> str:
+    return stem + EXE_SUFFIX
+
+
+def plugin_glob(name: str) -> str:
+    """A GPU plugin's file name pattern: rexgpu-<name>[rd].dll on Windows, librexgpu-<name>[rd].so on Linux."""
+    return f"rexgpu-{name}*.dll" if IS_WINDOWS else f"librexgpu-{name}*.so"
+
+
+def open_path(path) -> None:
+    """Opens a folder or file in the desktop's file manager / default program. Raises OSError when it can't."""
+    if IS_WINDOWS:
+        os.startfile(str(path))
+        return
+    opener = shutil.which("xdg-open") or shutil.which("gio")
+    if not opener:
+        raise OSError("xdg-open not found")
+    cmd = [opener, "open", str(path)] if opener.endswith("gio") else [opener, str(path)]
+    subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     start_new_session=True, env=clean_env())
+
+
+def desktop_dir() -> Path:
+    """The desktop folder: Windows' (OneDrive can move it), or Linux's XDG desktop (xdg-user-dir DESKTOP)."""
+    if IS_WINDOWS:
+        desktop = Path(os.environ.get("USERPROFILE", str(Path.home()))) / "Desktop"
+        try:
+            buf = ctypes.create_unicode_buffer(260)
+            if ctypes.windll.shell32.SHGetFolderPathW(None, 0x10, None, 0, buf) == 0 and Path(buf.value).is_dir():
+                desktop = Path(buf.value)  # CSIDL_DESKTOPDIRECTORY
+        except (AttributeError, OSError):
+            pass
+        return desktop
+    try:
+        out = subprocess.run(["xdg-user-dir", "DESKTOP"], capture_output=True, text=True, timeout=5).stdout.strip()
+        if out and Path(out).is_dir() and Path(out) != Path.home():
+            return Path(out)
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return Path.home() / "Desktop"
+
+
+def clean_env(extra=None) -> dict:
+    """This process's environment without what a PyInstaller one-file program adds for itself, for programs it
+    starts (the game, a file manager): on Linux its LD_LIBRARY_PATH points at the temporary _MEI folder, whose
+    libraries (an older libstdc++, Tcl/Tk) the game and the desktop's tools must not load."""
+    env = dict(os.environ)
+    env.update(extra or {})
+    mei = getattr(sys, "_MEIPASS", None)
+    if mei:
+        env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+        for k in ("TCL_LIBRARY", "TK_LIBRARY", "_MEIPASS2", "_PYI_APPLICATION_HOME_DIR",
+                  "_PYI_ARCHIVE_FILE", "_PYI_PARENT_PROCESS_LEVEL", "_PYI_SPLASH_IPC"):
+            env.pop(k, None)
+        env["PATH"] = os.pathsep.join(p for p in env.get("PATH", "").split(os.pathsep)
+                                      if p and not p.lower().startswith(mei.lower()))
+        if not IS_WINDOWS:
+            for var in ("LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH"):
+                orig = env.pop(var + "_ORIG", None)
+                if orig is not None:
+                    env[var] = orig
+                else:
+                    env.pop(var, None)
+    return env
 
 VS_COMPONENTS = [
     "Microsoft.VisualStudio.Workload.VCTools",
@@ -276,11 +358,68 @@ def find_sdk_asset():
 
 
 def bundled_sdk():
-    """The SDK zip packed into this installer by build_installer.bat, if any: our own build
-    with AMD FidelityFX (FSR/CAS) and Skullburglar's performance patches (tools/build_sdk.bat)."""
+    """The SDK packed into this installer by build_installer.bat / build_installer.sh, if any: our own build with
+    AMD FidelityFX (FSR/CAS) and Skullburglar's performance patches (tools/build_sdk.bat, tools/build_sdk.sh). A zip
+    on Windows, a .tar.gz on Linux."""
     folder = payload_dir() / "sdk"
-    zips = sorted(folder.glob("*.zip")) if folder.is_dir() else []
+    zips = (sorted(folder.glob("*.zip")) + sorted(folder.glob("*.tar.gz"))) if folder.is_dir() else []
     return zips[0] if zips else None
+
+
+# Linux: the player's own build tools. The installer can't install them (that needs root), so it checks what's there
+# and names the packages for the distro's package manager.
+LINUX_MIN_CLANG = 18
+LINUX_MIN_CMAKE = (3, 25)
+LINUX_PKG_MODULES = ["x11-xcb", "wayland-client"]  # what the SDK's rexui links (src/ui/CMakeLists.txt)
+LINUX_PACKAGES = {
+    "apt-get": "sudo apt install clang cmake ninja-build pkg-config libx11-xcb-dev libwayland-dev",
+    "dnf": "sudo dnf install clang cmake ninja-build pkgconf-pkg-config libX11-devel libxcb-devel wayland-devel",
+    "pacman": "sudo pacman -S --needed clang cmake ninja pkgconf libx11 libxcb wayland",
+    "zypper": "sudo zypper install clang cmake ninja pkg-config libX11-devel libxcb-devel wayland-devel",
+}
+
+
+def _tool_version(cmd):
+    try:
+        out = subprocess.run(cmd, capture_output=True, text=True, timeout=20).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    m = re.search(r"(\d+)\.(\d+)(?:\.(\d+))?", out)
+    return tuple(int(x) for x in m.groups() if x is not None) if m else None
+
+
+def find_linux_clang():
+    """(clang, clang++, major version) of the newest Clang >= LINUX_MIN_CLANG on PATH, or None."""
+    best = None
+    for suffix in [f"-{v}" for v in range(24, LINUX_MIN_CLANG - 1, -1)] + [""]:
+        cxx = shutil.which(f"clang++{suffix}")
+        cc = shutil.which(f"clang{suffix}")
+        if not cxx or not cc:
+            continue
+        v = _tool_version([cxx, "--version"])
+        if v and v[0] >= LINUX_MIN_CLANG and (not best or v[0] > best[2]):
+            best = (cc, cxx, v[0])
+    return best
+
+
+def linux_cxx23_ok(cxx) -> bool:
+    """Whether this compiler and the system's C++ library build C++23 code with <format> (libstdc++ 13 or newer)."""
+    src = "#include <format>\n#include <expected>\nint main() { return int(std::format(\"{}\", 7).size()) - 1; }\n"
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "t.cpp"
+        f.write_text(src, encoding="utf-8")
+        try:
+            r = subprocess.run([cxx, "-std=c++23", str(f), "-o", str(Path(d) / "t")], capture_output=True, timeout=120)
+        except (OSError, subprocess.SubprocessError):
+            return False
+        return r.returncode == 0
+
+
+def linux_install_command() -> str:
+    for manager, cmd in LINUX_PACKAGES.items():
+        if shutil.which(manager):
+            return cmd
+    return LINUX_PACKAGES["apt-get"]
 
 
 def find_sdk_root(folder: Path):
@@ -306,10 +445,10 @@ class Installer:
         self.project = root / "project"
         self.sdk_dir = root / "rexglue-sdk"
         self.log_path = root / "install.log"
-        self.exe = self.project / "out" / "build" / PRESET / "qos.exe"
+        self.exe = self.project / "out" / "build" / PRESET / exe_name("qos")
         # Multiplayer (default_mp.xex), its own project in project\mp.
         self.mp_project = self.project / "mp"
-        self.mp_exe = self.mp_project / "out" / "build" / PRESET / "qosmp.exe"
+        self.mp_exe = self.mp_project / "out" / "build" / PRESET / exe_name("qosmp")
 
     # helpers ------------------------------------------------------------
     def log(self, msg):
@@ -439,6 +578,37 @@ class Installer:
                                   "Quantum of Solace (title ID 415607FF).", id=f"{tid:08X}"))
         self.log("Title ID OK: 415607FF")
 
+    def ensure_linux_tools(self):
+        """Linux: Clang, CMake, Ninja, pkg-config and the libraries the build links. Returns the compilers."""
+        self.status(tr("Looking for C++ build tools..."))
+        missing = []
+        clang = find_linux_clang()
+        if clang:
+            self.log(f"Using Clang {clang[2]}: {clang[1]}")
+            if not linux_cxx23_ok(clang[1]):
+                missing.append(tr("a C++ library with C++23 <format> (libstdc++ 13 or newer: e.g. the g++-13 or "
+                                  "libstdc++-13-dev package)"))
+        else:
+            missing.append(tr("Clang {version} or newer", version=LINUX_MIN_CLANG))
+        cmake_v = _tool_version(["cmake", "--version"]) if shutil.which("cmake") else None
+        if not cmake_v or cmake_v[:2] < LINUX_MIN_CMAKE:
+            missing.append(tr("CMake {version} or newer", version=".".join(map(str, LINUX_MIN_CMAKE))))
+        else:
+            self.log(f"Using CMake {'.'.join(map(str, cmake_v))}: {shutil.which('cmake')}")
+        if not shutil.which("ninja"):
+            missing.append("Ninja")
+        if not shutil.which("pkg-config"):
+            missing.append("pkg-config")
+        else:
+            for mod in LINUX_PKG_MODULES:
+                if subprocess.run(["pkg-config", "--exists", mod]).returncode != 0:
+                    missing.append(tr("the {module} development files", module=mod))
+        if missing:
+            raise InstallError(tr("Some build tools are missing: {missing}.\n\nInstall them, for example with:\n"
+                                  "{command}\n\nthen click Install again.", missing=", ".join(missing),
+                                  command=linux_install_command()))
+        return {"cc": clang[0], "cxx": clang[1]}
+
     def ensure_vs(self):
         self.status(tr("Looking for C++ build tools..."))
         vcvars = find_vs()
@@ -512,8 +682,16 @@ class Installer:
             if self.sdk_dir.exists():
                 shutil.rmtree(self.sdk_dir)
             self.sdk_dir.mkdir(parents=True)
-            with zipfile.ZipFile(bundled) as zf:
-                zf.extractall(self.sdk_dir)
+            if bundled.name.endswith((".tar.gz", ".tgz", ".tar.xz")):
+                # Linux bundles are tar files: a zip keeps neither the programs' execute bits nor symbolic links.
+                with tarfile.open(bundled) as tf:
+                    try:
+                        tf.extractall(self.sdk_dir, filter="data")
+                    except TypeError:  # Python before 3.12 has no extraction filters
+                        tf.extractall(self.sdk_dir)
+            else:
+                with zipfile.ZipFile(bundled) as zf:
+                    zf.extractall(self.sdk_dir)
             marker.write_text(bundled.name, encoding="utf-8")
             root = find_sdk_root(self.sdk_dir)
             if not root:
@@ -562,7 +740,9 @@ class Installer:
             mp_man.write_text(text, encoding="utf-8")
         self.log("Project files copied; manifests point at the extracted game")
 
-    def build(self, vcvars: Path, sdk: Path):
+    def build(self, vcvars, sdk: Path):
+        if not IS_WINDOWS:
+            return self.build_linux(vcvars, sdk)
         prefix = str(sdk).replace("\\", "/")
         # Visual Studio's own Clang (the "C++ Clang tools" component the installer requires),
         # named explicitly: the preset says just "clang", and another Clang earlier on PATH (one
@@ -649,6 +829,55 @@ class Installer:
             for f in lic.glob("*.txt"):
                 shutil.copy2(f, dest / f.name)
 
+    def build_linux(self, tools, sdk: Path):
+        """Linux: the same steps as build() with the player's Clang, CMake and Ninja from PATH."""
+        prefix = str(sdk)
+        compilers = f'-DCMAKE_C_COMPILER="{tools["cc"]}" -DCMAKE_CXX_COMPILER="{tools["cxx"]}" '
+        rexglue = sdk / "bin" / "rexglue"
+        if not rexglue.exists():
+            raise InstallError(tr("The ReXGlue SDK is missing bin/rexglue."))
+        rexglue.chmod(rexglue.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+        base = f'cd "{self.project}" && '
+        self.status(tr("Recompiling the game code (a few minutes, the bar won't move much)..."))
+        self.ui.put(("progress", 0.49))
+        self.run_logged(base + f'"{rexglue}" codegen qos_manifest.toml')
+        if not (self.project / "generated" / "default" / "sources.cmake").exists():
+            raise InstallError(tr("Code generation finished but produced no sources. Click \"Open log\" for details."))
+        self.ui.put(("progress", 0.55))
+        self.status(tr("Configuring the build..."))
+        self.run_logged(base + f'cmake --fresh --preset {PRESET} {compilers}-DCMAKE_PREFIX_PATH="{prefix}" '
+                               f'-Drexglue_DIR="{prefix}/lib/cmake/rexglue"')
+        self.status(tr("Building the game (compiling: this takes a while)..."))
+        prog = self.stage(0.56, 0.80)
+
+        def p(frac):
+            prog(frac)
+            self.status(tr("Building the game... {percent}%", percent=f"{frac * 100:.0f}"))
+        self.run_logged(base + f'cmake --build out/build/{PRESET}', p)
+        if not self.exe.exists():
+            raise InstallError(tr("The build finished but the game program (qos) wasn't produced. Click \"Open "
+                                  "log\" for details."))
+        self.build_multiplayer(base, rexglue, compilers, prefix)
+        # The graphics plugins and the SDK's shared libraries beside the programs (the game's build copies them;
+        # this catches a build that didn't).
+        for exe in (self.exe, self.mp_exe):
+            if not exe.exists():
+                continue
+            for pattern in (plugin_glob("native"), plugin_glob("xenos"), "librexruntime*.so", "libTracyClient*.so"):
+                if any(exe.parent.glob(pattern)):
+                    continue
+                for cand in (sdk / "lib").glob(pattern):
+                    shutil.copy2(cand, exe.parent / cand.name)
+                    self.log(f"Copied {cand.name} from the SDK")
+        if default_plugin(self.exe) != "native":
+            self.log("The native renderer isn't in this SDK; choose Xenos in the launcher.")
+        lic = payload_dir() / "licenses"
+        if lic.is_dir():
+            dest = self.root / "licenses"
+            dest.mkdir(parents=True, exist_ok=True)
+            for f in lic.glob("*.txt"):
+                shutil.copy2(f, dest / f.name)
+
     def build_multiplayer(self, base, rexglue, compilers, prefix):
         """Multiplayer (qosmp.exe) after single player. A failure here doesn't stop the install: single player
         works without it, and the launcher's Play multiplayer says it isn't installed."""
@@ -658,7 +887,8 @@ class Installer:
         if not (self.game / "default_mp.xex").is_file():
             self.log("The game has no default_mp.xex; skipping multiplayer.")
             return
-        mp_base = base.replace(f'cd /d "{self.project}"', f'cd /d "{self.mp_project}"')
+        mp_base = (base.replace(f'cd /d "{self.project}"', f'cd /d "{self.mp_project}"')
+                   .replace(f'cd "{self.project}"', f'cd "{self.mp_project}"'))
         try:
             self.status(tr("Recompiling the multiplayer code..."))
             self.ui.put(("progress", 0.80))
@@ -672,7 +902,7 @@ class Installer:
             def p(frac):
                 prog(frac)
                 self.status(tr("Building multiplayer... {percent}%", percent=f"{frac * 100:.0f}"))
-            self.run_logged(mp_base + f'cmake --build out\\build\\{PRESET}', p)
+            self.run_logged(mp_base + f'cmake --build out{os.sep}build{os.sep}{PRESET}', p)
         except InstallError as e:
             self.log(f"Multiplayer build failed (single player is fine): {e}")
             return
@@ -682,6 +912,8 @@ class Installer:
             self.log("The multiplayer build finished but qosmp.exe wasn't produced.")
 
     def make_launchers(self):
+        if not IS_WINDOWS:
+            return self.make_launchers_linux()
         bat = self.root / "Play.bat"
         bat.write_text(
             "@echo off\r\n"
@@ -709,13 +941,7 @@ class Installer:
             except OSError as e:
                 self.log(f"Couldn't copy the launcher next to the game: {e}")
         # The desktop folder Windows actually uses (OneDrive can move it out of %USERPROFILE%\Desktop).
-        desktop = Path(os.environ.get("USERPROFILE", str(Path.home()))) / "Desktop"
-        try:
-            buf = ctypes.create_unicode_buffer(260)
-            if ctypes.windll.shell32.SHGetFolderPathW(None, 0x10, None, 0, buf) == 0 and Path(buf.value).is_dir():
-                desktop = Path(buf.value)  # CSIDL_DESKTOPDIRECTORY
-        except (AttributeError, OSError):
-            pass
+        desktop = desktop_dir()
         # No ':' in a file name: "007: Quantum of Solace.lnk" made an empty file "007" with the shortcut hidden in an
         # NTFS stream (0.2.0 and earlier: it wouldn't open and had no icon). Remove that leftover if it's ours.
         base, _, stream = APP_NAME.partition(":")
@@ -740,13 +966,63 @@ class Installer:
         else:
             self.log(f"Couldn't create the desktop shortcut ({lnk}).")
 
+    def make_launchers_linux(self):
+        """Linux: Play.sh, launcher.json, the launcher beside the game, and a menu entry plus a desktop icon
+        (freedesktop .desktop files) that start the launcher."""
+        sh = self.root / "Play.sh"
+        sh.write_text("#!/bin/sh\n"
+                      f'cd "{self.exe.parent}" && exec "{self.exe}" --game_data_root "{self.game}" '
+                      f'--gpu_plugin {default_plugin(self.exe)} --log_file "{self.root / "game.log"}" "$@"\n',
+                      encoding="utf-8")
+        sh.chmod(0o755)
+        icon = self.root / "icon.png"
+        src_icon = resource_dir() / "icon.png"
+        if src_icon.exists():
+            shutil.copy2(src_icon, icon)
+        info = {"root": str(self.root), "exe": str(self.exe), "game": str(self.game)}
+        if self.mp_exe.exists():
+            info["mp_exe"] = str(self.mp_exe)
+        LAUNCHER_HOME.mkdir(parents=True, exist_ok=True)
+        (LAUNCHER_HOME / "launcher.json").write_text(json.dumps(info, indent=2), encoding="utf-8")
+        target = sh
+        if getattr(sys, "frozen", False):
+            launcher = self.root / LAUNCHER_EXE_NAME
+            try:
+                if Path(sys.executable).resolve() != launcher.resolve():
+                    shutil.copy2(sys.executable, launcher)
+                launcher.chmod(0o755)
+                target = launcher
+            except OSError as e:
+                self.log(f"Couldn't copy the launcher next to the game: {e}")
+        entry = ("[Desktop Entry]\nType=Application\n"
+                 f"Name={APP_NAME}\nComment=Xbox 360 recompilation (PC port)\n"
+                 f'Exec="{target}"\nPath={target.parent}\n'
+                 + (f"Icon={icon}\n" if icon.exists() else "") +
+                 "Terminal=false\nCategories=Game;\n")
+        apps = data_home() / "applications"
+        for folder in (apps, desktop_dir()):
+            try:
+                if folder == apps:
+                    folder.mkdir(parents=True, exist_ok=True)
+                if not folder.is_dir():
+                    continue
+                f = folder / "quantum-of-solace-pc.desktop"
+                f.write_text(entry, encoding="utf-8")
+                f.chmod(0o755)
+                if folder != apps and shutil.which("gio"):
+                    # GNOME starts a desktop icon only once it's marked trusted.
+                    subprocess.run(["gio", "set", str(f), "metadata::trusted", "true"], capture_output=True)
+                self.log(f"Shortcut created: {f}")
+            except OSError as e:
+                self.log(f"Couldn't create the shortcut in {folder}: {e}")
+
     def run(self):
         try:
             self.root.mkdir(parents=True, exist_ok=True)
             self.log(f"--- Install started. ISO: {self.iso}  Location: {self.root}")
             self.check_space()
             self.extract_game()
-            vcvars = self.ensure_vs()
+            vcvars = self.ensure_vs() if IS_WINDOWS else self.ensure_linux_tools()
             self.ui.put(("progress", 0.40))
             sdk = self.ensure_sdk()
             self.setup_project()
@@ -945,16 +1221,7 @@ def start_game(args, cwd, extra_env=None):
     the game could load DLLs from that folder and keep it locked; when the launcher then
     closed, Windows showed "Failed to remove temporary directory". Clear all of that first.
     """
-    env = dict(os.environ)
-    env.update(extra_env or {})
-    mei = getattr(sys, "_MEIPASS", None)
-    if mei:
-        env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
-        for k in ("TCL_LIBRARY", "TK_LIBRARY", "_MEIPASS2", "_PYI_APPLICATION_HOME_DIR",
-                  "_PYI_ARCHIVE_FILE", "_PYI_PARENT_PROCESS_LEVEL", "_PYI_SPLASH_IPC"):
-            env.pop(k, None)
-        env["PATH"] = os.pathsep.join(p for p in env.get("PATH", "").split(os.pathsep)
-                                      if p and not p.lower().startswith(mei.lower()))
+    env = clean_env(extra_env)
     flags = 0
     if os.name == "nt":
         try:
@@ -965,12 +1232,12 @@ def start_game(args, cwd, extra_env=None):
         flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
     return subprocess.Popen(args, cwd=str(cwd), env=env, creationflags=flags, close_fds=True,
                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                            stderr=subprocess.DEVNULL)
+                            stderr=subprocess.DEVNULL, start_new_session=not IS_WINDOWS)
 
 
 def default_plugin(exe) -> str:
     """The native renderer when its plugin is next to qos.exe, else ReXGlue's Xenos."""
-    return "native" if any(Path(exe).parent.glob("rexgpu-native*.dll")) else "xenos"
+    return "native" if any(Path(exe).parent.glob(plugin_glob("native"))) else "xenos"
 
 
 def install_info_path() -> Path:
@@ -1020,10 +1287,13 @@ class InstallView(tk.Frame):
         self._row(tr("1  Choose your game disc image"), self.iso_var, tr("Choose ISO..."), self.pick_iso)
         self._row(tr("2  Install location"), self.dir_var, tr("Change..."), self.pick_dir)
 
-        tk.Label(self, text=tr("The installer reads your ISO and builds the game on this PC. If this PC doesn't "
-                               "have Microsoft's C++ build tools yet, it downloads and installs them first "
-                               "(Visual Studio Build Tools, several GB; Windows asks for administrator "
-                               "permission), so the first install can take a while."), font=("Segoe UI", 9), fg=DIM, bg=BG, wraplength=690,
+        note = (tr("The installer reads your ISO and builds the game on this PC. If this PC doesn't "
+                   "have Microsoft's C++ build tools yet, it downloads and installs them first "
+                   "(Visual Studio Build Tools, several GB; Windows asks for administrator "
+                   "permission), so the first install can take a while.") if IS_WINDOWS else
+                tr("The installer reads your ISO and builds the game on this PC. It needs Clang, CMake, Ninja and a "
+                   "few development libraries: if any are missing, it tells you which packages to install."))
+        tk.Label(self, text=note, font=("Segoe UI", 9), fg=DIM, bg=BG, wraplength=690,
                  justify="left").pack(anchor="w", pady=(14, 4), **pad)
 
         self.status_var = tk.StringVar(value=tr("Choose your ISO, then click Install."))
@@ -1091,7 +1361,10 @@ class InstallView(tk.Frame):
     def open_log(self):
         log = Path(self.dir_var.get()) / "install.log"
         if log.exists():
-            os.startfile(log)
+            try:
+                open_path(log)
+            except OSError as e:
+                messagebox.showerror(tr("Log"), str(e))
         else:
             messagebox.showinfo(tr("Log"), tr("There's no install log yet."))
 
@@ -1162,11 +1435,14 @@ def make_root(title):
     root.title(title)
     root.configure(bg=BG)
     icon = resource_dir() / "icon.ico"
-    if icon.exists():
-        try:
+    png = resource_dir() / "icon.png"  # Linux: Tk takes window icons as pictures, not .ico files
+    try:
+        if IS_WINDOWS and icon.exists():
             root.iconbitmap(default=str(icon))
-        except tk.TclError:
-            pass
+        elif png.exists():
+            root.iconphoto(True, tk.PhotoImage(file=str(png)))
+    except tk.TclError:
+        pass
     setup_style(root)
     return root
 

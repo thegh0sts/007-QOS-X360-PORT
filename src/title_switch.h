@@ -6,7 +6,8 @@
 // starts the other one (qos.exe / qosmp.exe) first, with the same command line, and then lets the launch end itself.
 //
 // Where the other exe is: beside this one, else at its build folder (project\out\build\<preset>\qos.exe and
-// project\mp\out\build\<preset>\qosmp.exe, as the installer and a developer build lay them out).
+// project\mp\out\build\<preset>\qosmp.exe, as the installer and a developer build lay them out; on Linux the same
+// folders with qos and qosmp).
 // Command line: this process's own (the launcher gives both the same settings; each ignores the other's: SDK cvar
 // parsing keeps unknown --name=value), with these changes:
 //  - to multiplayer: --mp_extra_args's text added (the launcher puts the gamertag and XUID there: single player
@@ -25,6 +26,11 @@
 
 #ifdef _WIN32
 #include <windows.h>
+#else
+#include <cstdlib>
+#include <fstream>
+#include <sys/stat.h>
+#include <unistd.h>
 #endif
 
 #include <rex/logging.h>
@@ -168,9 +174,123 @@ inline bool Start(bool to_multiplayer, bool relaunch, const std::string& mp_extr
   return true;
 }
 #else
-inline bool Start(bool, bool, const std::string&) {
-  REXLOG_ERROR("title switch: only on Windows so far");
-  return false;
+// Linux / macOS: the same, with the programs named qos and qosmp, the arguments from /proc/self/cmdline and a fork +
+// exec that starts the other program in its own session (so it outlives this one, which ends right after).
+inline std::vector<std::string> OwnArgs() {
+  std::vector<std::string> out;
+  std::ifstream f("/proc/self/cmdline", std::ios::binary);
+  std::string all((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+  size_t i = 0;
+  bool first = true;
+  while (i < all.size()) {
+    const size_t end = all.find('\0', i);
+    std::string a = all.substr(i, end == std::string::npos ? std::string::npos : end - i);
+    if (!first) out.push_back(std::move(a));  // argv[0] left out
+    first = false;
+    if (end == std::string::npos) break;
+    i = end + 1;
+  }
+  return out;
+}
+
+inline std::string ExePath() {
+  char path[4096];
+  const ssize_t n = readlink("/proc/self/exe", path, sizeof(path) - 1);
+  return n > 0 ? std::string(path, size_t(n)) : std::string();
+}
+
+inline bool IsFile(const std::string& p) {
+  struct stat st{};
+  return stat(p.c_str(), &st) == 0 && S_ISREG(st.st_mode);
+}
+
+inline void ReplaceAll(std::string& s, const std::string& from, const std::string& to) {
+  for (size_t p = s.find(from); p != std::string::npos; p = s.find(from, p + to.size())) s.replace(p, from.size(), to);
+}
+
+inline bool Start(bool to_multiplayer, bool relaunch, const std::string& mp_extra_args) {
+  const std::string self = ExePath();
+  const std::string dir = self.substr(0, self.find_last_of('/'));
+  const std::string leaf = dir.substr(dir.find_last_of('/') + 1);  // the preset folder
+  std::string exe;
+  if (relaunch) {
+    if (std::getenv("QOS_RELAUNCHED")) {
+      REXLOG_ERROR("title switch: already restarted once, not again");
+      return false;
+    }
+    setenv("QOS_RELAUNCHED", "1", 1);  // inherited by the new process
+    exe = self;
+  } else {
+    const std::string name = to_multiplayer ? "qosmp" : "qos";
+    std::vector<std::string> candidates = {dir + "/" + name};
+    if (to_multiplayer) candidates.push_back(dir + "/../../../mp/out/build/" + leaf + "/" + name);
+    else candidates.push_back(dir + "/../../../../out/build/" + leaf + "/" + name);
+    for (const auto& c : candidates) {
+      if (IsFile(c)) {
+        exe = c;
+        break;
+      }
+    }
+    if (exe.empty()) {
+      REXLOG_ERROR("title switch: {} not found (looked beside this program and in its build folder)", name);
+      return false;
+    }
+  }
+
+  std::vector<std::string> args = {exe};
+  for (auto& a : OwnArgs()) {
+    if (!relaunch && !to_multiplayer &&
+        (a.starts_with("--user_gamertag") || a.starts_with("--user_xuid") || a.starts_with("--no_intro"))) {
+      continue;
+    }
+    args.push_back(a);
+  }
+  if (!relaunch) {
+    for (auto& a : args) {
+      if (to_multiplayer) ReplaceAll(a, "/game.log", "/game_mp.log");
+      else ReplaceAll(a, "/game_mp.log", "/game.log");
+    }
+    if (to_multiplayer) {
+      // The launcher's extra arguments: words split at spaces, a "quoted part" kept whole with its quotes dropped
+      // ("--user_gamertag=Player One" --user_xuid=E000...).
+      std::string word;
+      bool quoted = false, any = false;
+      for (const char c : mp_extra_args) {
+        if (c == '"') {
+          quoted = !quoted;
+          any = true;
+        } else if (c == ' ' && !quoted) {
+          if (any) args.push_back(word);
+          word.clear();
+          any = false;
+        } else {
+          word += c;
+          any = true;
+        }
+      }
+      if (any) args.push_back(word);
+    } else {
+      args.push_back("--no_intro=true");
+    }
+  }
+
+  const std::string cwd = exe.substr(0, exe.find_last_of('/'));
+  std::vector<char*> argv;
+  for (auto& a : args) argv.push_back(a.data());
+  argv.push_back(nullptr);
+  const pid_t pid = fork();
+  if (pid < 0) {
+    REXLOG_ERROR("title switch: couldn't start {} (fork failed)", exe);
+    return false;
+  }
+  if (pid == 0) {
+    setsid();
+    if (chdir(cwd.c_str()) != 0) _exit(127);
+    execv(exe.c_str(), argv.data());
+    _exit(127);
+  }
+  REXLOG_INFO("title switch: started {}", exe);
+  return true;
 }
 #endif
 

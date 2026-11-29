@@ -56,8 +56,13 @@ void PassLaunchData() {
   auto* xam = Xam();
   if (!xam || !xam->loader_data().launch_data_present) return;
   const auto& data = xam->loader_data().launch_data;
+#ifdef _WIN32
   const char* tmp = std::getenv("TEMP");
   const std::string path = std::string(tmp ? tmp : ".") + "\\qosmp_launch_data.bin";
+#else
+  const char* tmp = std::getenv("TMPDIR");
+  const std::string path = std::string(tmp && *tmp ? tmp : "/tmp") + "/qosmp_launch_data.bin";
+#endif
   std::ofstream f(path, std::ios::binary | std::ios::trunc);
   if (!f.write(reinterpret_cast<const char*>(data.data()), std::streamsize(data.size()))) {
     REXLOG_ERROR("game relaunch: couldn't write the launch data to {}", path);

@@ -29,7 +29,8 @@ from tkinter import font as tkfont
 import launcher_text
 import xex_achievements
 from launcher_text import tr, tr_label
-from qos_installer import (ACCENT, APP_NAME, BG, SlimScrollbar, dropdown, DIM, FG, LAUNCHER_HOME, ON_ACCENT, TITLE_FONT, TITLE_TEXT,
+from qos_installer import (ACCENT, APP_NAME, BG, IS_WINDOWS, SlimScrollbar, clean_env, data_home, desktop_dir, dropdown, DIM,
+                           exe_name, FG, LAUNCHER_HOME, ON_ACCENT, open_path, plugin_glob, TITLE_FONT, TITLE_TEXT,
                            InstallView, install_info_path, make_root, start_game)
 
 VERSION = "0.2.4"
@@ -37,6 +38,9 @@ VERSION = "0.2.4"
 GAME_VERSION = "0.2.4"
 RELEASES_API = "https://api.github.com/repos/thegh0sts/007-QOS-X360-PORT/releases/latest"
 RELEASES_URL = "https://github.com/thegh0sts/007-QOS-X360-PORT/releases/latest"
+# The release file "Download and update" fetches: the Windows launcher, or the Linux one (the GitHub workflow's
+# QuantumOfSolace-linux-x86_64, one program like the .exe).
+UPDATE_ASSET = "QuantumOfSolace.exe" if IS_WINDOWS else "QuantumOfSolace-linux-x86_64"
 SETTINGS_PATH = LAUNCHER_HOME / "settings.json"
 PANEL = "#1a1d21"
 ACCENT_HOVER = "#e0bd6a"
@@ -249,7 +253,7 @@ def latest_release(timeout=5):
         with urllib.request.urlopen(req, timeout=timeout) as r:
             data = json.loads(r.read().decode("utf-8"))
         exe = next((a.get("browser_download_url") for a in data.get("assets", [])
-                    if a.get("name", "").lower() == "quantumofsolace.exe"), None)
+                    if a.get("name", "").lower() == UPDATE_ASSET.lower()), None)
         return data["tag_name"], data.get("html_url") or RELEASES_URL, exe
     except Exception:  # offline, rate-limited, no release yet: no update notice, nothing else
         return None
@@ -365,9 +369,10 @@ def built_version(info):
 # --------------------------------------------------------------------------
 
 def documents_dir():
-    """The Documents folder (FOLDERID_Documents), or None."""
-    if os.name != "nt":
-        return None
+    """Where ReXGlue keeps a game's user data folder: Windows' Documents (FOLDERID_Documents), Linux's
+    XDG_DATA_HOME / ~/.local/share (rex::filesystem::GetUserFolder). None if it can't be found."""
+    if not IS_WINDOWS:
+        return data_home()
     import ctypes
     from ctypes import wintypes
 
@@ -393,7 +398,7 @@ def logs_dir(info) -> Path:
 
 def user_data_dir(info) -> Path:
     """Where the game keeps its saves and achievements: a user_data_root set in qos.toml, else the
-    runtime's default, Documents\\qos."""
+    runtime's default, Documents\\qos (Linux: ~/.local/share/qos)."""
     exe = Path(info["exe"])
     try:
         m = re.search(r'^\s*user_data_root\s*=\s*["\']([^"\']+)["\']', (exe.parent / "qos.toml").read_text(
@@ -519,7 +524,7 @@ def save_crash_report(info) -> Path:
     if crash:
         stem = crash[0].stem  # crash-<pid>: the newest crash's .txt and .dmp
         files += [p for p in crash if p.stem == stem]
-    desktop = Path(os.environ.get("USERPROFILE", str(Path.home()))) / "Desktop"
+    desktop = desktop_dir()
     if not desktop.is_dir():
         desktop = Path.home()
     out = desktop / f"QuantumOfSolace-report-{time.strftime('%Y%m%d-%H%M%S')}.zip"
@@ -719,7 +724,7 @@ def shader_cache_dir(info) -> Path:
 
 def mp_shader_cache_dir() -> Path:
     """Multiplayer's (qosmp.exe keeps its own user data: Documents\\qosmp)."""
-    return (documents_dir() or Path.home() / "Documents") / "qosmp" / "cache" / "native"
+    return (documents_dir() or Path.home() / "Documents") / "qosmp" / "cache" / "native"  # Linux: ~/.local/share/qosmp
 
 
 # --------------------------------------------------------------------------
@@ -1522,7 +1527,8 @@ class SettingsView(tk.Frame):
         self._link(self.update_line, tr("What's new"), lambda: webbrowser.open(url)).pack(side="left")
 
     def download_update(self, version, exe_url):
-        dest = LAUNCHER_HOME / "updates" / f"QuantumOfSolace-{version}.exe"
+        dest = LAUNCHER_HOME / "updates" / (f"QuantumOfSolace-{version}.exe" if IS_WINDOWS else
+                                            f"QuantumOfSolace-{version}")
         state = {"frac": None, "done": False, "error": None}
 
         def work():
@@ -1554,7 +1560,10 @@ class SettingsView(tk.Frame):
                                                     "image) so the game is rebuilt with the update.",
                                                     version=version)):
                 try:
-                    subprocess.Popen([str(dest)], cwd=str(dest.parent))
+                    if not IS_WINDOWS:
+                        dest.chmod(0o755)
+                    subprocess.Popen([str(dest)], cwd=str(dest.parent), env=clean_env(),
+                                     start_new_session=not IS_WINDOWS)
                 except OSError as e:
                     messagebox.showerror(tr("Update"), tr("Couldn't start {file}: {error}", file=dest, error=e))
                     return
@@ -1567,7 +1576,7 @@ class SettingsView(tk.Frame):
     def open_logs(self):
         folder = logs_dir(self.info)
         try:
-            os.startfile(str(folder))
+            open_path(folder)
         except OSError as e:
             messagebox.showerror(tr("Open logs"), tr("Couldn't open {folder}: {error}", folder=folder, error=e))
 
@@ -1595,7 +1604,7 @@ class SettingsView(tk.Frame):
         folder = user_data_dir(self.info)
         try:
             folder.mkdir(parents=True, exist_ok=True)
-            os.startfile(str(folder))
+            open_path(folder)
         except OSError as e:
             messagebox.showerror(tr("Saves"), tr("Couldn't open {folder}: {error}", folder=folder, error=e))
 
@@ -1610,7 +1619,7 @@ class SettingsView(tk.Frame):
                             .replace("{file}", out.name).replace("{folder}", str(out.parent))
                             .replace("{saves folder}", str(out.parent.parent)))
         try:
-            os.startfile(str(out.parent))
+            open_path(out.parent)
         except OSError:
             pass
 
@@ -1666,7 +1675,7 @@ class SettingsView(tk.Frame):
         sel = self.saves_tree.selection()
         if sel and sel[0] in self.save_paths:
             try:
-                os.startfile(str(self.save_paths[sel[0]]))
+                open_path(self.save_paths[sel[0]])
             except OSError as e:
                 messagebox.showerror(tr("Saves"), tr("Couldn't open the folder: {error}", error=e))
 
@@ -1795,14 +1804,14 @@ class SettingsView(tk.Frame):
             # qos.exe's place: the launcher's install info may be from before a reinstall that added multiplayer.
             sp = exe
             candidates = [Path(self.info["mp_exe"])] if self.info.get("mp_exe") else []
-            candidates += [sp.parents[3] / "mp" / "out" / "build" / sp.parent.name / "qosmp.exe",
-                           sp.with_name("qosmp.exe")]
+            candidates += [sp.parents[3] / "mp" / "out" / "build" / sp.parent.name / exe_name("qosmp"),
+                           sp.with_name(exe_name("qosmp"))]
             exe = next((c for c in candidates if c.is_file()), candidates[0])
             if not exe.is_file():
                 messagebox.showerror(tr("Play MP"), tr("Multiplayer (qosmp.exe) isn't in this install yet. Reinstall "
                                                        "the game (Game files) to build it."))
                 return
-        if not any(exe.parent.glob("rexgpu-native*.dll")):
+        if not any(exe.parent.glob(plugin_glob("native"))):
             messagebox.showerror(tr("Play"), tr("The native renderer (rexgpu-native) isn't next to qos.exe. "
                                                 "Reinstall to rebuild the game."))
             return
@@ -1888,7 +1897,8 @@ class Launcher:
 
     def locate(self):
         exe = filedialog.askopenfilename(title=tr("Locate qos.exe"),
-                                         filetypes=[("qos.exe", "qos.exe"), (tr("Programs"), "*.exe")])
+                                         filetypes=[("qos.exe", "qos.exe"), (tr("Programs"), "*.exe")] if IS_WINDOWS
+                                         else [("qos", "qos"), (tr("All files"), "*")])
         if not exe:
             return
         game = filedialog.askdirectory(title=tr("Choose the extracted game folder (the one with default.xex)"))

@@ -36,6 +36,9 @@ screen with **Play**.
 Requirements: 64-bit Windows, a GPU with up-to-date Vulkan drivers, and a few GB of disk for the build tools and the
 game.
 
+**Linux:** a Linux launcher is built by GitHub Actions (`QuantumOfSolace-linux-x86_64.tar.gz` on the release). It
+installs and plays the same way; see [docs/linux.md](docs/linux.md) for what it needs.
+
 **Multiplayer (System Link) and the map pack:** see [docs/multiplayer.md](docs/multiplayer.md).
 
 ### Playing at 60 FPS
@@ -82,6 +85,21 @@ qos.exe --game_data_root=<repo>\game --gpu_plugin native
 
 The build copies the renderer (`rexgpu-nativerd.dll`) and the assets (`hints/`, `prompts/`, `pipelines/`) next to
 `qos.exe`. Logs go to `logs\qos_NNN.log` in the build folder, crashes to `logs\crash-*.txt/.dmp`.
+
+On Linux (clang 18+, CMake 3.25+, Ninja, libstdc++ 13+, and the SDK's libraries: see the apt line in
+[.github/workflows/linux.yml](.github/workflows/linux.yml)):
+
+```sh
+tools/build_sdk.sh                       # SDK + native renderer into ~/rexglue-src-007 (TBC_NATIVE=0: without it)
+cmake --preset linux-amd64-relwithdebinfo -DCMAKE_PREFIX_PATH=$HOME/rexglue-src-007/rexglue-sdk/out/install/linux-amd64
+cmake --build out/build/linux-amd64-relwithdebinfo
+cd out/build/linux-amd64-relwithdebinfo && ./qos --game_data_root=<repo>/game --gpu_plugin native
+installer/build_installer.sh             # the Linux launcher, installer/dist/QuantumOfSolace
+```
+
+The **Linux build** workflow (`.github/workflows/linux.yml`) does the SDK and launcher steps on GitHub: run it by hand
+from the Actions tab, or push a `v*` tag; for a tag it adds `QuantumOfSolace-linux-x86_64` (the launcher's update
+file) and `QuantumOfSolace-linux-x86_64.tar.gz` to that tag's release.
 
 Useful options: `--frame_rate=60`, `--fov=90`, `--vsync=false`, `--present_effect=fsr`, `--pad_prompts=playstation`,
 `--show_fps=true`. Renderer switches are environment variables, e.g. `BOTS_GFX_RENDER_SCALE=2`, `BOTS_GFX_FXAA=1`,

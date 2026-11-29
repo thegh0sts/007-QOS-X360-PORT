@@ -52,6 +52,16 @@ renderer patches change, and `VERSION` / `GAME_VERSION` in `qos_launcher.py` (wi
 
 To run without packaging: `python qos_launcher.py` (after `build_installer.bat` once, so `payload\` exists).
 
+**Linux:** `build_installer.sh [SDK folder]` does the same with an SDK from `../tools/build_sdk.sh` (packed as a
+.tar.gz, which keeps the programs' execute bits) and writes `dist/QuantumOfSolace`; the GitHub workflow
+`.github/workflows/linux.yml` runs both. On Linux the installer doesn't install build tools (that needs root): it
+checks for Clang 18+, CMake 3.25+, Ninja, pkg-config, libstdc++ 13+ and the x11-xcb / wayland-client development
+files, and shows the apt / dnf / pacman / zypper command for what's missing. It builds `qos` and `qosmp` with the
+`linux-amd64-relwithdebinfo` preset, writes `Play.sh`, and adds a freedesktop menu entry and desktop icon
+(`quantum-of-solace-pc.desktop`, icon `icon.png`). Settings and install info live in
+`~/.local/share/QuantumOfSolacePC` (XDG_DATA_HOME), the game's user data in `~/.local/share/qos` and `qosmp`.
+"Download and update" fetches the release's `QuantumOfSolace-linux-x86_64`. Player notes: `../docs/linux.md`.
+
 ## Files
 
 - `qos_launcher.py`: entry point, settings screen, starts the game.

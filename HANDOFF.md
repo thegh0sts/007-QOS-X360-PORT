@@ -928,6 +928,36 @@ user 0 (as the keyboard/mouse device already was); off = pad N is player N. Not 
     launcher_text.TEXT found 23 without a translation (Clear and rebuild, Save settings, V-sync, Upscaling, Controller
     vibration, Invert mouse, several notes and messages): all added. The footer status line now says "Play SP or Play
     MP" (its existing translated key). Rerun that scan after adding strings.
+  - **Linux build (29 Nov 20:10-20:40, user: "github will do the compiling"; written, not committed or run):**
+    GitHub Actions builds the SDK + native renderer and the Linux launcher/installer; the installer recompiles the
+    game on the player's PC (as on Windows). Files: `tools/build_sdk.sh` (build_sdk.bat + build_native.bat for Linux:
+    SDK v0.10.1, Skullburglar 67aacb2 patches, tools/sdk-patches, native-plugin/patches; preset linux-amd64, Vulkan +
+    native plugin by default (TBC_NATIVE=0 off), FidelityFX on (turns itself off without glslang), configs
+    RelWithDebInfo + Release (rexglue tool is Release-only)); `installer/build_installer.sh` (payload as the .bat, SDK
+    packed as rexglue-sdk-0.10.1-qos14-linux-amd64.tar.gz (zip loses exec bits), PyInstaller onefile
+    dist/QuantumOfSolace, icon.png made from icon.ico); `.github/workflows/linux.yml` (ubuntu:22.04 container for
+    glibc 2.35, clang 20 via apt.llvm.org, LunarG vulkan-sdk, g++-13 PPA, Kitware cmake, the SDK CI's library list,
+    sccache; workflow_dispatch + v* tags; artifact + release assets QuantumOfSolace-linux-x86_64 (launcher's update
+    file, UPDATE_ASSET) and .tar.gz with docs/linux.md); `docs/linux.md` (players).
+    Game code: src/title_switch.h POSIX Start (args from /proc/self/cmdline, /proc/self/exe, qos/qosmp, fork + setsid
+    + chdir + execv; --mp_extra_args split on spaces keeping "quoted parts"; tested in the cloud with a fake qosmp);
+    mp/src/relaunch_log.cpp launch data in $TMPDIR or /tmp; CMakeLists (SP + MP): Linux plugin
+    lib/librexgpu-native[rd].so, and librexruntime / libTracyClient / libamd_fidelityfx_vk copied beside the program
+    (the SDK stages them on Windows/macOS only; rpath is $ORIGIN).
+    Installer/launcher (qos_installer.py, qos_launcher.py): IS_WINDOWS, PRESET linux-amd64-relwithdebinfo,
+    exe_name(), plugin_glob(), open_path() (xdg-open), desktop_dir() (xdg-user-dir), data_home() (XDG_DATA_HOME or
+    ~/.local/share: launcher home + default install dir + the SDK's user data root, so saves in ~/.local/share/qos),
+    clean_env() (drops PyInstaller's LD_LIBRARY_PATH for the game and xdg-open). ensure_linux_tools: newest clang
+    >= 18 (clang++-24..18, clang++), a C++23 <format> compile test (libstdc++ 13), cmake >= 3.25, ninja, pkg-config
+    x11-xcb + wayland-client; missing -> InstallError with the apt/dnf/pacman/zypper command (no root installs).
+    build_linux (codegen, configure with the found compilers, build; MP the same), make_launchers_linux (Play.sh,
+    launcher copied beside the game, quantum-of-solace-pc.desktop in ~/.local/share/applications and the desktop,
+    gio trusted). Window icon via iconphoto(icon.png). New strings translated.
+    Unknowns until the first workflow run: whether Skullburglar's renderer + our 121 native patches and 32 SDK
+    patches compile on Linux (patches were only ever built on Windows; 0021's prompts lookup beside the exe is
+    Windows-only, the working folder covers it), the SDK's installed layout on Linux (bin/rexglue, lib/*.so names),
+    Tk fonts (Segoe UI / Bahnschrift fall back to the system font: layout may need a look). Steam Deck not supported
+    (read-only system, no build tools).
   - **Launcher wording and layout for the translations (29 Nov 16:25-16:43, launcher_text.py / qos_launcher.py, on
     the PC, not committed; user: "good"):** "Original" replaced in DE/FR/ES/IT (Standard / Estándar; longer texts
     reworded: "ursprünglich", "tel quel", "tal cual", "così com'è"); DE Defaults = "Standardwerte" (was

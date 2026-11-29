@@ -2290,4 +2290,45 @@ TEXT = {
         'Cette image disque est un autre jeu (ID de titre {id}).\nCet installateur a besoin de 007 : Quantum of Solace (ID de titre 415607FF).',
         'Esta imagen de disco es otro juego (ID de título {id}).\nEste instalador necesita 007: Quantum of Solace (ID de título 415607FF).',
         'Questa immagine disco è un altro gioco (ID titolo {id}).\nQuesto installer richiede 007: Quantum of Solace (ID titolo 415607FF).'),
+    # The Linux installer (29 Nov).
+    'CMake {version} or newer': (
+        'CMake {version} oder neuer',
+        'CMake {version} ou plus récent',
+        'CMake {version} o posterior',
+        'CMake {version} o successivo'),
+    'Clang {version} or newer': (
+        'Clang {version} oder neuer',
+        'Clang {version} ou plus récent',
+        'Clang {version} o posterior',
+        'Clang {version} o successivo'),
+    'Some build tools are missing: {missing}.\n\nInstall them, for example with:\n{command}\n\nthen click Install again.': (
+        'Einige Build-Werkzeuge fehlen: {missing}.\n\nInstalliere sie, zum Beispiel mit:\n{command}\n\nund klicke dann erneut auf Installieren.',
+        'Des outils de compilation manquent : {missing}.\n\nInstallez-les, par exemple avec :\n{command}\n\npuis cliquez à nouveau sur Installer.',
+        'Faltan algunas herramientas de compilación: {missing}.\n\nInstálalas, por ejemplo con:\n{command}\n\ny vuelve a hacer clic en Instalar.',
+        'Mancano alcuni strumenti di compilazione: {missing}.\n\nInstallali, ad esempio con:\n{command}\n\npoi fai di nuovo clic su Installa.'),
+    'The ReXGlue SDK is missing bin/rexglue.': (
+        'Im ReXGlue-SDK fehlt bin/rexglue.',
+        'Il manque bin/rexglue dans le SDK ReXGlue.',
+        'Al SDK de ReXGlue le falta bin/rexglue.',
+        'Nel SDK ReXGlue manca bin/rexglue.'),
+    'The build finished but the game program (qos) wasn\'t produced. Click "Open log" for details.': (
+        'Der Build ist fertig, aber das Spielprogramm (qos) wurde nicht erstellt. Klicke auf „Log öffnen“ für Details.',
+        "La compilation est terminée mais le programme du jeu (qos) n'a pas été créé. Cliquez sur « Ouvrir le journal » pour les détails.",
+        'La compilación terminó pero no se creó el programa del juego (qos). Haz clic en «Abrir registro» para ver los detalles.',
+        'La compilazione è terminata ma il programma del gioco (qos) non è stato creato. Fai clic su «Apri il log» per i dettagli.'),
+    'The installer reads your ISO and builds the game on this PC. It needs Clang, CMake, Ninja and a few development libraries: if any are missing, it tells you which packages to install.': (
+        'Der Installer liest deine ISO und erstellt das Spiel auf diesem PC. Er braucht Clang, CMake, Ninja und einige Entwicklungsbibliotheken: Fehlt etwas, sagt er dir, welche Pakete du installieren musst.',
+        "L'installateur lit votre ISO et compile le jeu sur ce PC. Il a besoin de Clang, CMake, Ninja et de quelques bibliothèques de développement : s'il en manque, il vous indique les paquets à installer.",
+        'El instalador lee tu ISO y compila el juego en este PC. Necesita Clang, CMake, Ninja y algunas bibliotecas de desarrollo: si falta alguna, te dice qué paquetes instalar.',
+        "L'installer legge la tua ISO e compila il gioco su questo PC. Servono Clang, CMake, Ninja e alcune librerie di sviluppo: se ne manca qualcuna, ti dice quali pacchetti installare."),
+    'a C++ library with C++23 <format> (libstdc++ 13 or newer: e.g. the g++-13 or libstdc++-13-dev package)': (
+        'eine C++-Bibliothek mit C++23-<format> (libstdc++ 13 oder neuer: z. B. das Paket g++-13 oder libstdc++-13-dev)',
+        'une bibliothèque C++ avec <format> de C++23 (libstdc++ 13 ou plus récent : par ex. le paquet g++-13 ou libstdc++-13-dev)',
+        'una biblioteca de C++ con <format> de C++23 (libstdc++ 13 o posterior: p. ej., el paquete g++-13 o libstdc++-13-dev)',
+        'una libreria C++ con <format> di C++23 (libstdc++ 13 o successiva: ad es. il pacchetto g++-13 o libstdc++-13-dev)'),
+    'the {module} development files': (
+        'die Entwicklungsdateien von {module}',
+        'les fichiers de développement de {module}',
+        'los archivos de desarrollo de {module}',
+        'i file di sviluppo di {module}'),
 }
