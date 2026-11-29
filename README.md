@@ -18,6 +18,8 @@ detailed state of the work.
   forced anisotropic filtering, and AMD FidelityFX **FSR 1** or **CAS** for the final scale to the screen.
 - **Made for 60 FPS** (the game is 30 FPS): see [Playing at 60 FPS](#playing-at-60-fps) below.
 - **Field of view** from 65 (the original) to 110.
+- **Keyboard and mouse**, laid out as the PC version's manual: mouse look through the game's own PC mouse code,
+  WASD takedowns, key pictures in the menus, HUD, tutorials and takedowns, in single player and multiplayer.
 - **PlayStation button prompts** when a DualShock or DualSense is connected: menus, HUD, tutorials and takedowns.
 - **Shaders built at first start** from the game's own files (a few seconds), so levels don't pop in on their first
   visit.
@@ -26,7 +28,7 @@ detailed state of the work.
 - **Launcher and installer** (`installer/`): pick your disc image and it builds the game on your PC; then settings and
   Play.
 
-Not done yet: keyboard and mouse (the key pictures are made, the input isn't wired up), FSR 2/3.
+Not done yet: FSR 2/3.
 
 ## For players
 
