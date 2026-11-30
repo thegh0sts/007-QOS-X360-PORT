@@ -1144,6 +1144,107 @@ user 0 (as the keyboard/mouse device already was); off = pad N is player N. Not 
 - No two-PC test: the user has no second PC. Two instances on one PC (24 Nov 23:39) stand in for it; LAN and VPN
   paths (broadcast to other machines, netplay_peers) stay untested until a user reports.
 
+## Ported from Bourne 0.3.8 (noted 30 Nov, user: "the same fixes/optimisations to the launcher that we did with bourne")
+
+**Written 30 Nov 19:30, not built or tested (for 0.2.5).** What was done, by item below:
+1. Launcher: `game_args` now passes only --gpu_plugin native, the cheats (per launcher start) and the DLC folder /
+   removed list (passed between the programs); everything else is `game_cvars` -> `sync_game_toml` into qos.toml and,
+   when multiplayer is installed, qosmp.toml (`game_tomls(info)`), before each Play SP / Play MP. State per toml file
+   name in settings.json `toml_written`. Status line "Kept from the game's settings file: <names>". SDK patch
+   **0034-config-before-paths** (Bourne's 0017).
+2. Installer: `FolderSource`, `game_folder`, `open_source`, `source_is_install`, a **Folder...** button; a folder's
+   default.xex title ID is checked before copying; no default_mp.xex = logged, multiplayer skipped as before.
+3. `rotate_game_log` (game.log -> game.previous.log, game_mp.log -> game_mp.previous.log, per Play); crash report also
+   takes the previous logs, install.log and both tomls. Game files tab **Detailed logs** switch (`detailed_logs`) ->
+   BOTS_GFX_STATS_FRAMES 600 / 3600. Native **0122-stats-interval** (one stats block in native.cpp; every line in it,
+   incl. hitch counts, follows the interval).
+4. SDK patch **0035-xenos-plugin-optional**; build_sdk.bat / .sh: REXGLUE_BUILD_XENOS=OFF with native, fresh install
+   folder, RelWithDebInfo only; OWN_PATCHES **own36**. Both CMakeLists: `rexglue_setup_target(qos)` / `(qosmp)`
+   without xenos; both apps default --gpu_plugin to native (was xenos). Packers skip share/vulkan; SDK bundle
+   **qos15**. Installer `sdk_codegen` (rexglue or rexgluerd) in both builds; re-unpacks a bundle without one. Linux
+   workflow's check accepts bin/rexgluerd. Xenos comparisons now need an SDK built with the option on.
+READMEs (main, installer, docs/linux.md) mention the folder install and the tomls.
+**Test:** tools\build_native.bat (SDK own36: a full rebuild, then check out\install has no rexgpu-xenos and has
+bin\rexgluerd.exe), reconfigure + game build (and mp), run from the repo once; then build_installer.bat, install
+from the ISO and from an extracted folder, Play SP / Play MP (qos.toml and qosmp.toml written; change a value by hand,
+Play again: kept and named in the status line; change it in the launcher: written), Detailed logs on/off (stats
+lines every 10 s / 60 s), game.previous.log after a second Play, crash report contents.
+
+Was the plan (kept for reference):
+
+Launcher, installer and SDK changes made and tested in Bourne (thegh0sts/bourne-conspiracy-x360-recomp, repo
+`C:\Users\kshla\source\repos\tbc-test`) for 0.3.8. Bring each one over; Bourne's files are the reference. Details of
+the Bourne side: project doc `claude/player-feedback-fixes.md` (items 40, 42, 44). Order below = suggested order.
+
+1. **The launcher writes its settings into `qos.toml` (Bourne 8bcfc5b; works, user tested a hand edit surviving).**
+   Before: every setting was a command-line flag, and flags (Source kCommandLine) beat the toml (kConfig), so a hand
+   edit or the in-game F3 SaveConfig was always overridden. Now Bourne's `game_args` returns only
+   `["--gpu_plugin", ...]`; a new `game_cvars(s, screen) -> dict` gives every launcher-owned cvar with an explicit
+   value (also the ones at their default), and `sync_game_toml(path, wanted, state)` writes them into `<exe>.toml`
+   before each Play. Rule: the most recent change wins. State kept in settings.json as
+   `toml_written = {"launcher": {...}, "file": {...}}` (what the launcher last wanted, what it last wrote): a toml
+   value changed by hand since then is kept unless the launcher's own value for it changed; missing keys are written;
+   the status line says "from tbc.toml: <names>" for kept values. Helpers: `toml_literal`, `_TOML_LINE`,
+   `_toml_value` (only `key = value` lines are touched; other lines and comments stay). Keybinds only while keyboard
+   and mouse is on.
+   - Needs **SDK patch 0017-config-before-paths** from Bourne's tools\sdk-patches (LoadConfig early in
+     SetupEnvironment, so toml values such as user_data_root and the cvars are in place before paths and the window
+     are set up). In 007 it becomes **0034** (007's own patches end at 0033, OWN_PATCHES own34 -> own35).
+   - 007 specifics: **two programs, two tomls.** qos.toml beside qos.exe and qosmp.toml beside qosmp.exe
+     (project\mp\out\build\<preset>\). Write both (same cvars; MP ignores SP-only ones). title_switch.h copies the
+     command line to the other program, so with settings in the tomls only the per-launch flags travel:
+     --gpu_plugin, --log_file, --game_data_root, --mp_extra_args, --mp_only, --user_gamertag/--user_xuid,
+     --dlc_folder/--dlc_removed, --no_intro. Keep those (and anything per-session, e.g. cheats if they should not
+     stick) on the command line. `user_data_root` in qos.toml is already read by the launcher (saves folder,
+     line ~413): keep that working. Renderer env vars (game_env: BOTS_GFX_*) stay env vars.
+2. **Install from an extracted game folder as well as from the ISO (Bourne 3ec89d8; works).** Additional to the ISO,
+   not instead. `FolderSource` mirrors `XisoReader`'s walk/extract interface (same calls, reads plain files);
+   `game_folder(path)` accepts the game's root or a parent with it inside; `open_source(path)` returns either reader;
+   `Installer.source_is_install()` refuses the install folder itself as a source; `extract_game` uses `open_source`.
+   UI: a **Folder...** button beside the ISO's Browse (`_row` takes btn2/cmd2), `pick_folder`, `start()` accepts a
+   folder. The title ID is checked before anything is copied (007: 415607FF, default.xex at the root; MP needs
+   default_mp.xex too, so check both); the source folder is never changed or deleted. New strings translated.
+3. **A fresh game.log each session (Bourne 3ec89d8; works).** The runtime appends to `--log_file` (spdlog
+   basic_file_sink, truncate false), so game.log grew forever. Launcher `rotate_game_log(log)`: `os.replace(log,
+   game.previous.log)` before Play. 007: do the same for game_mp.log (-> game_mp.previous.log); a title switch
+   SP<->MP inside one session appends to the other log, which is fine. The crash report zip also takes
+   game.previous.log and the toml(s).
+   - **Quieter stats lines:** Bourne native patch **0038-stats-interval**: `BOTS_GFX_STATS_FRAMES` (default 600)
+     sets how many frames the renderer's periodic stats lines cover. Launcher: 3600 normally, 600 with the new
+     **Detailed logs** switch (Game files tab, default off, `detailed_logs`). 007's renderer patches end at 0121, so
+     this is **0122** (rebase onto 007's stats code: 007 has more stats lines, e.g. hot pages, memory sync, draw
+     profile; all should follow the interval).
+4. **SDK bundle without Xenos, RelWithDebInfo only (Bourne cb8e626; works, reinstall + play tested): 57 MB -> 35 MB.**
+   - SDK patch **0018-xenos-plugin-optional** (007: **0035**): option `REXGLUE_BUILD_XENOS` (OFF = rexgpu-xenos not
+     built, installed or exported); rexglue codegen installed with `CONFIGURATIONS Release RelWithDebInfo` (it was
+     Release-only); `rexglueConfig.cmake.in` maps `MAP_IMPORTED_CONFIG_RELWITHDEBINFO "RelWithDebInfo;Release"` and
+     the other configs to `"Release;RelWithDebInfo"` (without it: "IMPORTED_LOCATION not set for rex::rexglue").
+   - `tools\build_sdk.bat`: `-DREXGLUE_BUILD_XENOS=OFF` for the native build, `rmdir /s /q out\install\win-amd64`
+     before installing (old Release/Xenos files otherwise stay and get zipped), build RelWithDebInfo only (007
+     builds RelWithDebInfo and Release today, lines 114-115). Same in `tools/build_sdk.sh` (Linux).
+   - Packers (`installer\build_installer.bat`, `build_installer.sh`): skip `share/vulkan` in the SDK zip/tar.
+   - Game `CMakeLists.txt` (and mp\CMakeLists.txt): `rexglue_setup_target(qos)` without `GPU_PLUGINS xenos`
+     (line 59). Xenos (`--gpu_plugin xenos`) then no longer exists in installs; the dev build can keep it by
+     building the SDK with the option ON.
+   - Installer: with only RelWithDebInfo the codegen is **`bin\rexgluerd.exe`** (debug-postfix name), not
+     rexglue.exe. Bourne's `sdk_codegen(sdk)` returns whichever of rexglue/rexgluerd(.exe) exists; use it in
+     qos_installer.py's three places (Windows build ~784, Linux build ~836, build_multiplayer). `ensure_sdk`
+     re-unpacks the bundle when `sdk_codegen(root)` is None, even if the `.qos-sdk` marker matches.
+5. **Lessons from Bourne's 0.3.8 (apply to every 007 release):**
+   - **Bump the SDK bundle name for any SDK or renderer change** (007's next after qos15): the installer skips
+     unpacking when `.qos-sdk` equals the bundle's name, so players keep the old SDK (and the game's rex_app.cpp
+     is compiled from the SDK's share/rexglue, so SDK-side fixes only reach players through a new bundle name +
+     reinstall).
+   - Bump OWN_PATCHES whenever a patch's content changes, not only when one is added (build_sdk reuses the tree
+     otherwise).
+   - Batch files: no parentheses inside `rem` lines within `if (...)` blocks (cmd ends the block there).
+   - Test the installer as a player would: rebuild the installer (an old launcher exe carries the old bundle),
+     reinstall, play; the launcher's Play runs the install, not the repo build.
+   - Release Linux files: download the new run's artifact into a clean `installer\dist` before `gh release upload`
+     (Bourne's 0.3.8 draft first got the previous version's Linux file from a stale dist folder).
+6. Already in 007, nothing to port: slim scroll bars (Bourne took 007's SlimScrollbar), shipped shader refs
+   (pipelines\415607FF.refs).
+
 ## Resume here
 
 - **Last thing done (20 Nov):** PlayStation menu buttons (A/B -> cross/circle) written: native patch 0021, src/
