@@ -891,6 +891,12 @@ user 0 (as the keyboard/mouse device already was); off = pad N is player N. Not 
     should ask for feedback: do the game's Options switches match the launcher; does Target Snap work with the mouse
     (if not, drop the keyboard switch); and say the launcher's values now replace changes made in the game's Options.
     Single player only (multiplayer has no aim assist hook yet).
+  - **Release 0.2.5 prepared (30 Nov 19:35, user: "ready to compile and release for linux and windows"):**
+    QOS_RELEASE, launcher VERSION and GAME_VERSION 0.2.5 (installs rebuild), SDK bundle qos15 (SDK own36, native to
+    0122), notes docs/releases/0.2.5.md (first Linux release). Windows built and published by the user (build_native,
+    game, build_installer, gh release create v0.2.5 with QuantumOfSolace.exe); the tag starts .github/workflows/linux.yml,
+    which builds Linux on GitHub and adds QuantumOfSolace-linux-x86_64(.tar.gz) to the same release. The Linux workflow's
+    first run: if it fails, the Windows release stands and Linux follows from a rerun.
   - **0.2.4 released (GitHub v0.2.4, 29 Nov 12:38).** **0.2.5 queue (user, 14:43):** SMAA (native 0121, once tested),
     1080p render resolution and black text on selected launcher buttons (both launcher, written after 0.2.4 was
     published; uncommitted).
