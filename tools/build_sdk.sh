@@ -97,8 +97,9 @@ fi
 
 echo "=== 4/4 Building and installing ($CONFIGS)"
 # Both plugin settings are always passed: CMake keeps cached values, so a build without TBC_NATIVE turns the
-# native plugin (and Vulkan) off again. FidelityFX (FSR / CAS output filters) turns itself off when the Vulkan
-# SDK's shader tools aren't there.
+# native plugin (and Vulkan) off again. FidelityFX (FSR / CAS output filters) is off on Linux: its shaders are built
+# with FidelityFX_SC.exe, a Windows-only tool (the first workflow run stopped there, "Permission denied"), as in
+# Bourne's Linux build. FIDELITYFX=ON tries it anyway.
 if [ "$NATIVE" = 1 ]; then
   # The game only uses the native renderer, so the SDK's Xenos plugin is left out (tools/sdk-patches/0035).
   EXTRA=(-DREXGLUE_USE_VULKAN=ON -DREXGLUE_BUILD_XENOS=OFF "-DREXGLUE_EXTRA_GPU_PLUGINS=$REPO/native-plugin"
@@ -108,7 +109,7 @@ else
 fi
 cd "$SDK"
 # shellcheck disable=SC2086
-cmake --preset "$PRESET" -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX" -DREXGLUE_ENABLE_FIDELITYFX=ON \
+cmake --preset "$PRESET" -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX" "-DREXGLUE_ENABLE_FIDELITYFX=${FIDELITYFX:-OFF}" \
   "${EXTRA[@]}" ${CMAKE_EXTRA:-}
 # A fresh install folder: files from earlier builds (Release copies, the Xenos plugin) would otherwise stay in it and
 # be packed into the installer's SDK bundle.

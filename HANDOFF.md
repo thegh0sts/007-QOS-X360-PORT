@@ -897,6 +897,12 @@ user 0 (as the keyboard/mouse device already was); off = pad N is player N. Not 
     game, build_installer, gh release create v0.2.5 with QuantumOfSolace.exe); the tag starts .github/workflows/linux.yml,
     which builds Linux on GitHub and adds QuantumOfSolace-linux-x86_64(.tar.gz) to the same release. The Linux workflow's
     first run: if it fails, the Windows release stands and Linux follows from a rerun.
+    **First Linux run failed (30 Nov 19:45, run 46383406322, workflow_dispatch):** SDK build stopped at FidelityFX's
+    shader step: _deps/fidelityfx-src/sdk/tools/binary_store/FidelityFX_SC.exe "Permission denied" (a Windows-only
+    shader compiler). Bourne's Linux build has FidelityFX off too. tools/build_sdk.sh now passes
+    REXGLUE_ENABLE_FIDELITYFX=${FIDELITYFX:-OFF}; the launcher hides Upscaling on Linux and writes present_effect
+    bilinear there. Rerun the workflow by hand before publishing; later failures may follow (first Linux build of
+    our 35 SDK + 122 renderer patches).
   - **0.2.4 released (GitHub v0.2.4, 29 Nov 12:38).** **0.2.5 queue (user, 14:43):** SMAA (native 0121, once tested),
     1080p render resolution and black text on selected launcher buttons (both launcher, written after 0.2.4 was
     published; uncommitted).

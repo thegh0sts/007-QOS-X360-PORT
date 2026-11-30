@@ -640,7 +640,8 @@ def game_cvars(s, screen=None) -> dict:
     c["lod_scale"] = float(LOD_SCALE.get(s.get("detail_distance"), 1.0))
     c["sun_shadow_range"] = float(SHADOW_RANGE_SCALE.get(s.get("shadow_range"), 1.0))
     c["brightness"] = int(s.get("brightness", 100)) / 100  # the native renderer's last pass
-    c["present_effect"] = UPSCALING_EFFECT.get(s.get("upscaling"), "bilinear")
+    # FSR / CAS need FidelityFX, which only the Windows SDK has (tools/build_sdk.sh leaves it out on Linux).
+    c["present_effect"] = UPSCALING_EFFECT.get(s.get("upscaling"), "bilinear") if IS_WINDOWS else "bilinear"
     c["user_language"] = LANGUAGES.get(s.get("language"), 1)
     # Host addresses (Multiplayer tab).
     c["netplay_peers"] = clean_host_addresses(s.get("host_addresses")) or ""
@@ -1052,9 +1053,10 @@ class SettingsView(tk.Frame):
         note(box, 3, "The game draws at 720p; the render resolution is what the native renderer draws it at. "
                      "Output resolution is the size of the picture on your screen.")
         self._choice(box, 4, "aa", "Anti-aliasing", AA, ["Off", "SMAA", "FXAA"])
-        self._choice(box, 5, "upscaling", "Upscaling", UPSCALING, ["Bilinear", "FSR 1", "CAS"])
-        note(box, 6, "How the picture is scaled to your screen. FSR 1 upscales with sharper edges than bilinear: "
-                     "best with a render resolution below the output (e.g. 1440p on a 4K screen).")
+        if IS_WINDOWS:  # the Linux SDK is built without FidelityFX (tools/build_sdk.sh)
+            self._choice(box, 5, "upscaling", "Upscaling", UPSCALING, ["Bilinear", "FSR 1", "CAS"])
+            note(box, 6, "How the picture is scaled to your screen. FSR 1 upscales with sharper edges than bilinear: "
+                         "best with a render resolution below the output (e.g. 1440p on a 4K screen).")
         self._choice(box, 7, "fps", "Frame rate", FPS, ["30", "40", "50", "60", "90", "120"])
         note(box, 8, "30 is the original. The game runs at normal speed at any rate, but some scripted moments may "
                      "misbehave above 30. 90 and 120 are experimental: busy scenes can drop below them, and "
