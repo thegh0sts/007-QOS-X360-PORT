@@ -71,6 +71,9 @@ void OnFrame();
 namespace qos::aim_assist {
 void OnFrame(uint8_t* base);  // aim_assist.cpp: keyboard and mouse keep only Target Snap (--kbm_aim_assist_snap_only)
 }  // namespace qos::aim_assist
+namespace qos::cheats {
+void OnFrame(PPCContext& ctx, uint8_t* base);  // cheats.cpp: the launcher's cheats (no death, god mode, infinite ammo, notarget)
+}  // namespace qos::cheats
 namespace qos::menu_keys {
 void OnFrame(uint8_t* base);
 }  // namespace qos::menu_keys
@@ -143,6 +146,7 @@ extern "C" REX_FUNC(sub_8229B7C0) {
   qos::takedown_keys::OnFrame();
   qos::menu_keys::OnFrame(base);
   qos::aim_assist::OnFrame(base);
+  qos::cheats::OnFrame(ctx, base);
   __imp__sub_8229B7C0(ctx, base);
 }
 

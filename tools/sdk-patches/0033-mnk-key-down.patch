@@ -1,0 +1,60 @@
+ReXGlue input: KeyDown(vk) for a game's own hotkeys.
+
+rex::input::mnk::KeyDown(vk) says whether a key is held on the keyboard/mouse device, bound or not (an atomic
+copy of the driver's key state, cleared when the window loses focus), so a game can read hotkeys such as F5
+that no pad button is bound to. Keyboard/mouse device only.
+
+diff --git a/include/rex/input/mnk/mnk_input_driver.h b/include/rex/input/mnk/mnk_input_driver.h
+index 5088fe8..7d502a7 100644
+--- a/include/rex/input/mnk/mnk_input_driver.h
++++ b/include/rex/input/mnk/mnk_input_driver.h
+@@ -34,6 +34,9 @@ bool StickKeysAsFaceButtons();
+ // While on, the keys bound to Start press B (back) instead: a game turns it on while a menu has focus, so its pause
+ // key (Esc) also goes back in menus. Off by default.
+ void SetStartKeysAsBack(bool on);
++// Whether a key (a rex::ui::VirtualKey value) is held on the keyboard/mouse device, bound or not: for a game's own
++// hotkeys. False while the window doesn't have focus or the keyboard/mouse device is off.
++bool KeyDown(uint16_t vk);
+ bool IsMouseLookActive();
+ 
+ class MnkInputDriver final : public InputDriver,
+diff --git a/src/input/mnk/mnk_input_driver.cpp b/src/input/mnk/mnk_input_driver.cpp
+index 429a877..1837215 100644
+--- a/src/input/mnk/mnk_input_driver.cpp
++++ b/src/input/mnk/mnk_input_driver.cpp
+@@ -194,6 +194,8 @@ std::atomic<bool> stick_keys_face{false};
+ // Menu mode: while on, the keys bound to Start press B instead (back), e.g. Esc pauses in game and goes back in
+ // menus. The game turns it on while a menu has focus.
+ std::atomic<bool> start_keys_back{false};
++// Every key's state, for KeyDown (read from the guest thread without the driver's lock).
++std::atomic<bool> keys_held[256] = {};
+ // A press keeps the meaning it started with: Esc opening the pause menu (which turns menu mode on) must not
+ // become a B press, and close it again, while it's still held.
+ bool start_press_is_back = false;
+@@ -361,6 +363,10 @@ void SetStartKeysAsBack(bool on) {
+   start_keys_back.store(on, std::memory_order_relaxed);
+ }
+ 
++bool KeyDown(uint16_t vk) {
++  return vk < 256 && keys_held[vk].load(std::memory_order_relaxed);
++}
++
+ bool StickKeysAsFaceButtons() {
+   return stick_keys_face.load(std::memory_order_relaxed);
+ }
+@@ -828,6 +834,7 @@ void MnkInputDriver::RecenterCursorFromUIThread(int32_t x, int32_t y) {
+ void MnkInputDriver::SetKeyState(uint16_t vk, bool down) {
+   if (vk < 256) {
+     key_down_[vk] = down;
++    keys_held[vk].store(down, std::memory_order_relaxed);
+   }
+ }
+ 
+@@ -947,6 +954,7 @@ void MnkInputDriver::OnLostFocus(rex::ui::UISetupEvent&) {
+   {
+     std::lock_guard lock(state_mutex_);
+     std::memset(key_down_, 0, sizeof(key_down_));
++    for (auto& held : keys_held) held.store(false, std::memory_order_relaxed);
+     // Releases landing on another window never arrive here as key-ups.
+     RefreshBoundKeystrokesLocked();
+     mouse_dx_ = 0.0f;

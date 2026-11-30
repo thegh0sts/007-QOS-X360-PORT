@@ -174,6 +174,10 @@ void OnPad(uint8_t* base, uint32_t user, uint16_t buttons) {
 
 REX_EXTERN(__imp__sub_82425198);  // XInputGetState(user, XINPUT_STATE*)
 
+namespace qos::cheats {
+void OnPad(uint8_t* base, uint32_t state);  // cheats.cpp: hotkey buttons (no-clip, slow motion)
+}  // namespace qos::cheats
+
 extern "C" REX_FUNC(sub_82425198) {
   const uint32_t user = ctx.r3.u32;
   const uint32_t state = ctx.r4.u32;
@@ -181,6 +185,7 @@ extern "C" REX_FUNC(sub_82425198) {
   if (user == 0) qos::pad_prompts::Update();
   if (user > 3 || !state) return;
   // r3 is the result: 0 (ERROR_SUCCESS) when a pad is connected there; treat others as no buttons held.
+  if (user == 0 && ctx.r3.u32 == 0) qos::cheats::OnPad(base, state);
   const uint16_t buttons = ctx.r3.u32 == 0 ? uint16_t(base[state + 4] << 8 | base[state + 5]) : 0;
   qos::menu_quit::OnPad(base, user, buttons);
 }

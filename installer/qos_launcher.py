@@ -45,7 +45,7 @@ SETTINGS_PATH = LAUNCHER_HOME / "settings.json"
 PANEL = "#1a1d21"
 ACCENT_HOVER = "#e0bd6a"
 
-TABS = ("Game files", "Display", "Graphics", "Controls", "Multiplayer", "Saves", "Achievements", "Credits")
+TABS = ("Game files", "Display", "Graphics", "Controls", "Cheats", "Multiplayer", "Saves", "Achievements", "Credits")
 # The Credits tab: (name, what it gave the port, website or None). Names aren't translated; the texts are.
 CREDITS = [
     ("ReXGlue SDK", "The recompiler and runtime that turn the Xbox 360 game into a PC program, built from the Xenia "
@@ -161,6 +161,9 @@ SHADOW_RANGE = ["Original", "Longer (2x)", "Longest (4x)"]
 SHADOW_RANGE_SCALE = {SHADOW_RANGE[0]: 1.0, SHADOW_RANGE[1]: 2.0, SHADOW_RANGE[2]: 4.0}
 # Motion blur (src/motion_blur.cpp: r_motionblur_enable): the game's (takedowns), never or always.
 MOTION_BLUR = ["Original", "Off", "On"]
+# Slow motion cheat's game speed (src/cheats.cpp, --cheat_slow_motion_speed).
+SLOW_MOTION = ["Half speed", "Quarter speed"]
+SLOW_MOTION_SPEED = {SLOW_MOTION[0]: 0.5, SLOW_MOTION[1]: 0.25}
 OLD_PAD_PROMPTS = {"Keyboard only": "Keyboard and mouse", "Xbox only": "Xbox controller",
                    "PlayStation only": "PlayStation controller"}
 
@@ -214,6 +217,16 @@ DEFAULTS = {
     "kbm_aim_snap": True,
     # Skip the start-up logo videos; the legal screen stays (src/skip_intro.cpp, --skip_intro).
     "skip_intro": False,
+    # Cheats (src/cheats.cpp): the engine's own no death / god mode / infinite ammo / notarget, held while on;
+    # achievements aren't awarded while any is on.
+    "cheat_no_death": False,
+    "cheat_god_mode": False,
+    "cheat_infinite_ammo": False,
+    "cheat_notarget": False,
+    # Hotkey cheats (src/cheats.cpp): the switch makes the hotkey work, the hotkey turns it on and off in game.
+    "cheat_noclip": False,
+    "cheat_slow_motion": False,
+    "slow_motion_speed": "Half speed",
     # Depth of field blur (src/dof.cpp: r_dof_enable), in single player and multiplayer.
     "depth_of_field": True,
     "motion_blur": "Original",
@@ -581,6 +594,12 @@ def game_args(s, screen=None):
         args.append("--cutscene_letterbox=true")
     if s.get("skip_intro"):
         args.append("--skip_intro=true")
+    for cheat in ("cheat_no_death", "cheat_god_mode", "cheat_infinite_ammo", "cheat_notarget", "cheat_noclip",
+                  "cheat_slow_motion"):
+        if s.get(cheat):
+            args.append(f"--{cheat}=true")
+    if s.get("cheat_slow_motion"):
+        args.append(f"--cheat_slow_motion_speed={SLOW_MOTION_SPEED.get(s.get('slow_motion_speed'), 0.5)}")
     if not s.get("depth_of_field", True):
         args.append("--depth_of_field=false")
     motion_blur = s.get("motion_blur", "Original")
@@ -994,6 +1013,27 @@ class SettingsView(tk.Frame):
         self._control_map(kbm_map, KBM_MAP)
         self.vars["input_device"].trace_add("write", lambda *_: self._input_device_changed())
         self._input_device_changed()
+
+        # Cheats (user, 30 Nov): single player; src/cheats.cpp. Own tab, each switch with its own note (user, 30 Nov).
+        box = self._page("Cheats")
+        note(box, 0, "Single player only. While any cheat is on, achievements can't be earned.")
+        self._toggle(box, 1, "cheat_no_death", "No death")
+        note(box, 2, "Bond still takes damage and the screen still shows it, but his health never runs out.")
+        self._toggle(box, 3, "cheat_god_mode", "God mode")
+        note(box, 4, "Bond takes no damage at all, from anything.")
+        self._toggle(box, 5, "cheat_infinite_ammo", "Infinite ammo")
+        note(box, 6, "Firing never uses up ammo, so there's no need to pick any up.")
+        self._toggle(box, 7, "cheat_notarget", "Enemies ignore you")
+        note(box, 8, "Enemies don't see or attack Bond. Scripted moments can still make them react.")
+        self._subheading(box, 9, "Hotkeys")
+        note(box, 10, "These switches make a hotkey work in game; the hotkey turns the cheat on and off while you play.")
+        self._toggle(box, 11, "cheat_noclip", "No-clip")
+        note(box, 12, "Fly anywhere, through walls and floors. Press F5, or click both sticks together, to turn it on "
+                      "and off.")
+        self._toggle(box, 13, "cheat_slow_motion", "Slow motion")
+        note(box, 14, "Press F6, or right on the D-pad, to slow the game down and back. While this is on, right on the "
+                      "D-pad no longer changes the grenade type (left still does).")
+        self._choice(box, 15, "slow_motion_speed", "Slow motion speed", SLOW_MOTION, ["50%", "25%"])
 
         box = self._page("Multiplayer")
         setting_name(box, 0, "Gamertag")

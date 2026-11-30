@@ -2331,4 +2331,90 @@ TEXT = {
         'les fichiers de développement de {module}',
         'los archivos de desarrollo de {module}',
         'i file di sviluppo di {module}'),
+    # Cheats (30 Nov).
+    'Cheats': (
+        'Cheats',
+        'Codes de triche',
+        'Trucos',
+        'Trucchi'),
+    'No death': (
+        'Kein Tod',
+        'Pas de mort',
+        'Sin muerte',
+        'Niente morte'),
+    'God mode': (
+        'Gottmodus',
+        'Mode Dieu',
+        'Modo dios',
+        'Modalità Dio'),
+    'Infinite ammo': (
+        'Unendliche Munition',
+        'Munitions infinies',
+        'Munición infinita',
+        'Munizioni infinite'),
+    'Enemies ignore you': (
+        'Gegner ignorieren dich',
+        'Les ennemis vous ignorent',
+        'Los enemigos te ignoran',
+        'I nemici ti ignorano'),
+    "Single player only. While any cheat is on, achievements can't be earned.": (
+        'Nur Einzelspieler. Solange ein Cheat an ist, gibt es keine Erfolge.',
+        "Solo uniquement. Tant qu'un code est actif, aucun succès ne peut être obtenu.",
+        'Solo un jugador. Mientras haya un truco activo, no se pueden conseguir logros.',
+        'Solo giocatore singolo. Finché un trucco è attivo, non si possono ottenere obiettivi.'),
+    "Bond still takes damage and the screen still shows it, but his health never runs out.": (
+        'Bond nimmt weiter Schaden und der Bildschirm zeigt ihn, aber seine Gesundheit geht nie ganz aus.',
+        "Bond subit toujours des dégâts et l'écran les montre, mais sa santé ne s'épuise jamais.",
+        'Bond sigue recibiendo daño y la pantalla lo muestra, pero su salud nunca se agota.',
+        'Bond subisce ancora danni e lo schermo li mostra, ma la sua salute non si esaurisce mai.'),
+    "Bond takes no damage at all, from anything.": (
+        'Bond nimmt überhaupt keinen Schaden, durch nichts.',
+        'Bond ne subit aucun dégât, quelle que soit la source.',
+        'Bond no recibe ningún daño, venga de donde venga.',
+        'Bond non subisce alcun danno, da nessuna fonte.'),
+    "Firing never uses up ammo, so there's no need to pick any up.": (
+        'Schießen verbraucht keine Munition, Aufsammeln ist also nicht nötig.',
+        "Tirer ne consomme jamais de munitions : inutile d'en ramasser.",
+        'Disparar nunca gasta munición, así que no hace falta recoger más.',
+        'Sparare non consuma mai munizioni, quindi non serve raccoglierne.'),
+    "Enemies don't see or attack Bond. Scripted moments can still make them react.": (
+        'Gegner sehen und greifen Bond nicht an. Geskriptete Momente können sie trotzdem reagieren lassen.',
+        "Les ennemis ne voient pas Bond et ne l'attaquent pas. Les moments scriptés peuvent quand même les faire réagir.",
+        'Los enemigos no ven ni atacan a Bond. Los momentos guionizados aún pueden hacerlos reaccionar.',
+        'I nemici non vedono né attaccano Bond. I momenti scriptati possono comunque farli reagire.'),
+    'Hotkeys': (
+        'Tastenkürzel',
+        'Raccourcis',
+        'Atajos',
+        'Tasti rapidi'),
+    'These switches make a hotkey work in game; the hotkey turns the cheat on and off while you play.': (
+        'Diese Schalter aktivieren ein Tastenkürzel im Spiel; damit schaltest du den Cheat beim Spielen ein und aus.',
+        'Ces interrupteurs activent un raccourci en jeu ; il active et désactive le code pendant la partie.',
+        'Estos interruptores activan un atajo en el juego; con él activas y desactivas el truco mientras juegas.',
+        'Questi interruttori attivano un tasto rapido in gioco; con esso attivi e disattivi il trucco mentre giochi.'),
+    'No-clip': (
+        'No-Clip',
+        'No-clip',
+        'Atravesar paredes',
+        'No-clip'),
+    'Fly anywhere, through walls and floors. Press F5, or click both sticks together, to turn it on and off.': (
+        'Überallhin fliegen, durch Wände und Böden. F5 drücken oder beide Sticks zusammen klicken, um es ein- und auszuschalten.',
+        "Volez partout, à travers murs et sols. Appuyez sur F5, ou cliquez les deux sticks ensemble, pour l'activer et le désactiver.",
+        'Vuela a cualquier parte, a través de paredes y suelos. Pulsa F5, o haz clic con los dos sticks a la vez, para activarlo y desactivarlo.',
+        'Vola ovunque, attraverso muri e pavimenti. Premi F5, o clicca insieme entrambi gli stick, per attivarlo e disattivarlo.'),
+    'Slow motion': (
+        'Zeitlupe',
+        'Ralenti',
+        'Cámara lenta',
+        'Rallentatore'),
+    'Press F6, or right on the D-pad, to slow the game down and back. While this is on, right on the D-pad no longer changes the grenade type (left still does).': (
+        'F6 oder rechts auf dem Steuerkreuz drücken, um das Spiel zu verlangsamen und zurück. Solange dies an ist, wechselt rechts auf dem Steuerkreuz nicht mehr die Granatenart (links schon).',
+        "Appuyez sur F6, ou à droite sur la croix, pour ralentir le jeu puis revenir. Tant que c'est activé, droite sur la croix ne change plus le type de grenade (gauche, si).",
+        'Pulsa F6, o derecha en la cruceta, para ralentizar el juego y volver. Mientras esté activado, derecha en la cruceta ya no cambia el tipo de granada (izquierda sí).',
+        'Premi F6, o destra sulla croce direzionale, per rallentare il gioco e tornare. Finché è attivo, destra sulla croce non cambia più il tipo di granata (sinistra sì).'),
+    'Slow motion speed': (
+        'Zeitlupen-Tempo',
+        'Vitesse du ralenti',
+        'Velocidad de cámara lenta',
+        'Velocità del rallentatore'),
 }

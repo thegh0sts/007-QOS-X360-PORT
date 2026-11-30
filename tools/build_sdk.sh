@@ -23,7 +23,7 @@ SDK_TAG="v0.10.1"
 SKULL_COMMIT="67aacb28670077e839f84931dee9b162526bbdb2"
 PATCHES="0002 0003 0004 0006 0008 0009 0024 0026 0027 0029 0030"
 # Keep in step with build_sdk.bat's OWN_PATCHES: an existing checkout is patched again when it changes.
-OWN_PATCHES="own33"
+OWN_PATCHES="own34"
 NATIVE="${TBC_NATIVE:-1}"
 PATCH_SET="$PATCHES $OWN_PATCHES native=$NATIVE"
 
