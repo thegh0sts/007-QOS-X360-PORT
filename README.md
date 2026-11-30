@@ -25,8 +25,10 @@ detailed state of the work.
   visit.
 - **"B QUIT (HOLD)"** on the title screen, an FPS counter, brightness, extra stick dead zone, vibration on/off,
   achievements with pop-ups, save backups.
-- **Launcher and installer** (`installer/`): pick your disc image and it builds the game on your PC; then settings and
-  Play.
+- **Launcher and installer** (`installer/`): pick your disc image (or a folder you already extracted it into) and it
+  builds the game on your PC; then settings and Play. Settings are written into `qos.toml` / `qosmp.toml` beside the
+  game, so you can also edit them there: a change made in the file stays until you change that setting in the
+  launcher.
 
 Not done yet: FSR 2/3.
 

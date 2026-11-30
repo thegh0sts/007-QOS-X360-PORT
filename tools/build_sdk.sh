@@ -10,7 +10,7 @@
 #   TBC_NATIVE=0      build without the native renderer (the default is with it: the port uses it)
 #   CC / CXX          compilers (default clang-20 / clang++-20 when present, else clang / clang++)
 #   JOBS              parallel build jobs (default: all processors)
-#   SDK_CONFIGS       configurations to build and install (default "RelWithDebInfo Release")
+#   SDK_CONFIGS       configurations to build and install (default "RelWithDebInfo": the game builds only that)
 #   CMAKE_EXTRA       more arguments for the SDK's configure step (the workflow adds its compiler cache here)
 #
 # Needs git, cmake >= 3.25, ninja, clang >= 18 with libstdc++ >= 13, pkg-config and the SDK's Linux libraries
@@ -23,7 +23,7 @@ SDK_TAG="v0.10.1"
 SKULL_COMMIT="67aacb28670077e839f84931dee9b162526bbdb2"
 PATCHES="0002 0003 0004 0006 0008 0009 0024 0026 0027 0029 0030"
 # Keep in step with build_sdk.bat's OWN_PATCHES: an existing checkout is patched again when it changes.
-OWN_PATCHES="own34"
+OWN_PATCHES="own36"
 NATIVE="${TBC_NATIVE:-1}"
 PATCH_SET="$PATCHES $OWN_PATCHES native=$NATIVE"
 
@@ -33,7 +33,7 @@ WORK="${1:-$HOME/rexglue-src-007}"
 SDK="$WORK/rexglue-sdk"
 SKULL="$WORK/skullburglar"
 PRESET="linux-amd64"
-CONFIGS="${SDK_CONFIGS:-RelWithDebInfo Release}"
+CONFIGS="${SDK_CONFIGS:-RelWithDebInfo}"
 JOBS="${JOBS:-$(nproc)}"
 
 pick() { for c in "$@"; do command -v "$c" >/dev/null 2>&1 && { echo "$c"; return; }; done; }
@@ -100,14 +100,19 @@ echo "=== 4/4 Building and installing ($CONFIGS)"
 # native plugin (and Vulkan) off again. FidelityFX (FSR / CAS output filters) turns itself off when the Vulkan
 # SDK's shader tools aren't there.
 if [ "$NATIVE" = 1 ]; then
-  EXTRA=(-DREXGLUE_USE_VULKAN=ON "-DREXGLUE_EXTRA_GPU_PLUGINS=$REPO/native-plugin" "-DTBC_SKULL_DIR=$SKULL")
+  # The game only uses the native renderer, so the SDK's Xenos plugin is left out (tools/sdk-patches/0035).
+  EXTRA=(-DREXGLUE_USE_VULKAN=ON -DREXGLUE_BUILD_XENOS=OFF "-DREXGLUE_EXTRA_GPU_PLUGINS=$REPO/native-plugin"
+         "-DTBC_SKULL_DIR=$SKULL")
 else
-  EXTRA=(-DREXGLUE_EXTRA_GPU_PLUGINS=)
+  EXTRA=(-DREXGLUE_BUILD_XENOS=ON -DREXGLUE_EXTRA_GPU_PLUGINS=)
 fi
 cd "$SDK"
 # shellcheck disable=SC2086
 cmake --preset "$PRESET" -DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX" -DREXGLUE_ENABLE_FIDELITYFX=ON \
   "${EXTRA[@]}" ${CMAKE_EXTRA:-}
+# A fresh install folder: files from earlier builds (Release copies, the Xenos plugin) would otherwise stay in it and
+# be packed into the installer's SDK bundle.
+rm -rf "out/install/$PRESET"
 for config in $CONFIGS; do
   cmake --build "out/build/$PRESET" --config "$config" --target install --parallel "$JOBS"
 done

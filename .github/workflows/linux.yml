@@ -81,7 +81,7 @@ jobs:
       - name: Check the SDK has what the installer needs
         run: |
           ls -la "$SDK_INSTALL/bin" "$SDK_INSTALL/lib" | head -n 60
-          test -x "$SDK_INSTALL/bin/rexglue"
+          test -x "$SDK_INSTALL/bin/rexglue" || test -x "$SDK_INSTALL/bin/rexgluerd"  # RelWithDebInfo-only: rexgluerd
           ls "$SDK_INSTALL"/lib/librexgpu-native*.so
           ls "$SDK_INSTALL"/lib/librexruntime*.so
 

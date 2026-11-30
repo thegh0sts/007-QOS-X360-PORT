@@ -1,7 +1,7 @@
 # 007: Quantum of Solace on Linux
 
 The Linux launcher works like the Windows one. You choose the Xbox 360 disc image you made from your own copy of the
-game. The installer then reads it and recompiles the game on your PC, so no game code or data ships with it. After
+game (or a folder you already extracted it into). The installer then reads it and recompiles the game on your PC, so no game code or data ships with it. After
 that, the launcher opens its settings screen with **Play SP** and **Play MP**.
 
 ## What you need

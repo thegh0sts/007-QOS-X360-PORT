@@ -1,0 +1,27 @@
+Subject: BOTS_GFX_STATS_FRAMES: how often the renderer logs its status lines
+
+The status block (draws, frame times, memory, GPU time, CP idle, textures, hot pages, memory sync, draw
+profile) was logged every 600 frames, most of a long session's log. BOTS_GFX_STATS_FRAMES sets the interval
+(default 600; 0 = never); the launcher sets 3600 unless "Detailed logs" is on. Bourne's 0038, rebased onto
+007's stats block (every line in it follows the interval: they average over frames since the last block).
+
+diff --git a/src/gfx/native.cpp b/src/gfx/native.cpp
+index ed7dfa3..ff2ccad 100644
+--- a/src/gfx/native.cpp
++++ b/src/gfx/native.cpp
+@@ -187,7 +187,14 @@ class NativeCommandProcessor final : public rg::CommandProcessor {
+     if (renderer_->stats().presents == presents) renderer_->Flush();
+     // tbc: frame capture (frame_capture.h): the frame's reference image, and starting a capture when one is due.
+     if (capture_) capture_->OnSwapDone(*register_file_, title_id_, renderer_->output_scale());
+-    if (frames_ % 600 == 1) {
++    // The renderer's status lines (draws, frame times, memory, GPU time, hot pages, memory sync...) every
++    // BOTS_GFX_STATS_FRAMES frames: 600 (10 s at 60 FPS) by default; the launcher sets 3600 (a minute) unless its
++    // "Detailed logs" is on, as they made most of a long session's log. 0 = never. (From Bourne's 0038.)
++    static const uint64_t stats_frames = [] {
++      const char* v = std::getenv("BOTS_GFX_STATS_FRAMES");
++      return v ? uint64_t(std::strtoull(v, nullptr, 10)) : uint64_t(600);
++    }();
++    if (stats_frames && frames_ % stats_frames == 1) {
+       const auto& st = renderer_->stats();
+       // Per-frame averages over the last interval (P5 profiling): wall time on this thread, and how much of it
+       // was spent recording draws (incl. textures and flushes), loading textures, and blocked on the GPU.

@@ -56,7 +56,9 @@ else()
     add_executable(qos ${QOS_SOURCES})
 endif()
 
-rexglue_setup_target(qos GPU_PLUGINS xenos)
+# No GPU plugin staged by the SDK: the game uses only the native renderer, copied beside qos.exe below (the SDK is
+# built without its Xenos plugin, tools\sdk-patches\0035).
+rexglue_setup_target(qos)
 
 # miniz (native inflate for fastfiles and menu movies, src/native_inflate.cpp): its C files built as C++ (the project
 # is C++ only), inflate side only, without the precompiled header.

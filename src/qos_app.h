@@ -91,8 +91,10 @@ class QosApp : public rex::ReXApp {
   void OnPreSetup(rex::RuntimeConfig& config) override {
     if (REXCVAR_GET(tracy)) rex::perf::Profiler::Startup();
     qos::kbm_binds::SetDefaults();  // keyboard/mouse binds for 007 (src/kbm_binds.cpp)
+    // The native renderer by default: the SDK is built without its Xenos plugin (tools/sdk-patches/0035), so
+    // xenos / xenos-vulkan work only with an SDK built with REXGLUE_BUILD_XENOS on.
     if (config.gpu_plugin.empty()) {
-      config.gpu_plugin = "xenos";
+      config.gpu_plugin = "native";
     }
     if (config.gpu_plugin == "xenos-vulkan") {
       config.graphics = rex::system::LoadGpuPlugin("xenos", "vulkan");

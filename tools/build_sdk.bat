@@ -26,7 +26,7 @@ rem renderer plugin (tools\build_native.bat); they change nothing in a D3D12-onl
 set "PATCHES=0002 0003 0004 0006 0008 0009 0024 0026 0027 0029 0030"
 rem Our own SDK fixes (tools\sdk-patches\*.patch), applied after Skullburglar's. Change this tag
 rem when that folder changes, so an existing SDK checkout is patched again.
-set "OWN_PATCHES=own34"
+set "OWN_PATCHES=own36"
 set "PATCH_SET=%PATCHES% %OWN_PATCHES%"
 
 set "WORK=%~1"
@@ -96,7 +96,7 @@ set "FIX=%~dp0fix_symlinks.sh"
 set "FIX=%FIX:\=/%"
 git -C "%SDK%" submodule foreach --quiet --recursive "sh '%FIX%'" || exit /b 1
 
-echo === 4/4 Building and installing (RelWithDebInfo and Release)
+echo === 4/4 Building and installing (RelWithDebInfo)
 rem Both settings are always passed: CMake keeps cached values, so a build without TBC_NATIVE
 rem turns the native plugin (and Vulkan) off again.
 set "NATIVE_DIR=%~dp0..\native-plugin"
@@ -105,14 +105,18 @@ set "NATIVE_DIR=%NATIVE_DIR:\=/%"
 set "SKULL_FWD=%SKULL:\=/%"
 if "%TBC_NATIVE%"=="1" (
   echo Including the native renderer plugin from %NATIVE_DIR%
-  set "EXTRA=-DREXGLUE_USE_VULKAN=ON -DREXGLUE_EXTRA_GPU_PLUGINS=%NATIVE_DIR% -DTBC_SKULL_DIR=%SKULL_FWD%"
+  rem The game only uses the native renderer, so the SDK's Xenos plugin is left out: tools\sdk-patches\0035.
+  set "EXTRA=-DREXGLUE_USE_VULKAN=ON -DREXGLUE_BUILD_XENOS=OFF -DREXGLUE_EXTRA_GPU_PLUGINS=%NATIVE_DIR% -DTBC_SKULL_DIR=%SKULL_FWD%"
 ) else (
-  set "EXTRA=-DREXGLUE_USE_VULKAN=OFF -DREXGLUE_EXTRA_GPU_PLUGINS="
+  set "EXTRA=-DREXGLUE_USE_VULKAN=OFF -DREXGLUE_BUILD_XENOS=ON -DREXGLUE_EXTRA_GPU_PLUGINS="
 )
 pushd "%SDK%"
 cmake --preset win-amd64 -DREXGLUE_ENABLE_FIDELITYFX=ON !EXTRA! || (popd & exit /b 1)
+rem A fresh install folder: files from earlier builds (the Release copies, the Xenos plugin) would
+rem otherwise stay in it and be packed into the installer's SDK bundle.
+if exist out\install\win-amd64 rmdir /s /q out\install\win-amd64
+rem RelWithDebInfo only: the game and the installer build only that (the Release copies were unused).
 cmake --build out\build\win-amd64 --config RelWithDebInfo --target install --parallel || (popd & exit /b 1)
-cmake --build out\build\win-amd64 --config Release --target install --parallel || (popd & exit /b 1)
 popd
 
 echo.

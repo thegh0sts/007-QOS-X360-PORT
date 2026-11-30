@@ -192,6 +192,8 @@ DEFAULTS = {
     "mouse_sensitivity": 100,
     "mouse_invert": False,
     "close_on_play": True,
+    # Renderer status lines every 10 s instead of every minute (BOTS_GFX_STATS_FRAMES, native 0122).
+    "detailed_logs": False,
     # The launcher's own language (launcher_text.py): "same" as the game's, or en / de / fr / es / it.
     "launcher_language": "same",
     # Multiplayer (qosmp.exe, mp/): the profile's name in System Link games (the SDK's --user_gamertag, 15
@@ -528,11 +530,25 @@ def load_achievements(info, language=1):
     return data["achievements"]
 
 
+def rotate_game_log(log: Path):
+    """Start each game session with a fresh log: the runtime appends to its log file, so it grew with every session.
+    The last session's is kept as <name>.previous.log (game.previous.log, game_mp.previous.log). (From Bourne 0.3.8.)
+    A switch between single player and multiplayer within a session appends to the other program's log, as before."""
+    try:
+        if log.is_file():
+            os.replace(log, log.with_name(log.stem + ".previous.log"))
+    except OSError:
+        pass  # in use or read-only: the game appends to it as before
+
+
 def save_crash_report(info) -> Path:
-    """Zip the game log, the newest crash files and the launcher settings onto the desktop."""
+    """Zip the game logs (this session's and the last), the newest crash files, the game's settings files (qos.toml,
+    qosmp.toml) and the launcher settings onto the desktop."""
     root = logs_dir(info)
     exe_logs = Path(info["exe"]).parent / "logs"
-    files = [p for p in (root / "game.log", SETTINGS_PATH, install_info_path()) if p.is_file()]
+    logs = [root / f"{name}{suffix}" for name in ("game", "game_mp") for suffix in (".log", ".previous.log")]
+    files = [p for p in logs + game_tomls(info) + [root / "install.log", SETTINGS_PATH, install_info_path()]
+             if p.is_file()]
     crash = sorted(exe_logs.glob("crash-*.*"), key=lambda p: p.stat().st_mtime, reverse=True) if exe_logs.is_dir() else []
     if crash:
         stem = crash[0].stem  # crash-<pid>: the newest crash's .txt and .dmp
@@ -563,66 +579,18 @@ def window_size(s, screen):
 
 
 def game_args(s, screen=None):
-    """ReXGlue command-line settings for qos.exe (the native renderer's own come from game_env)."""
+    """The command-line flags the launcher passes to both programs: the renderer, the cheats, the DLC folder. Every
+    other setting the launcher owns goes into qos.toml / qosmp.toml instead (game_cvars, sync_game_toml): the command
+    line outranks the toml in the runtime, so until 0.2.5 hand edits of the toml looked ignored. The cheats stay
+    here so they hold only for a launcher start (the game started on its own has none), and the DLC settings because
+    the two programs pass them on to each other (src/title_switch.h copies the command line)."""
     args = ["--gpu_plugin", "native"]
-    # Always explicit: the runtime's own default is fullscreen.
-    args.append("--fullscreen=true" if s["fullscreen"] else "--fullscreen=false")
-    if s["resolution"] in RES_FLAG:
-        if s["fullscreen"]:
-            args += ["--resolution", RES_FLAG[s["resolution"]]]
-        else:
-            # --resolution also sizes the window: set the game's output size and the window size separately.
-            w, h = RES_SIZE[s["resolution"]]
-            args += ["--video_mode_width", str(w), "--video_mode_height", str(h)]
-    if not s["fullscreen"]:
-        ww, wh = window_size(s, screen)
-        args += ["--window_width", str(ww), "--window_height", str(wh)]
-    # Frame rate (src/fps_unlock.cpp: com_maxfps), V-sync (the runtime's: off lets a frame that misses the
-    # refresh show at once instead of waiting for the next one) and the field of view (src/fov.cpp: cg_fov).
-    args.append(f"--frame_rate={FPS_RATE[s['fps']]}")
-    args.append("--vsync=true" if s.get("vsync", True) else "--vsync=false")
-    if int(s.get("fov", 65)) != 65:
-        args.append(f"--fov={int(s['fov'])}")
-    counter = s.get("fps_counter", "Off")
-    if counter != "Off":
-        args.append("--show_fps=true")
-        if counter.startswith("Detailed"):
-            args.append("--show_fps_detail=true")
-    if s.get("hide_achievements"):
-        args.append("--achievement_popups=false")
-    if s.get("cutscene_letterbox"):
-        args.append("--cutscene_letterbox=true")
-    if s.get("skip_intro"):
-        args.append("--skip_intro=true")
     for cheat in ("cheat_no_death", "cheat_god_mode", "cheat_infinite_ammo", "cheat_notarget", "cheat_noclip",
                   "cheat_slow_motion"):
         if s.get(cheat):
             args.append(f"--{cheat}=true")
     if s.get("cheat_slow_motion"):
         args.append(f"--cheat_slow_motion_speed={SLOW_MOTION_SPEED.get(s.get('slow_motion_speed'), 0.5)}")
-    if not s.get("depth_of_field", True):
-        args.append("--depth_of_field=false")
-    motion_blur = s.get("motion_blur", "Original")
-    if motion_blur in ("Off", "On"):
-        args.append(f"--motion_blur={motion_blur.lower()}")
-    if not s.get("damage_blur", True):
-        args.append("--damage_blur=false")
-    if not s.get("bloom", True):
-        args.append("--bloom=false")
-    if not s.get("hit_markers", True):
-        args.append("--hit_markers=false")
-    scale = LOD_SCALE.get(s.get("detail_distance"), 1.0)
-    if scale != 1.0:
-        args.append(f"--lod_scale={scale}")
-    shadow_range = SHADOW_RANGE_SCALE.get(s.get("shadow_range"), 1.0)
-    if shadow_range != 1.0:
-        args.append(f"--sun_shadow_range={shadow_range}")
-    if int(s.get("brightness", 100)) != 100:
-        args.append(f"--brightness={int(s['brightness']) / 100:.2f}")  # the native renderer's last pass
-    effect = UPSCALING_EFFECT.get(s.get("upscaling"))
-    if effect:
-        args.append(f"--present_effect={effect}")
-    args.append(f"--user_language={LANGUAGES.get(s.get('language'), 1)}")
     # DLC folder: on single player's command line too, so its MULTIPLAYER item passes it on to qosmp.exe (single
     # player ignores it). No trailing backslash: before the closing quote it would escape it.
     dlc = str(s.get("dlc_folder") or "").rstrip("\\/")
@@ -631,37 +599,165 @@ def game_args(s, screen=None):
     removed = s.get("dlc_removed") or []
     if removed:
         args.append(f"--dlc_removed={','.join(removed)}")
-    # Host addresses (Multiplayer tab): on both programs' command lines like the DLC folder (title_switch passes it on).
-    peers = clean_host_addresses(s.get("host_addresses"))
-    if peers:
-        args.append(f"--netplay_peers={peers}")
-    # Controls: an extra dead zone on both sticks (the SDK's, as a fraction; 0 leaves the game's own), rumble
-    # (the runtime's switch), and the input device: keyboard and mouse on or off, and the button prompts
-    # (src/pad_prompts.cpp).
-    deadzone = int(s.get("deadzone", 0))
-    if deadzone > 0:
-        args += [f"--left_stick_deadzone_percentage={deadzone / 100:.2f}",
-                 f"--right_stick_deadzone_percentage={deadzone / 100:.2f}"]
-    if not s.get("vibration", True):
-        args.append("--vibration=false")
-    device = s.get("input_device", "Auto")
-    args.append(f"--pad_prompts={INPUT_PROMPTS.get(device, 'auto')}")
-    # Aim assist: controller all three, keyboard and mouse Target Snap only (the game holds Follow and Stick off).
-    if device == "Keyboard and mouse":
-        args.append(f"--aim_target_snap={1 if s.get('kbm_aim_snap', True) else 0}")
-    else:
-        args += [f"--aim_target_follow={1 if s.get('aim_follow') else 0}",
-                 f"--aim_target_stick={1 if s.get('aim_stick', True) else 0}",
-                 f"--aim_target_snap={1 if s.get('aim_snap', True) else 0}"]
-    if device != "Keyboard and mouse":
-        args += ["--mnk_mode=false", "--mnk_mouse=false", "--input_backend=sdl"]
-    else:
-        # input_backend none (SDK patch 0026): no controller driver, so a connected pad does nothing.
-        args += ["--mnk_mode=true", "--mnk_mouse=true", "--input_backend=none",
-                 f"--mouse_sensitivity={int(s.get('mouse_sensitivity', 100)) / 100:.2f}"]
-        if s.get("mouse_invert"):
-            args.append("--mouse_invert=true")
     return args
+
+
+def game_cvars(s, screen=None) -> dict:
+    """The runtime settings (cvars) the launcher owns, with explicit values, defaults included, so a setting turned
+    back to its default here also replaces an older value in the toml. Written into both programs' tomls: each
+    ignores the ones it doesn't have."""
+    c = {}
+    # Always explicit: the runtime's own default is fullscreen. --resolution (a preset) also sizes the window, so
+    # it's used full screen only; windowed, the game's output size and the window size are set separately.
+    c["fullscreen"] = bool(s["fullscreen"])
+    c["resolution"] = RES_FLAG[s["resolution"]] if s["fullscreen"] and s["resolution"] in RES_FLAG else ""
+    if not s["fullscreen"] and s["resolution"] in RES_FLAG:
+        c["video_mode_width"], c["video_mode_height"] = RES_SIZE[s["resolution"]]
+    else:
+        c["video_mode_width"], c["video_mode_height"] = 1280, 720  # the runtime's defaults
+    c["window_width"], c["window_height"] = (0, 0) if s["fullscreen"] else window_size(s, screen)
+    # Frame rate (src/fps_unlock.cpp: com_maxfps), V-sync (the runtime's: off lets a frame that misses the refresh
+    # show at once instead of waiting for the next one) and the field of view (src/fov.cpp: cg_fov).
+    c["frame_rate"] = FPS_RATE[s["fps"]]
+    c["vsync"] = bool(s.get("vsync", True))
+    c["fov"] = float(int(s.get("fov", 65)))
+    counter = s.get("fps_counter", "Off")
+    c["show_fps"] = counter != "Off"
+    c["show_fps_detail"] = counter.startswith("Detailed")
+    c["achievement_popups"] = not s.get("hide_achievements")
+    c["cutscene_letterbox"] = bool(s.get("cutscene_letterbox"))
+    c["skip_intro"] = bool(s.get("skip_intro"))
+    c["depth_of_field"] = bool(s.get("depth_of_field", True))
+    motion_blur = s.get("motion_blur", "Original")
+    c["motion_blur"] = motion_blur.lower() if motion_blur in ("Off", "On") else "original"
+    c["damage_blur"] = bool(s.get("damage_blur", True))
+    c["bloom"] = bool(s.get("bloom", True))
+    c["hit_markers"] = bool(s.get("hit_markers", True))
+    c["lod_scale"] = float(LOD_SCALE.get(s.get("detail_distance"), 1.0))
+    c["sun_shadow_range"] = float(SHADOW_RANGE_SCALE.get(s.get("shadow_range"), 1.0))
+    c["brightness"] = int(s.get("brightness", 100)) / 100  # the native renderer's last pass
+    c["present_effect"] = UPSCALING_EFFECT.get(s.get("upscaling"), "bilinear")
+    c["user_language"] = LANGUAGES.get(s.get("language"), 1)
+    # Host addresses (Multiplayer tab).
+    c["netplay_peers"] = clean_host_addresses(s.get("host_addresses")) or ""
+    # Controls: an extra dead zone on both sticks (the SDK's, as a fraction; 0 leaves the game's own), rumble (the
+    # runtime's switch), and the input device: keyboard and mouse on or off, and the button prompts
+    # (src/pad_prompts.cpp).
+    deadzone = int(s.get("deadzone", 0)) / 100
+    c["left_stick_deadzone_percentage"] = deadzone
+    c["right_stick_deadzone_percentage"] = deadzone
+    c["vibration"] = bool(s.get("vibration", True))
+    device = s.get("input_device", "Auto")
+    kbm = device == "Keyboard and mouse"
+    c["pad_prompts"] = INPUT_PROMPTS.get(device, "auto")
+    # Aim assist: controller all three, keyboard and mouse Target Snap only (the game holds Follow and Stick off).
+    if kbm:
+        c["aim_target_follow"], c["aim_target_stick"] = -1, -1
+        c["aim_target_snap"] = 1 if s.get("kbm_aim_snap", True) else 0
+    else:
+        c["aim_target_follow"] = 1 if s.get("aim_follow") else 0
+        c["aim_target_stick"] = 1 if s.get("aim_stick", True) else 0
+        c["aim_target_snap"] = 1 if s.get("aim_snap", True) else 0
+    # input_backend none (SDK patch 0026): no controller driver, so a connected pad does nothing.
+    c["mnk_mode"] = kbm
+    c["mnk_mouse"] = kbm
+    c["input_backend"] = "none" if kbm else "sdl"
+    c["mouse_sensitivity"] = int(s.get("mouse_sensitivity", 100)) / 100 if kbm else 1.0
+    c["mouse_invert"] = bool(s.get("mouse_invert")) and kbm
+    return c
+
+
+def toml_literal(value) -> str:
+    """A value as the runtime's toml writes it: true/false, whole numbers, decimals with a point, quoted strings."""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, int):
+        return str(value)
+    if isinstance(value, float):
+        text = f"{value:.6g}"
+        return text if any(ch in text for ch in ".en") else text + ".0"
+    return json.dumps(str(value))
+
+
+_TOML_LINE = re.compile(r'^\s*([A-Za-z0-9_]+)\s*=\s*(.*?)\s*$')
+
+
+def _toml_value(text: str):
+    """The value of a top-level `name = value` line (what the runtime's settings save writes), or None."""
+    text = text.strip()
+    if text.startswith('"'):
+        try:
+            return json.JSONDecoder().raw_decode(text)[0]
+        except ValueError:
+            return None
+    if text.startswith("'"):
+        end = text.find("'", 1)
+        return text[1:end] if end > 0 else None
+    text = text.split("#", 1)[0].strip()
+    if text in ("true", "false"):
+        return text == "true"
+    try:
+        return int(text)
+    except ValueError:
+        pass
+    try:
+        return float(text)
+    except ValueError:
+        return None
+
+
+def sync_game_toml(path: Path, wanted: dict, state: dict):
+    """Put the launcher's settings into a program's toml (qos.toml beside qos.exe, qosmp.toml beside qosmp.exe),
+    which the runtime reads at start and its debug menu saves to. The most recent change wins:
+    - a setting changed in the toml since the last sync (by hand, or from the debug menu) is kept, and stays kept at
+      later syncs, until the launcher's own setting for it is changed;
+    - a setting changed in the launcher since the last sync is written;
+    - a setting missing from the file is written (the debug menu's save leaves out settings at their defaults).
+    Everything else in the file is kept as it is. (From Bourne 0.3.8.)
+
+    `state` (settings key "toml_written", one entry per toml) is the last sync's {"launcher": what the launcher
+    wanted, "file": what the file then held}, as toml literals. Returns (new state, kept): `kept` names the settings
+    whose value in the toml isn't the launcher's."""
+    last_launcher, last_file = (state or {}).get("launcher", {}), (state or {}).get("file", {})
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except FileNotFoundError:
+        lines = []
+    table = next((i for i, line in enumerate(lines) if line.lstrip().startswith("[")), len(lines))
+    found = {}
+    for i in range(table):
+        m = _TOML_LINE.match(lines[i])
+        if m and not lines[i].lstrip().startswith("#"):
+            found[m.group(1)] = (i, _toml_value(m.group(2)))
+    new_launcher, new_file, kept, added = {}, {}, [], []
+    for name, value in wanted.items():
+        want = toml_literal(value)
+        new_launcher[name] = want
+        if name not in found or found[name][1] is None:
+            if name in found:
+                lines[found[name][0]] = f"{name} = {want}"
+            else:
+                added.append(f"{name} = {want}")
+            new_file[name] = want
+            continue
+        index, current = found[name]
+        have = toml_literal(current)
+        launcher_changed = name not in last_launcher or want != last_launcher[name]
+        if launcher_changed or have == want:
+            if have != want:
+                lines[index] = f"{name} = {want}"
+            new_file[name] = want
+        else:
+            new_file[name] = have  # changed in the toml (now or before), not in the launcher since: keep it
+            kept.append(name)
+    if added:
+        head = lines[:table]
+        if not head:
+            head = ["# Runtime settings. The launcher writes its own settings here; a setting changed here (or from",
+                    "# the game's debug menu) is kept until it's changed again in the launcher."]
+        lines = head + added + lines[table:]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return {"launcher": new_launcher, "file": new_file}, kept
 
 
 def dlc_package_files(folder, depth=0):
@@ -717,6 +813,22 @@ def mp_args(s, screen=None):
     return game_args(s, screen) + mp_profile_args(s) + [mp_extra_arg(s)]
 
 
+def game_tomls(info, mp_exe=None):
+    """The runtime settings files the launcher writes: qos.toml beside qos.exe, and qosmp.toml beside qosmp.exe when
+    multiplayer is installed (where the installer builds it, launcher.json "mp_exe", else beside qos.exe)."""
+    exe = Path(info["exe"])
+    tomls = [exe.parent / "qos.toml"]
+    if mp_exe is None:
+        candidates = [Path(info["mp_exe"])] if info.get("mp_exe") else []
+        if len(exe.parents) > 3:
+            candidates.append(exe.parents[3] / "mp" / "out" / "build" / exe.parent.name / exe_name("qosmp"))
+        candidates.append(exe.with_name(exe_name("qosmp")))
+        mp_exe = next((c for c in candidates if c.is_file()), None)
+    if mp_exe is not None and Path(mp_exe).is_file():
+        tomls.append(Path(mp_exe).parent / "qosmp.toml")
+    return tomls
+
+
 def game_env(s):
     """The native renderer's settings, read from the environment: render resolution, FXAA, texture filtering.
     (qos.exe sets BOTS_GFX_NESTED_DRAWS itself, src/qos_app.h; it's here too for builds from before that.)"""
@@ -726,6 +838,9 @@ def game_env(s):
     if s.get("aa") in FXAA_MODE:
         env["BOTS_GFX_FXAA"] = FXAA_MODE[s["aa"]]
     env["BOTS_GFX_SMAA"] = "1" if s.get("aa") == "SMAA" else "0"
+    # The renderer's status lines (native-plugin/patches/0122): every 600 frames (10 s at 60 FPS) with Detailed logs,
+    # else every 3600 (a minute). They were most of a long session's log.
+    env["BOTS_GFX_STATS_FRAMES"] = "600" if s.get("detailed_logs") else "3600"
     aniso = ANISOTROPY.get(s.get("texture_filtering"), 0)
     if aniso:
         env["BOTS_GFX_FORCE_ANISO"] = str(aniso)
@@ -909,18 +1024,21 @@ class SettingsView(tk.Frame):
         self._button_stack(box, 2, [(tr("Open logs"), self.open_logs),
                                     (tr("Save crash report"), self.crash_report),
                                     (tr("Check for updates"), lambda: self.check_updates(manual=True))])
-        self._subheading(box, 4, "Game")
-        self._choice(box, 5, "language", "Game language", list(LANGUAGES))
-        note(box, 6, "The game's voices, subtitles and text. The achievement names follow it too.")
-        setting_name(box, 7, "SP shader cache")
-        note(box, 8, "The shaders are built from the game's files at the first start, so levels don't pop in on "
-                     "their first visit. Clearing makes the next start build them again (a few seconds longer).")
-        self._button_stack(box, 7, [(tr("Clear and rebuild"), lambda: self.clear_shader_cache(multiplayer=False))])
-        setting_name(box, 9, "MP shader cache")
-        note(box, 10, "Multiplayer keeps its own, built the same way at its first start.")
-        self._button_stack(box, 9, [(tr("Clear and rebuild"), lambda: self.clear_shader_cache(multiplayer=True))])
-        self._toggle(box, 11, "skip_intro", "Skip intro")
-        note(box, 12, "Skips the Activision, Treyarch and MGM logo videos at start-up. The legal screen stays.")
+        self._toggle(box, 4, "detailed_logs", "Detailed logs")
+        note(box, 5, "The renderer's status lines every 10 seconds instead of every minute. Turn on when a developer "
+                     "asks for logs. Each start begins a new log; the one before is kept as game.previous.log.")
+        self._subheading(box, 6, "Game")
+        self._choice(box, 7, "language", "Game language", list(LANGUAGES))
+        note(box, 8, "The game's voices, subtitles and text. The achievement names follow it too.")
+        setting_name(box, 9, "SP shader cache")
+        note(box, 10, "The shaders are built from the game's files at the first start, so levels don't pop in on "
+                      "their first visit. Clearing makes the next start build them again (a few seconds longer).")
+        self._button_stack(box, 9, [(tr("Clear and rebuild"), lambda: self.clear_shader_cache(multiplayer=False))])
+        setting_name(box, 11, "MP shader cache")
+        note(box, 12, "Multiplayer keeps its own, built the same way at its first start.")
+        self._button_stack(box, 11, [(tr("Clear and rebuild"), lambda: self.clear_shader_cache(multiplayer=True))])
+        self._toggle(box, 13, "skip_intro", "Skip intro")
+        note(box, 14, "Skips the Activision, Treyarch and MGM logo videos at start-up. The legal screen stays.")
 
         box = self._page("Display")
         self._toggle(box, 0, "fullscreen", "Fullscreen")
@@ -1859,6 +1977,25 @@ class SettingsView(tk.Frame):
         screen = (self.winfo_screenwidth(), self.winfo_screenheight())
         if multiplayer:
             log = logs_dir(self.info) / "game_mp.log"
+        rotate_game_log(log)
+        # The settings go into both programs' tomls (each starts the other: src/title_switch.h).
+        summary = tr("Game started.")
+        written = s.get("toml_written") or {}
+        cvars = game_cvars(s, screen)
+        kept_all = []
+        for toml in game_tomls(self.info, exe if multiplayer else None):
+            try:
+                written[toml.name], kept = sync_game_toml(toml, cvars, written.get(toml.name) or {})
+            except OSError as e:
+                messagebox.showerror(tr("Play"), tr("Couldn't write the game's settings file, {name} ({error}). Is "
+                                                    "the game already running?", name=toml.name, error=e))
+                return
+            kept_all += [k for k in kept if k not in kept_all]
+        s["toml_written"] = written
+        save_settings(s)
+        self.saved = self._snapshot()
+        if kept_all:
+            summary += " " + tr("Kept from the game's settings file: {names}", names=", ".join(kept_all))
         args = [str(exe), "--game_data_root", str(game)] + \
             (mp_args(s, screen) + ["--mp_only=true"] if multiplayer else game_args(s, screen) + [mp_extra_arg(s)]) + \
             ["--log_file", str(log)]
@@ -1868,7 +2005,7 @@ class SettingsView(tk.Frame):
         except OSError as e:
             messagebox.showerror(tr("Play"), tr("Couldn't start the game: {error}", error=e))
             return
-        self.status.set(tr("Game started."))
+        self.status.set(summary)
         if s["close_on_play"]:
             self.after(800, self.winfo_toplevel().destroy)
 

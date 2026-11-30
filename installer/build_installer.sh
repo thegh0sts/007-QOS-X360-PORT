@@ -14,7 +14,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 SDK_FOLDER="${1:-$HOME/rexglue-src-007/rexglue-sdk/out/install/linux-amd64}"
 # Name of the bundled SDK: as SDK_BUNDLE in build_installer.bat (bump both when the SDK or the native renderer's
 # patches change), so existing installs replace their SDK on the next install.
-SDK_BUNDLE="rexglue-sdk-0.10.1-qos14-linux-amd64.tar.gz"
+SDK_BUNDLE="rexglue-sdk-0.10.1-qos15-linux-amd64.tar.gz"
 PYTHON="${PYTHON:-python3}"
 
 if ! ls "$SDK_FOLDER"/lib/librexgpu-native*.so >/dev/null 2>&1; then
@@ -49,7 +49,8 @@ cp ../licenses/*.txt payload/licenses/
 
 echo "Packing the SDK from $SDK_FOLDER ..."
 mkdir -p payload/sdk
-tar -czf "payload/sdk/$SDK_BUNDLE" -C "$SDK_FOLDER" .
+# Without share/vulkan (the Vulkan registry: reference data nothing reads at build or run time).
+tar -czf "payload/sdk/$SDK_BUNDLE" --exclude=./share/vulkan -C "$SDK_FOLDER" .
 
 echo "Installing PyInstaller (first time only) ..."
 "$PYTHON" -m pip install --upgrade pyinstaller

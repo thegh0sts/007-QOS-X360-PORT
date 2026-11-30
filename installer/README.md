@@ -2,8 +2,8 @@
 
 `QuantumOfSolace.exe` is a single program for players:
 
-- **Not installed yet:** shows the installer. The player picks their own Xbox 360 disc image and it builds the game
-  on their PC: reads the ISO, checks it's 007: Quantum of Solace (title ID 415607FF), finds or installs the C++ build
+- **Not installed yet:** shows the installer. The player picks their own Xbox 360 disc image (or a folder they already
+  extracted it into) and it builds the game on their PC: reads the ISO (or copies the folder), checks it's 007: Quantum of Solace (title ID 415607FF), finds or installs the C++ build
   tools, unpacks the ReXGlue SDK packed into it (with the native renderer), recompiles and builds `qos.exe`, and
   creates a desktop shortcut to the launcher.
 - **Installed:** the settings screen, **Save settings** and **Play**.

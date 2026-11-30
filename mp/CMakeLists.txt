@@ -40,7 +40,8 @@ else()
     add_executable(qosmp ${QOS_MP_SOURCES})
 endif()
 
-rexglue_setup_target(qosmp GPU_PLUGINS xenos)
+# Native renderer only, as single player (tools/sdk-patches/0035: the SDK has no Xenos plugin).
+rexglue_setup_target(qosmp)
 target_include_directories(qosmp PRIVATE ${QOS_SP_DIR}/src)
 
 # Single player's renderer assets (shader refs, button pictures), so the native renderer behaves the same.

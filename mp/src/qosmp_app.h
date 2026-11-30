@@ -55,7 +55,7 @@ class QosMpApp : public rex::ReXApp {
 
   void OnPreSetup(rex::RuntimeConfig& config) override {
     qos::kbm_binds::SetDefaults();
-    if (config.gpu_plugin.empty()) config.gpu_plugin = "xenos";
+    if (config.gpu_plugin.empty()) config.gpu_plugin = "native";  // the SDK has no Xenos plugin (sdk-patches/0035)
     if (config.gpu_plugin == "xenos-vulkan") config.graphics = rex::system::LoadGpuPlugin("xenos", "vulkan");
     if (config.gpu_plugin == "native" && !std::getenv("BOTS_GFX_NESTED_DRAWS")) {
 #ifdef _WIN32
