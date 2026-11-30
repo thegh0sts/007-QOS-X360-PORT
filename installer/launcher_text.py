@@ -2487,4 +2487,9 @@ TEXT = {
         "Le dossier choisi est le dossier du jeu de cette installation, et il est incomplet. Choisissez votre image disque ou une autre copie du jeu.",
         'La carpeta elegida es la carpeta del juego de esta instalación y está incompleta. Elige tu imagen de disco u otra copia del juego.',
         "La cartella scelta è la cartella di gioco di questa installazione ed è incompleta. Scegli l'immagine disco o un'altra copia del gioco."),
+    "Pick a speed to turn it on. Press F6, or right on the D-pad, to slow the game down to it and back. While it's on, right on the D-pad no longer changes the grenade type (left still does).": (
+        'Wähle ein Tempo, um sie einzuschalten. F6 oder rechts auf dem Steuerkreuz drücken, um das Spiel darauf zu verlangsamen und zurück. Solange sie an ist, wechselt rechts auf dem Steuerkreuz nicht mehr die Granatenart (links schon).',
+        "Choisissez une vitesse pour l'activer. Appuyez sur F6, ou à droite sur la croix, pour ralentir le jeu à cette vitesse puis revenir. Tant que c'est activé, droite sur la croix ne change plus le type de grenade (gauche, si).",
+        'Elige una velocidad para activarla. Pulsa F6, o derecha en la cruceta, para ralentizar el juego a esa velocidad y volver. Mientras esté activada, derecha en la cruceta ya no cambia el tipo de granada (izquierda sí).',
+        'Scegli una velocità per attivarlo. Premi F6, o destra sulla croce direzionale, per rallentare il gioco a quella velocità e tornare. Finché è attivo, destra sulla croce non cambia più il tipo di granata (sinistra sì).'),
 }

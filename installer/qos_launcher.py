@@ -161,9 +161,10 @@ SHADOW_RANGE = ["Original", "Longer (2x)", "Longest (4x)"]
 SHADOW_RANGE_SCALE = {SHADOW_RANGE[0]: 1.0, SHADOW_RANGE[1]: 2.0, SHADOW_RANGE[2]: 4.0}
 # Motion blur (src/motion_blur.cpp: r_motionblur_enable): the game's (takedowns), never or always.
 MOTION_BLUR = ["Original", "Off", "On"]
-# Slow motion cheat's game speed (src/cheats.cpp, --cheat_slow_motion_speed).
-SLOW_MOTION = ["Half speed", "Quarter speed"]
-SLOW_MOTION_SPEED = {SLOW_MOTION[0]: 0.5, SLOW_MOTION[1]: 0.25}
+# Slow motion cheat (src/cheats.cpp): Off, or the game speed its hotkey switches to (--cheat_slow_motion and
+# --cheat_slow_motion_speed). One choice since 30 Nov (user); was a switch plus a speed.
+SLOW_MOTION = ["Off", "Quarter speed", "Half speed"]
+SLOW_MOTION_SPEED = {SLOW_MOTION[1]: 0.25, SLOW_MOTION[2]: 0.5}
 OLD_PAD_PROMPTS = {"Keyboard only": "Keyboard and mouse", "Xbox only": "Xbox controller",
                    "PlayStation only": "PlayStation controller"}
 
@@ -227,8 +228,7 @@ DEFAULTS = {
     "cheat_notarget": False,
     # Hotkey cheats (src/cheats.cpp): the switch makes the hotkey work, the hotkey turns it on and off in game.
     "cheat_noclip": False,
-    "cheat_slow_motion": False,
-    "slow_motion_speed": "Half speed",
+    "slow_motion": "Off",
     # Depth of field blur (src/dof.cpp: r_dof_enable), in single player and multiplayer.
     "depth_of_field": True,
     "motion_blur": "Original",
@@ -306,12 +306,16 @@ def load_settings():
         s["render_threads_auto"] = 1
     if "input_device" not in s or s.get("input_device") not in INPUT_DEVICES:
         s["input_device"] = OLD_PAD_PROMPTS.get(s.get("pad_prompts"), "Auto")
+    if "cheat_slow_motion" in s:  # before 30 Nov: a switch plus a speed
+        if s.pop("cheat_slow_motion") and s.get("slow_motion", "Off") == "Off":
+            s["slow_motion"] = s.get("slow_motion_speed", "Half speed")
+        s.pop("slow_motion_speed", None)
     if s.get("aa") == "FXAA (strong)":
         s["aa"] = "FXAA"
     for key, values in (("resolution", RESOLUTIONS), ("render_scale", SCALES), ("aa", AA), ("upscaling", UPSCALING),
                         ("texture_filtering", TEXTURE_FILTERING), ("fps", FPS), ("fps_counter", FPS_COUNTER),
                         ("input_device", INPUT_DEVICES), ("render_threads", RENDER_THREADS),
-                        ("language", list(LANGUAGES))):
+                        ("language", list(LANGUAGES)), ("slow_motion", SLOW_MOTION)):
         if s.get(key) not in values:
             s[key] = DEFAULTS[key]
     for key, lo, hi in (("brightness", 50, 200), ("deadzone", 0, 40), ("fov", 65, 110)):
@@ -585,12 +589,12 @@ def game_args(s, screen=None):
     here so they hold only for a launcher start (the game started on its own has none), and the DLC settings because
     the two programs pass them on to each other (src/title_switch.h copies the command line)."""
     args = ["--gpu_plugin", "native"]
-    for cheat in ("cheat_no_death", "cheat_god_mode", "cheat_infinite_ammo", "cheat_notarget", "cheat_noclip",
-                  "cheat_slow_motion"):
+    for cheat in ("cheat_no_death", "cheat_god_mode", "cheat_infinite_ammo", "cheat_notarget", "cheat_noclip"):
         if s.get(cheat):
             args.append(f"--{cheat}=true")
-    if s.get("cheat_slow_motion"):
-        args.append(f"--cheat_slow_motion_speed={SLOW_MOTION_SPEED.get(s.get('slow_motion_speed'), 0.5)}")
+    speed = SLOW_MOTION_SPEED.get(s.get("slow_motion"))
+    if speed:
+        args += ["--cheat_slow_motion=true", f"--cheat_slow_motion_speed={speed}"]
     # DLC folder: on single player's command line too, so its MULTIPLAYER item passes it on to qosmp.exe (single
     # player ignores it). No trailing backslash: before the closing quote it would escape it.
     dlc = str(s.get("dlc_folder") or "").rstrip("\\/")
@@ -1148,10 +1152,9 @@ class SettingsView(tk.Frame):
         self._toggle(box, 11, "cheat_noclip", "No-clip")
         note(box, 12, "Fly anywhere, through walls and floors. Press F5, or click both sticks together, to turn it on "
                       "and off.")
-        self._toggle(box, 13, "cheat_slow_motion", "Slow motion")
-        note(box, 14, "Press F6, or right on the D-pad, to slow the game down and back. While this is on, right on the "
-                      "D-pad no longer changes the grenade type (left still does).")
-        self._choice(box, 15, "slow_motion_speed", "Slow motion speed", SLOW_MOTION, ["50%", "25%"])
+        self._choice(box, 13, "slow_motion", "Slow motion", SLOW_MOTION, ["Off", "25%", "50%"])
+        note(box, 14, "Pick a speed to turn it on. Press F6, or right on the D-pad, to slow the game down to it and "
+                      "back. While it's on, right on the D-pad no longer changes the grenade type (left still does).")
 
         box = self._page("Multiplayer")
         setting_name(box, 0, "Gamertag")

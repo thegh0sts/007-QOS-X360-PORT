@@ -964,6 +964,10 @@ user 0 (as the keyboard/mouse device already was); off = pad N is player N. Not 
     "Hotkeys" section. Unlock missions / extras: dropped (user, 30 Nov: not worth it; mission_unlock_cheat command
     sub_822C7D38 raises mis_01 (dvar ptr 0x83725114, int 0-20) to 9; mis_cheat ptr 0x8372510C blocks achievements and
     stats; cheat_points / cheat_items_set1/2 registered in sub_821BDFB0). Next SDK bundle: qos15.
+    **Slow motion is one choice (30 Nov 19:30, user):** Cheats tab "Slow motion" Off (default) / 25% / 50% (settings
+    key slow_motion: Off / Quarter speed / Half speed) replaces the switch + "Slow motion speed"; anything but Off
+    passes --cheat_slow_motion=true and the speed. Old settings (cheat_slow_motion + slow_motion_speed) migrate in
+    load_settings. Launcher only.
   - **Linux build (29 Nov 20:10-20:40, user: "github will do the compiling"; written, not committed or run):**
     GitHub Actions builds the SDK + native renderer and the Linux launcher/installer; the installer recompiles the
     game on the player's PC (as on Windows). Files: `tools/build_sdk.sh` (build_sdk.bat + build_native.bat for Linux:
