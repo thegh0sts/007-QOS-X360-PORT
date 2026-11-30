@@ -894,6 +894,9 @@ user 0 (as the keyboard/mouse device already was); off = pad N is player N. Not 
   - **0.2.4 released (GitHub v0.2.4, 29 Nov 12:38).** **0.2.5 queue (user, 14:43):** SMAA (native 0121, once tested),
     1080p render resolution and black text on selected launcher buttons (both launcher, written after 0.2.4 was
     published; uncommitted).
+    **Cheats go into 0.2.5 too (user, 30 Nov 07:46):** the Cheats tab (no death, god mode, infinite ammo, enemies
+    ignore you; works) and the no-clip / slow motion hotkeys (SDK 0033, not yet tested). The 0.2.5 SDK bundle is
+    qos15 (SDK own34, native to 0121).
   - **Last save's mission in the launcher (29 Nov 15:15, launcher, on the PC, not committed; for 0.2.5):** the save
     file (<user data>\<profile>\415607FF\00000001\savegame.svg\savegame.svg) starts with the CoD4 SaveHeader,
     big-endian: map name at 0x20 (256), build string 0x120, campaign 0x1A0 ("american"), description 0x2E0 ("Start
@@ -928,6 +931,39 @@ user 0 (as the keyboard/mouse device already was); off = pad N is player N. Not 
     launcher_text.TEXT found 23 without a translation (Clear and rebuild, Save settings, V-sync, Upscaling, Controller
     vibration, Invert mouse, several notes and messages): all added. The footer status line now says "Play SP or Play
     MP" (its existing translated key). Rerun that scan after adding strings.
+  - **Cheats (30 Nov 07:00, src/cheats.cpp + launcher, works, user 30 Nov 06:58):** the engine's own, set
+    directly (sv_cheats untouched). No death: g_player_nodeath (int dvar kept for the final build, "no death (like
+    demigod)"; pointer 0x82D09BCC, registered in sub_8223B9F0; G_Damage sub_82232EF8 reads it by name at 0x8223366C
+    and keeps health (gentity +380) >= 1). God mode / notarget: player gentity (g_entities 0x82B5CC58, entity 0,
+    gclient +316 non-zero in a level) flags +360 |= 1 / |= 4 (Cmd_God_f sub_822311A0 xori 1, GAME_GODMODE_ON;
+    notarget sub_822312B0 xori 4; CheatsOk sub_82230788 reads sv_cheats ptr 0x82CC8A8C). Infinite ammo:
+    player_sustainAmmo (bool, ptr 0x8264C07C). Held every frame from the Com_Frame hook; switching one off clears only
+    what cheats.cpp set. Achievements: the game's award function sub_82305E30 (r3 id; it already returns early while
+    mis_cheat is set; XUserWriteAchievements = sub_82423E08, XGI 0x000B0008) is hooked to return while any cheat is
+    on (log "achievement N not awarded"). Cvars --cheat_no_death / --cheat_god_mode / --cheat_infinite_ammo /
+    --cheat_notarget; launcher Game files "Cheats" (rows 13-18, translated). Also found: other engine cheats (noclip,
+    ufo, give, take, timescale, g_speed, jump_height) need sv_cheats + Cbuf_AddText (sub_82298750) and keys; the
+    game's own mission unlock (mis_cheat dvar ptr via sub_822C7C78, "Set when level unlock cheat is performed"; the
+    front end's new game runs "mis_cheat 0") and the extras' script dvars cheat_points / cheat_items_set1/2: not
+    started. Test: each switch in a level (take damage, ammo count, enemies' reaction), after a checkpoint reload,
+    switch off mid-session via a new launch, and that an achievement is logged as not awarded.
+    **Own tab (30 Nov 07:05, user):** launcher "Cheats" tab between Controls and Multiplayer (was the bottom of
+    Game files), a note per switch plus one at the top (single player only, no achievements). Launcher only.
+    **No-clip and slow motion hotkeys (30 Nov 07:45, user: launcher switch + in-game hotkey; written, not built):**
+    src/cheats.cpp. --cheat_noclip: F5 or both sticks clicked together toggle the gclient int at +0x8B4C (what the
+    "noclip" client command sub_82231338 flips; "ufo" is +0x8B50, sub_822313D0), held while on, with the game's own
+    message (va sub_822EBA78 'print "%s"' 0x820264E8 + GAME_NOCLIPON 0x82013464 / OFF 0x82013474, sent with
+    SV_GameSendServerCommand sub_822C1F50 to client 0, as the command does; called from the Com_Frame hook with ctx
+    saved/restored; unknown whether it shows on screen). --cheat_slow_motion: F6 or D-pad right (spare: left and right
+    both change grenade type) hold timescale (float dvar ptr 0x83374180, range 0.001-1000) at
+    --cheat_slow_motion_speed (launcher 50% / 25%), 1 once when off. Hotkeys only in a level with no UI key catcher
+    (0x82809ADC & 16: menus and the phone). Pad: cheats::OnPad from menu_quit.cpp's XInputGetState hook (user 0)
+    toggles on the press and takes the buttons away from the game while used. Keys: new SDK patch 0033-mnk-key-down
+    (rex::input::mnk::KeyDown(vk), atomic copy of the driver's key state; keyboard and mouse mode only), OWN_PATCHES
+    own34: needs build_native. Both count as cheats (achievements blocked while the switch is on). Launcher Cheats tab
+    "Hotkeys" section. Unlock missions / extras: dropped (user, 30 Nov: not worth it; mission_unlock_cheat command
+    sub_822C7D38 raises mis_01 (dvar ptr 0x83725114, int 0-20) to 9; mis_cheat ptr 0x8372510C blocks achievements and
+    stats; cheat_points / cheat_items_set1/2 registered in sub_821BDFB0). Next SDK bundle: qos15.
   - **Linux build (29 Nov 20:10-20:40, user: "github will do the compiling"; written, not committed or run):**
     GitHub Actions builds the SDK + native renderer and the Linux launcher/installer; the installer recompiles the
     game on the player's PC (as on Windows). Files: `tools/build_sdk.sh` (build_sdk.bat + build_native.bat for Linux:
