@@ -23,10 +23,12 @@ set "SKULL_COMMIT=67aacb28670077e839f84931dee9b162526bbdb2"
 rem 0003 is a Vulkan change, but it also carries header declarations that 0006 and 0008 need.
 rem 0024 (VK_EXT_external_memory_host) and 0027 (prefer a discrete GPU) are for the native
 rem renderer plugin (tools\build_native.bat); they change nothing in a D3D12-only build.
-set "PATCHES=0002 0003 0004 0006 0008 0009 0024 0026 0027 0029 0030"
+rem 0031: "Too few processor cores" logged once, not at every guest thread switch (with fewer than
+rem 6 logical processors it filled about 10 MB of the log in 15 seconds; found in the Bourne port).
+set "PATCHES=0002 0003 0004 0006 0008 0009 0024 0026 0027 0029 0030 0031"
 rem Our own SDK fixes (tools\sdk-patches\*.patch), applied after Skullburglar's. Change this tag
 rem when that folder changes, so an existing SDK checkout is patched again.
-set "OWN_PATCHES=own36"
+set "OWN_PATCHES=own37"
 set "PATCH_SET=%PATCHES% %OWN_PATCHES%"
 
 set "WORK=%~1"

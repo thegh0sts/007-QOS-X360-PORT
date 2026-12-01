@@ -40,6 +40,12 @@ else()
     add_executable(qosmp ${QOS_MP_SOURCES})
 endif()
 
+# The FidelityFX DLL is optional with SDK patch 0037 (as single player): then the SDK doesn't copy it.
+file(STRINGS "${rexglue_DIR}/rexglue_helpers.cmake" QOS_FFX_OPTIONAL REGEX "REXGLUE_COPY_FIDELITYFX")
+if(QOS_FFX_OPTIONAL)
+    set(REXGLUE_COPY_FIDELITYFX OFF)
+endif()
+
 # Native renderer only, as single player (tools/sdk-patches/0035: the SDK has no Xenos plugin).
 rexglue_setup_target(qosmp)
 target_include_directories(qosmp PRIVATE ${QOS_SP_DIR}/src)
@@ -51,13 +57,24 @@ add_custom_target(qosmp_assets ALL
     COMMENT "Copying button pictures and shader refs")
 add_dependencies(qosmp_assets qosmp)
 
-# FidelityFX runtime and the native renderer from the SDK, as single player copies them.
+# FidelityFX runtime and the native renderer from the SDK, as single player: with SDK patch 0037 no FidelityFX DLL
+# (and leftovers of earlier builds removed), with an older SDK it's copied.
 get_filename_component(QOS_SDK_BIN "${rexglue_DIR}/../../../bin" ABSOLUTE)
-file(GLOB QOS_FFX_DLLS "${QOS_SDK_BIN}/amd_fidelityfx_dx12*.dll")
-if(QOS_FFX_DLLS)
+if(WIN32 AND QOS_FFX_OPTIONAL)
     add_custom_command(TARGET qosmp POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${QOS_FFX_DLLS} $<TARGET_FILE_DIR:qosmp>
-        COMMENT "Copying FidelityFX runtime")
+        COMMAND ${CMAKE_COMMAND} -E rm -f
+            $<TARGET_FILE_DIR:qosmp>/amd_fidelityfx_dx12.dll
+            $<TARGET_FILE_DIR:qosmp>/amd_fidelityfx_dx12drel.dll
+            $<TARGET_FILE_DIR:qosmp>/rexgpu-xenos.dll
+            $<TARGET_FILE_DIR:qosmp>/rexgpu-xenosrd.dll
+        COMMENT "Removing unused DLLs from earlier builds")
+elseif(WIN32)
+    file(GLOB QOS_FFX_DLLS "${QOS_SDK_BIN}/amd_fidelityfx_dx12*.dll")
+    if(QOS_FFX_DLLS)
+        add_custom_command(TARGET qosmp POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different ${QOS_FFX_DLLS} $<TARGET_FILE_DIR:qosmp>
+            COMMENT "Copying FidelityFX runtime")
+    endif()
 endif()
 # The plugin's file: rexgpu-native[rd].dll in the SDK's bin\ on Windows, librexgpu-native[rd].so in its lib/ on Linux.
 set(QOS_NATIVE_POSTFIX "$<$<CONFIG:RelWithDebInfo>:rd>$<$<CONFIG:Debug>:d>")

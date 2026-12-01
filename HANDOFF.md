@@ -903,6 +903,21 @@ user 0 (as the keyboard/mouse device already was); off = pad N is player N. Not 
     REXGLUE_ENABLE_FIDELITYFX=${FIDELITYFX:-OFF}; the launcher hides Upscaling on Linux and writes present_effect
     bilinear there. Rerun the workflow by hand before publishing; later failures may follow (first Linux build of
     our 35 SDK + 122 renderer patches).
+    **Second run passed (run 46385034808, 11 min, on 5386956). 0.2.5 released (user, 30 Nov 20:07):** GitHub v0.2.5,
+    latest, with QuantumOfSolace.exe and QuantumOfSolace-linux-x86_64; the tag's own Linux run (46387557048) adds
+    QuantumOfSolace-linux-x86_64.tar.gz (it was missing right after publishing). Linux is untested on a real Linux PC.
+  - **0.2.6 prepared (1 Dec, user: "carry over the sdk fixes to 007 first so it can be pushed out tonight"):** the
+    SDK fixes from Bourne 0.3.9 (its GitHub issue 24). SDK 0036-config-save-escape (the debug menu's Save to config
+    wrote strings unescaped: Windows paths such as log_file made qos.toml unparseable, so every setting in it was
+    ignored; values from the command line / environment are no longer saved), 0037-fidelityfx-delay-load (rexruntime
+    delay-loads amd_fidelityfx_dx12*.dll: only fsr2/fsr3 use it, falling back to fsr without it;
+    rexglue_setup_target copies it unless REXGLUE_COPY_FIDELITYFX OFF), Skullburglar 0031 ("Too few processor
+    cores" logged once) in PATCHES (bat and sh). OWN_PATCHES own37, bundle qos16 (win and linux). CMakeLists (SP and
+    MP) set REXGLUE_COPY_FIDELITYFX OFF when the SDK has it, and remove the FidelityFX and Xenos DLLs left in the
+    game folders. Launcher: repair_toml_line fixes qos.toml / qosmp.toml lines already broken that way before each
+    sync. QOS_RELEASE, VERSION, GAME_VERSION 0.2.6; notes docs/releases/0.2.6.md. Checked in the cloud: SDK patches
+    apply on v0.10.1 + Skullburglar's set (with 0031) + 0001-0037; the repair round-trips a broken file. Tested in
+    Bourne (same patches): debug-menu save sticks, FSR / CAS / fsr3 fallback, dumpbin shows the delay load.
   - **0.2.4 released (GitHub v0.2.4, 29 Nov 12:38).** **0.2.5 queue (user, 14:43):** SMAA (native 0121, once tested),
     1080p render resolution and black text on selected launcher buttons (both launcher, written after 0.2.4 was
     published; uncommitted).

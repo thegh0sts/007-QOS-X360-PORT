@@ -7,7 +7,7 @@ project(qos LANGUAGES CXX)
 
 # The release number, shown in the log's first line (version_log.cpp). Keep it the same as
 # installer/qos_launcher.py's VERSION.
-set(QOS_RELEASE "0.2.5")
+set(QOS_RELEASE "0.2.6")
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -56,6 +56,12 @@ else()
     add_executable(qos ${QOS_SOURCES})
 endif()
 
+# The FidelityFX DLL is optional with SDK patch 0037 (see below): then the SDK doesn't copy it beside qos.exe.
+file(STRINGS "${rexglue_DIR}/rexglue_helpers.cmake" QOS_FFX_OPTIONAL REGEX "REXGLUE_COPY_FIDELITYFX")
+if(QOS_FFX_OPTIONAL)
+    set(REXGLUE_COPY_FIDELITYFX OFF)
+endif()
+
 # No GPU plugin staged by the SDK: the game uses only the native renderer, copied beside qos.exe below (the SDK is
 # built without its Xenos plugin, tools\sdk-patches\0035).
 rexglue_setup_target(qos)
@@ -81,15 +87,27 @@ add_custom_target(qos_assets ALL
     COMMENT "Copying menu hints, PlayStation button pictures and shader refs")
 add_dependencies(qos_assets qos)
 
-# AMD FidelityFX runtime (FSR / CAS output filters). Present when the SDK was built with
-# REXGLUE_ENABLE_FIDELITYFX (the patched SDK from the Bourne project's tools/build_sdk.bat);
-# the runtime DLL needs it next to qos.exe. The stock SDK doesn't have it: nothing to copy.
+# AMD FidelityFX runtime DLL (amd_fidelityfx_dx12*.dll, 5 MB). With SDK patch 0037 the runtime delay-loads it and
+# only present_effect=fsr2/fsr3 (not offered by the launcher) would use it, falling back to fsr without it; fsr and
+# cas are the SDK's own shaders. So it's left out of the game folder (QOS_FFX_OPTIONAL, set before
+# rexglue_setup_target), and copies left there by earlier builds are removed, with the old Xenos plugin. An older
+# SDK imports it at start-up: then it's still copied. The stock SDK doesn't have it at all.
 get_filename_component(QOS_SDK_BIN "${rexglue_DIR}/../../../bin" ABSOLUTE)
-file(GLOB QOS_FFX_DLLS "${QOS_SDK_BIN}/amd_fidelityfx_dx12*.dll")
-if(QOS_FFX_DLLS)
+if(WIN32 AND QOS_FFX_OPTIONAL)
     add_custom_command(TARGET qos POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${QOS_FFX_DLLS} $<TARGET_FILE_DIR:qos>
-        COMMENT "Copying FidelityFX runtime")
+        COMMAND ${CMAKE_COMMAND} -E rm -f
+            $<TARGET_FILE_DIR:qos>/amd_fidelityfx_dx12.dll
+            $<TARGET_FILE_DIR:qos>/amd_fidelityfx_dx12drel.dll
+            $<TARGET_FILE_DIR:qos>/rexgpu-xenos.dll
+            $<TARGET_FILE_DIR:qos>/rexgpu-xenosrd.dll
+        COMMENT "Removing unused DLLs from earlier builds")
+elseif(WIN32)
+    file(GLOB QOS_FFX_DLLS "${QOS_SDK_BIN}/amd_fidelityfx_dx12*.dll")
+    if(QOS_FFX_DLLS)
+        add_custom_command(TARGET qos POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different ${QOS_FFX_DLLS} $<TARGET_FILE_DIR:qos>
+            COMMENT "Copying FidelityFX runtime")
+    endif()
 endif()
 
 # Skullburglar's native Vulkan renderer (--gpu_plugin=native), when the SDK was built with it
