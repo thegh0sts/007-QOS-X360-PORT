@@ -12,6 +12,7 @@ Solace launcher mockup".
 """
 
 import json
+import mmap
 import os
 import re
 import subprocess
@@ -45,7 +46,7 @@ SETTINGS_PATH = LAUNCHER_HOME / "settings.json"
 PANEL = "#1a1d21"
 ACCENT_HOVER = "#e0bd6a"
 
-TABS = ("Game files", "Display", "Graphics", "Controls", "Cheats", "Multiplayer", "Saves", "Achievements", "Credits")
+TABS = ("Game files", "Display", "Graphics", "Audio", "Controls", "Cheats", "Multiplayer", "Saves", "Achievements", "Credits")
 # The Credits tab: (name, what it gave the port, website or None). Names aren't translated; the texts are.
 CREDITS = [
     ("ReXGlue SDK", "The recompiler and runtime that turn the Xbox 360 game into a PC program, built from the Xenia "
@@ -142,6 +143,11 @@ KBM_MAP = [
 # worker (native patch 0103, BOTS_GFX_UPLOAD_WORKER). Each includes the ones before it. Auto (default, user 27 Nov)
 # picks by the PC's logical processors: the game itself keeps several busy too.
 RENDER_THREADS = ["Auto", "1 (original)", "2", "3", "4"]
+# Audio buffer: how many of the game's audio frames (256 samples, 5.3 ms) the runtime queues ahead of the sound
+# device (audio_maxqframes, 4-64; the runtime's default 8). More rides out CPU hitches that otherwise run the queue
+# dry (crackling, gaps: "SDLCallback: no frames queued" in the log), at the cost of a little delay. (From Bourne.)
+AUDIO_BUFFER = ["Normal", "Large", "Largest"]
+AUDIO_FRAMES = {"Normal": 8, "Large": 16, "Largest": 32}
 
 
 def auto_render_threads():
@@ -178,6 +184,7 @@ DEFAULTS = {
     "texture_filtering": "Game's own",
     # Draw recording, texture and upload workers (native 0093, 0099, 0103), as many as the PC has room for.
     "render_threads": "Auto",
+    "audio_buffer": "Normal",
     "brightness": 100,
     "fps": "60",
     "vsync": False,  # off: smoother at 60 FPS in heavy scenes (user, 24 Nov)
@@ -315,7 +322,8 @@ def load_settings():
     for key, values in (("resolution", RESOLUTIONS), ("render_scale", SCALES), ("aa", AA), ("upscaling", UPSCALING),
                         ("texture_filtering", TEXTURE_FILTERING), ("fps", FPS), ("fps_counter", FPS_COUNTER),
                         ("input_device", INPUT_DEVICES), ("render_threads", RENDER_THREADS),
-                        ("language", list(LANGUAGES)), ("slow_motion", SLOW_MOTION)):
+                        ("language", list(LANGUAGES)), ("slow_motion", SLOW_MOTION),
+                        ("audio_buffer", AUDIO_BUFFER)):
         if s.get(key) not in values:
             s[key] = DEFAULTS[key]
     for key, lo, hi in (("brightness", 50, 200), ("deadzone", 0, 40), ("fov", 65, 110)):
@@ -643,6 +651,7 @@ def game_cvars(s, screen=None) -> dict:
     # FSR / CAS need FidelityFX, which only the Windows SDK has (tools/build_sdk.sh leaves it out on Linux).
     c["present_effect"] = UPSCALING_EFFECT.get(s.get("upscaling"), "bilinear") if IS_WINDOWS else "bilinear"
     c["user_language"] = LANGUAGES.get(s.get("language"), 1)
+    c["audio_maxqframes"] = AUDIO_FRAMES.get(s.get("audio_buffer"), 8)
     # Host addresses (Multiplayer tab).
     c["netplay_peers"] = clean_host_addresses(s.get("host_addresses")) or ""
     # Controls: an extra dead zone on both sticks (the SDK's, as a fraction; 0 leaves the game's own), rumble (the
@@ -732,23 +741,126 @@ def repair_toml_line(line: str):
     return f"{line_match.group(1)} = {toml_literal(text[1:end])}" + (" " + text[end + 1:].strip() if text[end + 1:].strip() else "")
 
 
-def sync_game_toml(path: Path, wanted: dict, state: dict):
+# The release qos.exe was built as: src/version_log.cpp keeps "QOS_EXE_VERSION=<release>" in the exe (from 0.2.7).
+# Used to warn when qos.exe isn't the build this install made (from Bourne 0.3.10, GitHub issue 24 there: an old
+# tbc.exe copied from another install into the folder the new launcher started).
+EXE_VERSION_MARKER = b"QOS_EXE_VERSION="
+FIRST_MARKED_VERSION = "0.2.7"
+
+
+def exe_version(exe: Path):
+    """The release in qos.exe's version marker, or None (no marker: built before 0.2.7, or unreadable)."""
+    try:
+        with open(exe, "rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as m:
+            at = m.find(EXE_VERSION_MARKER)
+            if at < 0:
+                return None
+            start = at + len(EXE_VERSION_MARKER)
+            end = m.find(b"\0", start, start + 32)
+            text = m[start:end if end > 0 else start + 32].decode("ascii", "replace")
+            return text if text and all(c.isalnum() or c in ".-" for c in text) else None
+    except (OSError, ValueError):
+        return None
+
+
+def exe_mismatch(info):
+    """(found, expected) when qos.exe isn't the build this install recorded: its marker names another release, or it
+    has none though the install was built with a launcher whose builds have one. None when it matches or can't be
+    told."""
+    expected = built_version(info)
+    exe = Path((info or {}).get("exe", ""))
+    if not exe.is_file():
+        return None
+    found = exe_version(exe)
+    if found is None:  # no marker: only a mismatch if this install's build should have one
+        return (None, expected) if version_key(expected) >= version_key(FIRST_MARKED_VERSION) else None
+    return None if version_key(found)[:3] == version_key(expected)[:3] else (found, expected)
+
+
+# Which runtime settings (qos.toml / qosmp.toml) each launcher setting sets: a launcher setting touched since the last
+# Play (TOUCHED) has its runtime settings written at Play, even if it was set back to the same value (clicking a
+# setting is the way to make the game use it again after the debug menu changed it), and a runtime setting kept from
+# the toml is shown under the launcher setting it belongs to. (From Bourne 0.3.10.)
+_DISPLAY_CVARS = ("fullscreen", "resolution", "video_mode_width", "video_mode_height", "window_width", "window_height")
+_AIM_CVARS = ("aim_target_follow", "aim_target_stick", "aim_target_snap")
+_INPUT_CVARS = ("pad_prompts", "mnk_mode", "mnk_mouse", "input_backend", "mouse_sensitivity", "mouse_invert") + _AIM_CVARS
+LAUNCHER_CVARS = {
+    "fullscreen": _DISPLAY_CVARS,
+    "resolution": _DISPLAY_CVARS,
+    "fps": ("frame_rate",),
+    "vsync": ("vsync",),
+    "fov": ("fov",),
+    "fps_counter": ("show_fps", "show_fps_detail"),
+    "hide_achievements": ("achievement_popups",),
+    "cutscene_letterbox": ("cutscene_letterbox",),
+    "skip_intro": ("skip_intro",),
+    "depth_of_field": ("depth_of_field",),
+    "motion_blur": ("motion_blur",),
+    "damage_blur": ("damage_blur",),
+    "bloom": ("bloom",),
+    "hit_markers": ("hit_markers",),
+    "detail_distance": ("lod_scale",),
+    "shadow_range": ("sun_shadow_range",),
+    "brightness": ("brightness",),
+    "upscaling": ("present_effect",),
+    "language": ("user_language",),
+    "audio_buffer": ("audio_maxqframes",),
+    "host_addresses": ("netplay_peers",),
+    "deadzone": ("left_stick_deadzone_percentage", "right_stick_deadzone_percentage"),
+    "vibration": ("vibration",),
+    "input_device": _INPUT_CVARS,
+    "aim_follow": _AIM_CVARS,
+    "aim_stick": _AIM_CVARS,
+    "aim_snap": _AIM_CVARS,
+    "kbm_aim_snap": _AIM_CVARS,
+    "mouse_sensitivity": ("mouse_sensitivity",),
+    "mouse_invert": ("mouse_invert",),
+}
+# Launcher settings touched since the last Play (module level: kept when the window is drawn again in another
+# language), and whether "Use the launcher's settings" asked for all of them to be written at the next Play.
+TOUCHED = set()
+FORCE_ALL = {"on": False}
+
+
+def touched_cvars(keys) -> set:
+    return {name for key in keys for name in LAUNCHER_CVARS.get(key, ())}
+
+
+# Runtime settings set together by one launcher setting: a change to any of them counts as a change to all (so
+# switching the FPS counter from Detailed to FPS also writes show_fps, which a debug-menu save may have left out).
+CVAR_GROUPS = [
+    ("show_fps", "show_fps_detail"),
+    ("left_stick_deadzone_percentage", "right_stick_deadzone_percentage"),
+    _DISPLAY_CVARS,
+    _INPUT_CVARS,
+]
+
+
+def sync_game_toml(path: Path, wanted: dict, state: dict, force=(), write=True):
     """Put the launcher's settings into a program's toml (qos.toml beside qos.exe, qosmp.toml beside qosmp.exe),
     which the runtime reads at start and its debug menu saves to. The most recent change wins:
     - a setting changed in the toml since the last sync (by hand, or from the debug menu) is kept, and stays kept at
       later syncs, until the launcher's own setting for it is changed;
-    - a setting changed in the launcher since the last sync is written;
-    - a setting missing from the file is written (the debug menu's save leaves out settings at their defaults).
-    Everything else in the file is kept as it is. (From Bourne 0.3.8.)
+    - a setting changed in the launcher since the last sync is written, with the others in its CVAR_GROUPS group,
+      and so are the settings in `force` (touched in the launcher, or all with "Use the launcher's settings");
+    - a setting missing from the file is written if the launcher's setting changed since the last sync, or the
+      file is new; otherwise it was removed from the file since the last sync, and stays out (the debug menu's
+      save leaves out settings at their defaults, so a setting changed back to its default there is missing:
+      re-adding it would undo that change).
+    Everything else in the file is kept as it is. (From Bourne 0.3.8 and 0.3.10.)
 
     `state` (settings key "toml_written", one entry per toml) is the last sync's {"launcher": what the launcher
-    wanted, "file": what the file then held}, as toml literals. Returns (new state, kept): `kept` names the settings
-    whose value in the toml isn't the launcher's."""
+    wanted, "file": what the file then held}, as toml literals (a setting left out of the file has no "file" entry).
+    Returns (new state, kept, defaulted): `kept` names the settings whose value in the toml isn't the launcher's,
+    `defaulted` the ones left out of it (the game's default; mostly settings at their default anyway, as the debug
+    menu leaves out every one: the launcher shows only how many). With write=False the file isn't changed (what Play
+    would do, for the settings tabs' notes)."""
     last_launcher, last_file = (state or {}).get("launcher", {}), (state or {}).get("file", {})
     try:
         lines = path.read_text(encoding="utf-8").splitlines()
+        existed = True
     except FileNotFoundError:
-        lines = []
+        lines, existed = [], False
     table = next((i for i, line in enumerate(lines) if line.lstrip().startswith("[")), len(lines))
     for i in range(len(lines)):  # tables too: one bad line anywhere fails the whole file
         fixed = repair_toml_line(lines[i])
@@ -759,10 +871,19 @@ def sync_game_toml(path: Path, wanted: dict, state: dict):
         m = _TOML_LINE.match(lines[i])
         if m and not lines[i].lstrip().startswith("#"):
             found[m.group(1)] = (i, _toml_value(m.group(2)))
-    new_launcher, new_file, kept, added = {}, {}, [], []
+    new_launcher, new_file, kept, added, defaulted = {}, {}, [], [], []
+    changed = {name for name, value in wanted.items()
+               if name not in last_launcher or toml_literal(value) != last_launcher[name]} | set(force)
+    for group in CVAR_GROUPS:
+        if changed & set(group):
+            changed |= set(group)
     for name, value in wanted.items():
         want = toml_literal(value)
         new_launcher[name] = want
+        launcher_changed = name in changed
+        if name not in found and existed and not launcher_changed:
+            defaulted.append(name)  # removed from the toml since the last sync (at its default in the debug menu)
+            continue
         if name not in found or found[name][1] is None:
             if name in found:
                 lines[found[name][0]] = f"{name} = {want}"
@@ -772,7 +893,6 @@ def sync_game_toml(path: Path, wanted: dict, state: dict):
             continue
         index, current = found[name]
         have = toml_literal(current)
-        launcher_changed = name not in last_launcher or want != last_launcher[name]
         if launcher_changed or have == want:
             if have != want:
                 lines[index] = f"{name} = {want}"
@@ -786,8 +906,9 @@ def sync_game_toml(path: Path, wanted: dict, state: dict):
             head = ["# Runtime settings. The launcher writes its own settings here; a setting changed here (or from",
                     "# the game's debug menu) is kept until it's changed again in the launcher."]
         lines = head + added + lines[table:]
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    return {"launcher": new_launcher, "file": new_file}, kept
+    if write:
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return {"launcher": new_launcher, "file": new_file}, kept, defaulted
 
 
 def dlc_package_files(folder, depth=0):
@@ -989,6 +1110,8 @@ class SettingsView(tk.Frame):
         self.s = dict(settings) if settings else load_settings()
         self.on_language = on_language
         self.vars, self.combos, self.combo_values, self.combo_labels = {}, {}, {}, {}
+        self.name_cells = {}  # each setting's name cell, for the "set in qos.toml" notes under it
+        self.override_labels = {}
         # The window has a fixed size, so each tab scrolls when its settings don't fit (user, 25 Nov). The wheel
         # scrolls the tab that's showing, wherever the pointer is in it.
         self.scrollers = {}
@@ -1013,18 +1136,19 @@ class SettingsView(tk.Frame):
                  ).pack(side="right", anchor="s", pady=(0, 2))
         self.update_line = tk.Frame(self, bg=BG)
         self.update_line.pack(fill="x", padx=28)
-        if version_key(built_version(info)) < version_key(GAME_VERSION):
-            box = tk.Frame(self, bg=ACCENT)
-            box.pack(fill="x", padx=28, pady=(6, 2))
-            tk.Label(box, text=tr("Your game was built with {built}; this launcher is {version}. Reinstall to rebuild "
-                                  "the game with this version's changes.", built=built_version(info), version=VERSION),
-                     font=("Segoe UI", 10, "bold"), fg=ON_ACCENT, bg=ACCENT, wraplength=700, justify="left"
-                     ).pack(side="left", padx=10, pady=8)
-            tk.Button(box, text=tr("Reinstall now"), command=on_reinstall, font=("Segoe UI", 10, "bold"),
-                      bd=0, padx=10, pady=4).pack(side="right", padx=10)
-            self.needs_rebuild = True
-        else:
-            self.needs_rebuild = False
+        self.needs_rebuild = version_key(built_version(info)) < version_key(GAME_VERSION)
+        if self.needs_rebuild:
+            self._banner(tr("Your game was built with {built}; this launcher is {version}. Reinstall to rebuild the "
+                            "game with this version's changes.", built=built_version(info), version=VERSION),
+                         tr("Reinstall now"), on_reinstall)
+        # qos.exe isn't the build this install made, e.g. copied in from an older install (Bourne's GitHub issue 24).
+        self.exe_mismatch = None if self.needs_rebuild else exe_mismatch(info)
+        if self.exe_mismatch:
+            found, expected = self.exe_mismatch
+            self._banner(tr("qos.exe isn't the game this install built: it's {found}, the install is {expected}. It "
+                            "may have been copied from another install. Reinstall to rebuild it.",
+                            found=found or tr("an older build"), expected=expected),
+                         tr("Reinstall now"), on_reinstall)
         self._update_shown = False
         self.check_updates(manual=False)
         self.check_achievements()
@@ -1058,8 +1182,6 @@ class SettingsView(tk.Frame):
         note(box, 5, "The renderer's status lines every 10 seconds instead of every minute. Turn on when a developer "
                      "asks for logs. Each start begins a new log; the one before is kept as game.previous.log.")
         self._subheading(box, 6, "Game")
-        self._choice(box, 7, "language", "Game language", list(LANGUAGES))
-        note(box, 8, "The game's voices, subtitles and text. The achievement names follow it too.")
         setting_name(box, 9, "SP shader cache")
         note(box, 10, "The shaders are built from the game's files at the first start, so levels don't pop in on "
                       "their first visit. Clearing makes the next start build them again (a few seconds longer).")
@@ -1069,6 +1191,11 @@ class SettingsView(tk.Frame):
         self._button_stack(box, 11, [(tr("Clear and rebuild"), lambda: self.clear_shader_cache(multiplayer=True))])
         self._toggle(box, 13, "skip_intro", "Skip intro")
         note(box, 14, "Skips the Activision, Treyarch and MGM logo videos at start-up. The legal screen stays.")
+        setting_name(box, 15, "Game settings file (qos.toml)")
+        note(box, 16, "A setting changed in qos.toml or in the game's debug menu is kept until you change it here; "
+                      "the setting shows a note while it is. This puts all of the launcher's settings back into it "
+                      "(and qosmp.toml) at the next Play.")
+        self._button_stack(box, 15, [(tr("Use the launcher's settings"), self.use_launcher_settings)])
 
         box = self._page("Display")
         self._toggle(box, 0, "fullscreen", "Fullscreen")
@@ -1094,7 +1221,6 @@ class SettingsView(tk.Frame):
         self._toggle(box, 14, "hide_achievements", "Achievement pop-ups", invert=True)
         self._toggle(box, 15, "cutscene_letterbox", "Black bars in in-game cutscenes")
         note(box, 16, "Off: in-game cutscenes stay full screen. Video cutscenes keep their own bars.")
-        self.vars["language"].trace_add("write", lambda *_: self._game_language_changed())
 
         box = self._page("Graphics")
         self._slider(box, 0, "brightness", "Brightness (%)", 50, 200, 5)
@@ -1123,6 +1249,16 @@ class SettingsView(tk.Frame):
         note(box, 19, "How far from you outdoor shadows are drawn. Further makes them softer unless the render "
                       "resolution is raised: 2x looks as sharp as the original with 1440p; 4x stays a little "
                       "softer even with 2160p.")
+
+        box = self._page("Audio")
+        self._choice(box, 0, "language", "Game language", list(LANGUAGES))
+        note(box, 1, "The game's voices, subtitles and text. The achievement names follow it too.")
+        # The achievements' names follow the game's language: rebuilt when it changes. With the launcher's
+        # language "Same as game", the whole launcher follows it too.
+        self.vars["language"].trace_add("write", lambda *_: self._game_language_changed())
+        self._choice(box, 2, "audio_buffer", "Audio buffer", AUDIO_BUFFER)
+        note(box, 3, "Raise if the sound crackles or cuts out: the game gets more time to prepare its sound. Each "
+                     "step adds a little delay (Normal about 40 ms, Large 85 ms, Largest 170 ms).")
 
         box = self._page("Controls")
         self._choice(box, 0, "input_device", "Input device", INPUT_DEVICES, ["Auto", "KBM", "XBOX", "PS"])
@@ -1352,9 +1488,75 @@ class SettingsView(tk.Frame):
         self.refresh_last_save()
         # Again when the launcher comes back to the front, e.g. after a play session with it left open.
         top = self.winfo_toplevel()
-        top.bind("<FocusIn>", lambda e: self.refresh_last_save() if e.widget is top else None, add="+")
+        top.bind("<FocusIn>", lambda e: (self.refresh_last_save(), self.refresh_overrides()) if e.widget is top
+                 else None, add="+")
         body.pack(fill="both", expand=True, padx=28, pady=(14, 4))
+        # A launcher setting clicked is written at the next Play, even if set back to the same value (TOUCHED). Added
+        # after the window is built, so only the player's own changes (and what they cause) count.
+        for key, var in self.vars.items():
+            if key in LAUNCHER_CVARS:
+                var.trace_add("write", lambda *_, k=key: self._touched(k))
+        self._override_pending = False
+        self.refresh_overrides()
         self.saved = saved if saved is not None else self._snapshot()
+
+    def _banner(self, text, button=None, cmd=None):
+        """A red box under the header for something the player should fix (rebuild, the wrong qos.exe)."""
+        box = tk.Frame(self, bg=ACCENT)
+        box.pack(fill="x", padx=28, pady=(6, 2))
+        tk.Label(box, text=text, font=("Segoe UI", 10, "bold"), fg=ON_ACCENT, bg=ACCENT, wraplength=700,
+                 justify="left").pack(side="left", padx=10, pady=8)
+        if button:
+            tk.Button(box, text=button, command=cmd, font=("Segoe UI", 10, "bold"), bd=0, padx=10, pady=4
+                      ).pack(side="right", padx=10)
+
+    def _touched(self, key):
+        TOUCHED.add(key)
+        if not self._override_pending:  # once per burst of changes (one click can set several settings)
+            self._override_pending = True
+            self.after_idle(self.refresh_overrides)
+
+    def _toml_preview(self):
+        """What Play would do to qos.toml now: (kept names, the file's values)."""
+        s = dict(self.collect())
+        screen = (self.winfo_screenwidth(), self.winfo_screenheight())
+        wanted = game_cvars(s, screen)
+        force = set(wanted) if FORCE_ALL["on"] else touched_cvars(TOUCHED)
+        toml = game_tomls(self.info)[0]
+        state, kept, _ = sync_game_toml(toml, wanted, (s.get("toml_written") or {}).get(toml.name) or {}, force,
+                                        write=False)
+        return kept, state["file"]
+
+    def refresh_overrides(self):
+        """Under each launcher setting that qos.toml overrides (a value kept from there), a note with the value the
+        game will use (Bourne's GitHub issue 24: Frame rate showed 30 but the toml's frame_rate = 60 was used)."""
+        self._override_pending = False
+        if not self.winfo_exists():  # redrawn in another language since this was scheduled
+            return
+        try:
+            kept, values = self._toml_preview()
+        except (OSError, KeyError, ValueError, IndexError):
+            kept, values = [], {}
+        for key, cell in self.name_cells.items():
+            names = [n for n in LAUNCHER_CVARS.get(key, ()) if n in kept]
+            label = self.override_labels.get(key)
+            if not names:
+                if label:
+                    label.pack_forget()
+                continue
+            text = tr("Set in qos.toml, which the game uses: {values}. Click this setting to use the launcher's value "
+                      "again.", values=", ".join(f"{n} = {values.get(n, '?')}" for n in names))
+            if label is None:
+                label = self.override_labels[key] = wrapping(tk.Label(cell, font=("Segoe UI", 8, "bold"), fg=ACCENT,
+                                                                      bg=PANEL))
+            label.configure(text=text)
+            label.pack(fill="x", pady=(1, 0))
+
+    def use_launcher_settings(self):
+        FORCE_ALL["on"] = True
+        self.refresh_overrides()
+        self.status.set(tr("At the next Play, all of the launcher's settings go into qos.toml and qosmp.toml, replacing "
+                           "settings changed there or in the game's debug menu."))
 
     # widgets ------------------------------------------------------------
     def _page(self, title, scroll=True):
@@ -1538,6 +1740,7 @@ class SettingsView(tk.Frame):
         labels = list(labels) if labels else values
         v = self.vars[key] = tk.StringVar(value=self.s[key] if self.s[key] in values else DEFAULTS[key])
         setting_name(box, row, text)
+        self.name_cells[key] = box.setting_cells[row]
         self._buttons(box, PANEL, [tr_label(x) for x in labels],
                       lambda: values.index(v.get()) if v.get() in values else 0,
                       lambda i: v.set(values[i]), v).grid(row=row, column=1, sticky="ew", pady=2)
@@ -1546,6 +1749,7 @@ class SettingsView(tk.Frame):
         """A settings row: its name on the left, the switch on the right (like the drop-downs)."""
         v = self.vars[key] = tk.BooleanVar(value=self.s[key])
         setting_name(box, row, text)
+        self.name_cells[key] = box.setting_cells[row]
         self._switch(box, v, PANEL, invert=invert).grid(row=row, column=1, sticky="ew", pady=2)
 
     def _combo(self, box, row, key, text, values):
@@ -1553,6 +1757,7 @@ class SettingsView(tk.Frame):
         values = list(values)
         v = self.vars[key] = tk.StringVar(value=self.s[key] if self.s[key] in values else DEFAULTS[key])
         label = setting_name(box, row, text)
+        self.name_cells[key] = box.setting_cells[row]
         combo = dropdown(box, PANEL, [tr_label(x) for x in values],
                          lambda: values.index(v.get()) if v.get() in values else 0,
                          lambda i: v.set(values[i]))
@@ -1565,6 +1770,7 @@ class SettingsView(tk.Frame):
     def _slider(self, box, row, key, text, lo, hi, step):
         v = self.vars[key] = tk.IntVar(value=int(self.s[key]))
         setting_name(box, row, text, pady=0)
+        self.name_cells[key] = box.setting_cells[row]
         tk.Scale(box, variable=v, from_=lo, to=hi, resolution=step, orient="horizontal", length=120,
                  bg=PANEL, fg=FG, troughcolor="#2a2d35", highlightthickness=0, bd=0, activebackground=ACCENT
                  ).grid(row=row, column=1, sticky="ew")  # as wide as the column, like the button groups
@@ -1980,6 +2186,10 @@ class SettingsView(tk.Frame):
                                "in it, and its new settings may not work.\n\nPlay anyway? (Reinstall now to rebuild "
                                "it.)", version=VERSION)):
             return
+        if self.exe_mismatch and not messagebox.askyesno(
+                tr("Play"), tr("qos.exe isn't the game this install built, so settings and fixes may not match.\n\n"
+                               "Play anyway? (Reinstall now to rebuild it.)")):
+            return
         s = self.collect()
         s["gamertag"] = clean_gamertag(s.get("gamertag"))
         if "gamertag" in self.vars:
@@ -2012,20 +2222,28 @@ class SettingsView(tk.Frame):
         summary = tr("Game started.")
         written = s.get("toml_written") or {}
         cvars = game_cvars(s, screen)
-        kept_all = []
+        force = set(cvars) if FORCE_ALL["on"] else touched_cvars(TOUCHED)
+        kept_all, defaulted_all = [], []
         for toml in game_tomls(self.info, exe if multiplayer else None):
             try:
-                written[toml.name], kept = sync_game_toml(toml, cvars, written.get(toml.name) or {})
+                written[toml.name], kept, defaulted = sync_game_toml(toml, cvars, written.get(toml.name) or {}, force)
             except OSError as e:
                 messagebox.showerror(tr("Play"), tr("Couldn't write the game's settings file, {name} ({error}). Is "
                                                     "the game already running?", name=toml.name, error=e))
                 return
             kept_all += [k for k in kept if k not in kept_all]
+            defaulted_all += [k for k in defaulted if k not in defaulted_all]
+        TOUCHED.clear()
+        FORCE_ALL["on"] = False
         s["toml_written"] = written
         save_settings(s)
         self.saved = self._snapshot()
+        self.refresh_overrides()
         if kept_all:
             summary += " " + tr("Kept from the game's settings file: {names}", names=", ".join(kept_all))
+        if defaulted_all:
+            summary += " " + tr("{count} at the game's defaults (left out of the game's settings file).",
+                                count=len(defaulted_all))
         args = [str(exe), "--game_data_root", str(game)] + \
             (mp_args(s, screen) + ["--mp_only=true"] if multiplayer else game_args(s, screen) + [mp_extra_arg(s)]) + \
             ["--log_file", str(log)]

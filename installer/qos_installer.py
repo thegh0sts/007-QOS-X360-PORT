@@ -16,6 +16,7 @@ Only the Python standard library is used, so it packages with PyInstaller.
 """
 
 import ctypes
+import hashlib
 import json
 import os
 import queue
@@ -519,6 +520,81 @@ def find_sdk_root(folder: Path):
 # The install job (runs on a worker thread)
 # --------------------------------------------------------------------------
 
+def hardware_summary() -> str:
+    """The CPU (name, cores, threads) and RAM, for install.log (the game logs the same at start): a report from a slow
+    PC then answers that without asking (from Bourne 0.3.10)."""
+    name, cores, ram = "unknown", 0, 0.0
+    threads = os.cpu_count() or 0
+    try:
+        if IS_WINDOWS:
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as k:
+                name = str(winreg.QueryValueEx(k, "ProcessorNameString")[0]).strip()
+            size = ctypes.c_ulong(0)
+            kernel32 = ctypes.windll.kernel32
+            kernel32.GetLogicalProcessorInformationEx(0, None, ctypes.byref(size))  # 0: RelationProcessorCore
+            buf = ctypes.create_string_buffer(size.value)
+            if size.value and kernel32.GetLogicalProcessorInformationEx(0, buf, ctypes.byref(size)):
+                offset = 0
+                while offset + 8 <= size.value:
+                    relationship, entry = struct.unpack_from("<II", buf.raw, offset)
+                    if entry == 0:
+                        break
+                    cores += relationship == 0
+                    offset += entry
+
+            class MemoryStatus(ctypes.Structure):
+                _fields_ = [("length", ctypes.c_ulong), ("load", ctypes.c_ulong), ("total", ctypes.c_ulonglong),
+                            ("avail", ctypes.c_ulonglong), ("page_total", ctypes.c_ulonglong),
+                            ("page_avail", ctypes.c_ulonglong), ("virtual_total", ctypes.c_ulonglong),
+                            ("virtual_avail", ctypes.c_ulonglong), ("extended", ctypes.c_ulonglong)]
+            status = MemoryStatus()
+            status.length = ctypes.sizeof(MemoryStatus)
+            if kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+                ram = status.total / 2 ** 30
+        else:
+            pairs, package = set(), ""
+            for line in Path("/proc/cpuinfo").read_text(errors="replace").splitlines():
+                key, _, value = (part.strip() for part in line.partition(":"))
+                if key == "model name" and name == "unknown":
+                    name = value
+                elif key == "physical id":
+                    package = value
+                elif key == "core id":
+                    pairs.add((package, value))
+            cores = len(pairs)
+            ram = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") / 2 ** 30
+    except Exception:  # only for the log: never stop an install over it
+        pass
+    return f"{name}, {cores or '?'} cores, {threads} threads; RAM {ram:.1f} GB"
+
+
+# The deepest path the Windows build writes under the install location (an object file of multiplayer's recompiled
+# code), beyond the location itself: CMake warns from 250 characters, and a longer path can fail the build (Bourne's
+# GitHub issue 24: a location of 125 characters got to 240).
+BUILD_PATH_EXTRA = len(r"\project\mp\out\build\win-amd64-relwithdebinfo\CMakeFiles\qosmp_recomp.dir\generated"
+                       r"\default\qosmp_recomp.123.cpp.obj")
+MAX_BUILD_PATH = 225  # with some margin
+
+
+def enclosing_install(root: Path):
+    """An earlier install or build folder that `root` would be inside (Bourne's GitHub issue 24: an install into
+    another install's build folder put the new exe deep inside it, next to the old one), or None. `root` itself being
+    an install is a reinstall: fine."""
+    parts = [p.lower() for p in root.parts]
+    for i in range(len(parts) - 1):
+        if parts[i] == "out" and parts[i + 1] == "build":
+            return Path(*root.parts[:i])
+    for folder in root.parents:
+        try:
+            if (folder / exe_name("qos")).is_file() or ((folder / "install.log").is_file() and
+                                                         (folder / "project").is_dir()):
+                return folder
+        except OSError:
+            continue
+    return None
+
+
 class Installer:
     def __init__(self, iso: Path, root: Path, ui):
         # Missing components (Visual Studio Build Tools, the SDK when it isn't bundled) are always
@@ -852,6 +928,62 @@ class Installer:
             mp_man.write_text(text, encoding="utf-8")
         self.log("Project files copied; manifests point at the extracted game")
 
+    @staticmethod
+    def sources_digest(project: Path):
+        """A project's generated source list (generated/default/sources.cmake), or None before its first code
+        generation."""
+        try:
+            return hashlib.sha256((project / "generated" / "default" / "sources.cmake").read_bytes()).hexdigest()
+        except OSError:
+            return None
+
+    def fresh_flag(self, project: Path, cxx) -> str:
+        """--fresh only when a project's build folder was configured with another compiler: its cache would keep that
+        one. Otherwise the build is incremental, so an update recompiles only what it changed (until 0.2.6 every
+        update rebuilt everything; from Bourne 0.3.10)."""
+        try:
+            text = (project / "out" / "build" / PRESET / "CMakeCache.txt").read_text(errors="replace")
+        except OSError:
+            return ""
+        m = re.search(r"(?m)^CMAKE_CXX_COMPILER:[A-Z]*=(.*)$", text)
+        cached = m.group(1).strip() if m else None
+        if cached and cxx and os.path.normcase(os.path.normpath(cached)) != os.path.normcase(os.path.normpath(cxx)):
+            self.log(f"The build folder was set up with another compiler ({cached}): configuring it from scratch.")
+            return "--fresh "
+        return ""
+
+    def codegen_first(self, project: Path, command: str):
+        """The code generation before CMake configures, needed only for a project's first build: it adds the
+        generated sources to the build only if generated/default/sources.cmake exists. After that the build runs it
+        itself (generated/rexglue.cmake, the *_codegen target) when its inputs changed: running it here too did it
+        twice. Returns the source list's digest from before the build."""
+        before = self.sources_digest(project)
+        if before is None:
+            self.run_logged(command)
+            if self.sources_digest(project) is None:
+                raise InstallError(tr("Code generation finished but produced no sources. Click \"Open log\" for "
+                                      "details."))
+        else:
+            self.log(f"Generated code already present in {project.name}: the build updates it if needed.")
+        return before
+
+    def build_and_retry(self, project: Path, before, configure, build):
+        """Build; if the build's own code generation changed the list of generated files (an update can), configure
+        again so CMake sees the new list, and build again."""
+        try:
+            build()
+        except InstallError:
+            if before is None or self.sources_digest(project) == before:
+                raise
+            self.log("The generated file list changed during the build: configuring again.")
+            configure()
+            build()
+            return
+        if before is not None and self.sources_digest(project) != before:
+            self.log("The generated file list changed during the build: configuring again.")
+            configure()
+            build()
+
     def build(self, vcvars, sdk: Path):
         if not IS_WINDOWS:
             return self.build_linux(vcvars, sdk)
@@ -863,10 +995,12 @@ class Installer:
         # 'clock_time_conversion'"). Its folder goes first on PATH for the linker too.
         llvm = vcvars.parents[2] / "Tools" / "Llvm" / "x64" / "bin"
         compilers = ""
+        cxx = None
         path_first = []
         if (llvm / "clang++.exe").exists():
             fwd = str(llvm).replace("\\", "/")
             compilers = f'-DCMAKE_C_COMPILER="{fwd}/clang.exe" -DCMAKE_CXX_COMPILER="{fwd}/clang++.exe" '
+            cxx = f"{fwd}/clang++.exe"
             path_first = [str(llvm)]
             self.log(f"Using Clang: {llvm}")
         # CMake and Ninja, found here: Visual Studio's "C++ CMake tools" first, then a CMake on PATH
@@ -891,34 +1025,16 @@ class Installer:
             self.log(f"Using Ninja: {ninja_dir}")
         self.path_first = path_first + tool_dirs  # Clang first, then CMake and Ninja (run_logged)
         base = f'call "{vcvars}" >nul && cd /d "{self.project}" && '
-        # Code generation must run before CMake configures: the project only adds the
-        # generated sources to the build if generated/default/sources.cmake already exists.
         rexglue = sdk_codegen(sdk)
         if not rexglue:
             raise InstallError(tr("The ReXGlue SDK is missing bin\\rexglue.exe."))
         self.status(tr("Recompiling the game code (a few minutes, the bar won't move much)..."))
         self.ui.put(("progress", 0.49))
-        self.run_logged(base + f'"{rexglue}" codegen qos_manifest.toml')
-        if not (self.project / "generated" / "default" / "sources.cmake").exists():
-            raise InstallError(tr("Code generation finished but produced no sources. Click \"Open log\" for details."))
-        self.ui.put(("progress", 0.55))
-        # Always (re)configure, so a build configured before codegen picks up the sources.
-        self.status(tr("Configuring the build..."))
-        # rexglue_DIR too: a build folder configured earlier keeps its SDK location in its cache,
-        # which wins over CMAKE_PREFIX_PATH, so a changed SDK would otherwise be ignored.
-        # --fresh: a build folder first configured with another compiler keeps it in its cache.
-        self.run_logged(base + f'cmake --fresh --preset {PRESET} {compilers}-DCMAKE_PREFIX_PATH="{prefix}" '
-                               f'-Drexglue_DIR="{prefix}/lib/cmake/rexglue"')
-        self.status(tr("Building the game (compiling: this takes a while)..."))
-        prog = self.stage(0.56, 0.80)
-
-        def p(frac):
-            prog(frac)
-            self.status(tr("Building the game... {percent}%", percent=f"{frac * 100:.0f}"))
-        self.run_logged(base + f'cmake --build out\\build\\{PRESET}', p)
+        self.build_project(self.project, base, f'"{rexglue}" codegen qos_manifest.toml', compilers, cxx, prefix,
+                           f'out\\build\\{PRESET}', 0.56, 0.80, "Building the game... {percent}%")
         if not self.exe.exists():
             raise InstallError(tr("The build finished but qos.exe wasn't produced. Click \"Open log\" for details."))
-        self.build_multiplayer(base, rexglue, compilers, prefix)
+        self.build_multiplayer(base, rexglue, compilers, prefix, cxx)
         # Graphics plugins: Skullburglar's native Vulkan renderer (the default) and ReXGlue's
         # Xenos. The game's build copies them from the SDK; this catches a build that didn't.
         for exe in (self.exe, self.mp_exe):
@@ -941,6 +1057,33 @@ class Installer:
             for f in lic.glob("*.txt"):
                 shutil.copy2(f, dest / f.name)
 
+    def build_project(self, project, base, codegen, compilers, cxx, prefix, build_dir, start, end, progress_text):
+        """One project's code generation (first build only), configure and build, the build retried once if its own
+        code generation changed the list of generated files."""
+        before = self.codegen_first(project, base + codegen)
+        self.ui.put(("progress", start - 0.01))
+        fresh = self.fresh_flag(project, cxx)
+
+        def configure():
+            # Always (re)configure, so a build configured before codegen picks up the sources. rexglue_DIR too: a
+            # build folder configured earlier keeps its SDK location in its cache, which wins over
+            # CMAKE_PREFIX_PATH, so a changed SDK would otherwise be ignored.
+            self.status(tr("Configuring the build..."))
+            self.run_logged(base + f'cmake {fresh}--preset {PRESET} {compilers}-DCMAKE_PREFIX_PATH="{prefix}" '
+                                   f'-Drexglue_DIR="{prefix}/lib/cmake/rexglue"')
+
+        def build():
+            prog = self.stage(start, end)
+
+            def p(frac):
+                prog(frac)
+                self.status(tr(progress_text, percent=f"{frac * 100:.0f}"))
+            self.status(tr(progress_text, percent="0"))
+            self.run_logged(base + f'cmake --build {build_dir}', p)
+        configure()
+        fresh = ""  # a second configure (build_and_retry) keeps the cache
+        self.build_and_retry(project, before, configure, build)
+
     def build_linux(self, tools, sdk: Path):
         """Linux: the same steps as build() with the player's Clang, CMake and Ninja from PATH."""
         prefix = str(sdk)
@@ -952,24 +1095,12 @@ class Installer:
         base = f'cd "{self.project}" && '
         self.status(tr("Recompiling the game code (a few minutes, the bar won't move much)..."))
         self.ui.put(("progress", 0.49))
-        self.run_logged(base + f'"{rexglue}" codegen qos_manifest.toml')
-        if not (self.project / "generated" / "default" / "sources.cmake").exists():
-            raise InstallError(tr("Code generation finished but produced no sources. Click \"Open log\" for details."))
-        self.ui.put(("progress", 0.55))
-        self.status(tr("Configuring the build..."))
-        self.run_logged(base + f'cmake --fresh --preset {PRESET} {compilers}-DCMAKE_PREFIX_PATH="{prefix}" '
-                               f'-Drexglue_DIR="{prefix}/lib/cmake/rexglue"')
-        self.status(tr("Building the game (compiling: this takes a while)..."))
-        prog = self.stage(0.56, 0.80)
-
-        def p(frac):
-            prog(frac)
-            self.status(tr("Building the game... {percent}%", percent=f"{frac * 100:.0f}"))
-        self.run_logged(base + f'cmake --build out/build/{PRESET}', p)
+        self.build_project(self.project, base, f'"{rexglue}" codegen qos_manifest.toml', compilers, tools["cxx"],
+                           prefix, f'out/build/{PRESET}', 0.56, 0.80, "Building the game... {percent}%")
         if not self.exe.exists():
             raise InstallError(tr("The build finished but the game program (qos) wasn't produced. Click \"Open "
                                   "log\" for details."))
-        self.build_multiplayer(base, rexglue, compilers, prefix)
+        self.build_multiplayer(base, rexglue, compilers, prefix, tools["cxx"])
         # The graphics plugins and the SDK's shared libraries beside the programs (the game's build copies them;
         # this catches a build that didn't).
         for exe in (self.exe, self.mp_exe):
@@ -990,7 +1121,7 @@ class Installer:
             for f in lic.glob("*.txt"):
                 shutil.copy2(f, dest / f.name)
 
-    def build_multiplayer(self, base, rexglue, compilers, prefix):
+    def build_multiplayer(self, base, rexglue, compilers, prefix, cxx=None):
         """Multiplayer (qosmp.exe) after single player. A failure here doesn't stop the install: single player
         works without it, and the launcher's Play multiplayer says it isn't installed."""
         if not (self.mp_project / "qosmp_manifest.toml").is_file():
@@ -1004,17 +1135,9 @@ class Installer:
         try:
             self.status(tr("Recompiling the multiplayer code..."))
             self.ui.put(("progress", 0.80))
-            self.run_logged(mp_base + f'"{rexglue}" codegen qosmp_manifest.toml')
-            if not (self.mp_project / "generated" / "default" / "sources.cmake").exists():
-                raise InstallError("multiplayer code generation produced no sources")
-            self.run_logged(mp_base + f'cmake --fresh --preset {PRESET} {compilers}-DCMAKE_PREFIX_PATH="{prefix}" '
-                                      f'-Drexglue_DIR="{prefix}/lib/cmake/rexglue"')
-            prog = self.stage(0.82, 0.98)
-
-            def p(frac):
-                prog(frac)
-                self.status(tr("Building multiplayer... {percent}%", percent=f"{frac * 100:.0f}"))
-            self.run_logged(mp_base + f'cmake --build out{os.sep}build{os.sep}{PRESET}', p)
+            self.build_project(self.mp_project, mp_base, f'"{rexglue}" codegen qosmp_manifest.toml', compilers, cxx,
+                               prefix, f'out{os.sep}build{os.sep}{PRESET}', 0.82, 0.98,
+                               "Building multiplayer... {percent}%")
         except InstallError as e:
             self.log(f"Multiplayer build failed (single player is fine): {e}")
             return
@@ -1133,6 +1256,7 @@ class Installer:
             self.root.mkdir(parents=True, exist_ok=True)
             kind = "Game folder" if game_folder(self.iso) is not None else "ISO"
             self.log(f"--- Install started. {kind}: {self.iso}  Location: {self.root}")
+            self.log(f"PC: {hardware_summary()}")
             self.check_space()
             self.extract_game()
             vcvars = self.ensure_vs() if IS_WINDOWS else self.ensure_linux_tools()
@@ -1514,6 +1638,19 @@ class InstallView(tk.Frame):
                 tr("Please choose an install location without these characters: {characters}\n\nThe build tools "
                    "treat them as special characters and the build fails.\nFor example: {folder}",
                    characters=" ".join(bad) if bad else tr("non-English letters"), folder=DEFAULT_DIR))
+            return
+        outer = enclosing_install(root)
+        if outer is not None and not messagebox.askyesno(
+                tr("Install location"),
+                tr("This location is inside another install or build folder:\n{outer}\n\nThe game would be built "
+                   "in a folder deep inside it, easy to mix up with the one already there. Install into a new, empty "
+                   "folder instead, for example {folder}.\n\nInstall here anyway?", outer=outer, folder=DEFAULT_DIR)):
+            return
+        if IS_WINDOWS and len(str(root)) + BUILD_PATH_EXTRA > MAX_BUILD_PATH and not messagebox.askyesno(
+                tr("Install location"),
+                tr("This location's path is long ({length} characters). The build makes folders deep inside it, and "
+                   "paths that long can make it fail. A shorter location is safer, for example {folder}.\n\nInstall "
+                   "here anyway?", length=len(str(root)), folder=DEFAULT_DIR)):
             return
         self.root_dir = root
         self.go_btn.config(state="disabled", text=tr("Installing..."))

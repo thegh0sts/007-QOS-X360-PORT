@@ -12,7 +12,7 @@ import re
 
 LANGUAGE_CODES = ("en", "de", "fr", "es", "it")
 NATIVE_NAMES = {"en": "English", "de": "Deutsch", "fr": "Français", "es": "Español", "it": "Italiano"}
-# The game's language setting (the launcher's Game files tab) -> a launcher language.
+# The game's language setting (the launcher's Audio tab) -> a launcher language.
 GAME_LANGUAGE_CODE = {"English": "en", "German": "de", "French": "fr", "Spanish": "es", "Italian": "it"}
 _COLUMN = {"de": 0, "fr": 1, "es": 2, "it": 3}
 _language = "en"
@@ -1545,6 +1545,36 @@ TEXT = {
         "Auto joue avec une manette, avec les boutons Xbox ou PlayStation de la manette branchée.",
         'Auto juega con un mando, con botones de Xbox o PlayStation según el mando conectado.',
         'Auto gioca con un controller, con i tasti Xbox o PlayStation del controller collegato.'),
+    'Audio': (
+        'Audio',
+        'Audio',
+        'Audio',
+        'Audio'),
+    'Audio buffer': (
+        'Audiopuffer',
+        'Tampon audio',
+        'Búfer de audio',
+        'Buffer audio'),
+    'Normal': (
+        'Normal',
+        'Normal',
+        'Normal',
+        'Normale'),
+    'Large': (
+        'Groß',
+        'Grand',
+        'Grande',
+        'Grande'),
+    'Largest': (
+        'Sehr groß',
+        'Très grand',
+        'Muy grande',
+        'Molto grande'),
+    'Raise if the sound crackles or cuts out: the game gets more time to prepare its sound. Each step adds a little delay (Normal about 40 ms, Large 85 ms, Largest 170 ms).': (
+        'Erhöhen, wenn der Ton knackt oder aussetzt: Das Spiel hat dann mehr Zeit, seinen Ton vorzubereiten. Jede Stufe verzögert den Ton etwas (Normal etwa 40 ms, Groß 85 ms, Sehr groß 170 ms).',
+        "À augmenter si le son grésille ou se coupe : le jeu a plus de temps pour préparer son son. Chaque cran ajoute un léger retard (Normal environ 40 ms, Grand 85 ms, Très grand 170 ms).",
+        'Súbelo si el sonido chisporrotea o se corta: el juego tiene más tiempo para preparar su sonido. Cada paso añade un pequeño retraso (Normal unos 40 ms, Grande 85 ms, Muy grande 170 ms).',
+        "Aumentalo se l'audio gracchia o si interrompe: il gioco ha più tempo per preparare l'audio. Ogni livello aggiunge un leggero ritardo (Normale circa 40 ms, Grande 85 ms, Molto grande 170 ms)."),
     'Render threads': (
         'Render-Threads',
         'Threads de rendu',
@@ -2427,6 +2457,61 @@ TEXT = {
         'Conservé du fichier de réglages du jeu : {names}',
         'Conservado del archivo de ajustes del juego: {names}',
         'Mantenuto dal file delle impostazioni del gioco: {names}'),
+    "qos.exe isn't the game this install built: it's {found}, the install is {expected}. It may have been copied from another install. Reinstall to rebuild it.": (
+        'qos.exe ist nicht das Spiel, das diese Installation erstellt hat: Es ist {found}, die Installation ist {expected}. Es wurde vielleicht aus einer anderen Installation kopiert. Installiere neu, um es neu zu erstellen.',
+        "qos.exe n'est pas le jeu compilé par cette installation : c'est {found}, l'installation est {expected}. Il a peut-être été copié depuis une autre installation. Réinstallez pour le recompiler.",
+        'qos.exe no es el juego que compiló esta instalación: es {found} y la instalación es {expected}. Puede que se haya copiado de otra instalación. Reinstala para volver a compilarlo.',
+        "qos.exe non è il gioco compilato da questa installazione: è {found}, l'installazione è {expected}. Potrebbe essere stato copiato da un'altra installazione. Reinstalla per ricompilarlo."),
+    'an older build': (
+        'ein älterer Build',
+        'une version plus ancienne',
+        'una versión anterior',
+        'una versione precedente'),
+    "Use the launcher's settings": (
+        'Einstellungen des Launchers verwenden',
+        'Utiliser les réglages du lanceur',
+        'Usar los ajustes del lanzador',
+        'Usa le impostazioni del launcher'),
+    "Set in qos.toml, which the game uses: {values}. Click this setting to use the launcher's value again.": (
+        'In qos.toml gesetzt, das Spiel verwendet: {values}. Klicke auf diese Einstellung, um wieder den Wert des Launchers zu verwenden.',
+        'Défini dans qos.toml, que le jeu utilise : {values}. Cliquez sur ce réglage pour utiliser à nouveau la valeur du lanceur.',
+        'Definido en qos.toml, que es lo que usa el juego: {values}. Haz clic en este ajuste para volver a usar el valor del lanzador.',
+        'Impostato in qos.toml, che il gioco usa: {values}. Fai clic su questa impostazione per usare di nuovo il valore del launcher.'),
+    "qos.exe isn't the game this install built, so settings and fixes may not match.\n\nPlay anyway? (Reinstall now to rebuild it.)": (
+        'qos.exe ist nicht das Spiel, das diese Installation erstellt hat, daher passen Einstellungen und Korrekturen eventuell nicht.\n\nTrotzdem spielen? (Jetzt neu installieren, um es neu zu erstellen.)',
+        "qos.exe n'est pas le jeu compilé par cette installation, les réglages et correctifs peuvent donc ne pas correspondre.\n\nJouer quand même ? (Réinstallez maintenant pour le recompiler.)",
+        'qos.exe no es el juego que compiló esta instalación, así que los ajustes y correcciones pueden no coincidir.\n\n¿Jugar de todos modos? (Reinstala ahora para volver a compilarlo.)',
+        'qos.exe non è il gioco compilato da questa installazione, quindi impostazioni e correzioni potrebbero non corrispondere.\n\nGiocare comunque? (Reinstalla ora per ricompilarlo.)'),
+    'This location is inside another install or build folder:\n{outer}\n\nThe game would be built in a folder deep inside it, easy to mix up with the one already there. Install into a new, empty folder instead, for example {folder}.\n\nInstall here anyway?': (
+        'Dieser Ort liegt in einem anderen Installations- oder Build-Ordner:\n{outer}\n\nDas Spiel würde in einem Ordner tief darin erstellt und leicht mit dem schon vorhandenen verwechselt. Installiere stattdessen in einen neuen, leeren Ordner, zum Beispiel {folder}.\n\nTrotzdem hier installieren?',
+        "Cet emplacement se trouve dans un autre dossier d'installation ou de compilation :\n{outer}\n\nLe jeu serait compilé dans un dossier très profond à l'intérieur, facile à confondre avec celui déjà présent. Installez plutôt dans un nouveau dossier vide, par exemple {folder}.\n\nInstaller ici quand même ?",
+        'Esta ubicación está dentro de otra carpeta de instalación o de compilación:\n{outer}\n\nEl juego se compilaría en una carpeta muy dentro de ella, fácil de confundir con la que ya hay. Instala en una carpeta nueva y vacía, por ejemplo {folder}.\n\n¿Instalar aquí de todos modos?',
+        "Questa posizione è dentro un'altra cartella di installazione o di compilazione:\n{outer}\n\nIl gioco verrebbe compilato in una cartella molto annidata al suo interno, facile da confondere con quella già presente. Installa invece in una cartella nuova e vuota, ad esempio {folder}.\n\nInstallare qui comunque?"),
+    "This location's path is long ({length} characters). The build makes folders deep inside it, and paths that long can make it fail. A shorter location is safer, for example {folder}.\n\nInstall here anyway?": (
+        'Der Pfad dieses Orts ist lang ({length} Zeichen). Der Build legt tief darin Ordner an, und so lange Pfade können ihn scheitern lassen. Ein kürzerer Ort ist sicherer, zum Beispiel {folder}.\n\nTrotzdem hier installieren?',
+        "Le chemin de cet emplacement est long ({length} caractères). La compilation crée des dossiers très profonds à l'intérieur, et des chemins aussi longs peuvent la faire échouer. Un emplacement plus court est plus sûr, par exemple {folder}.\n\nInstaller ici quand même ?",
+        'La ruta de esta ubicación es larga ({length} caracteres). La compilación crea carpetas muy dentro de ella, y rutas tan largas pueden hacer que falle. Una ubicación más corta es más segura, por ejemplo {folder}.\n\n¿Instalar aquí de todos modos?',
+        'Il percorso di questa posizione è lungo ({length} caratteri). La compilazione crea cartelle molto annidate al suo interno e percorsi così lunghi possono farla fallire. Una posizione più corta è più sicura, ad esempio {folder}.\n\nInstallare qui comunque?'),
+    'Game settings file (qos.toml)': (
+        'Einstellungsdatei des Spiels (qos.toml)',
+        'Fichier de réglages du jeu (qos.toml)',
+        'Archivo de ajustes del juego (qos.toml)',
+        'File delle impostazioni del gioco (qos.toml)'),
+    "A setting changed in qos.toml or in the game's debug menu is kept until you change it here; the setting shows a note while it is. This puts all of the launcher's settings back into it (and qosmp.toml) at the next Play.": (
+        'Eine in qos.toml oder im Debug-Menü des Spiels geänderte Einstellung bleibt erhalten, bis du sie hier änderst; solange zeigt die Einstellung einen Hinweis. Dies schreibt beim nächsten Spielen wieder alle Einstellungen des Launchers hinein (und in qosmp.toml).',
+        "Un réglage modifié dans qos.toml ou dans le menu de débogage du jeu est conservé jusqu'à ce que vous le changiez ici ; le réglage affiche alors une note. Ceci y remet tous les réglages du lanceur (et dans qosmp.toml) au prochain lancement.",
+        'Un ajuste cambiado en qos.toml o en el menú de depuración del juego se mantiene hasta que lo cambies aquí; mientras tanto, el ajuste muestra una nota. Esto vuelve a poner todos los ajustes del lanzador en él (y en qosmp.toml) la próxima vez que juegues.',
+        "Un'impostazione modificata in qos.toml o nel menu di debug del gioco resta finché non la cambi qui; nel frattempo l'impostazione mostra una nota. Questo vi rimette tutte le impostazioni del launcher (e in qosmp.toml) alla prossima partita."),
+    "At the next Play, all of the launcher's settings go into qos.toml and qosmp.toml, replacing settings changed there or in the game's debug menu.": (
+        'Beim nächsten Spielen kommen alle Einstellungen des Launchers in qos.toml und qosmp.toml und ersetzen dort oder im Debug-Menü des Spiels geänderte Einstellungen.',
+        'Au prochain lancement, tous les réglages du lanceur iront dans qos.toml et qosmp.toml, remplaçant ceux modifiés là ou dans le menu de débogage du jeu.',
+        'La próxima vez que juegues, todos los ajustes del lanzador irán a qos.toml y qosmp.toml y sustituirán los cambiados allí o en el menú de depuración del juego.',
+        'Alla prossima partita tutte le impostazioni del launcher andranno in qos.toml e qosmp.toml, sostituendo quelle modificate lì o nel menu di debug del gioco.'),
+    "{count} at the game's defaults (left out of the game's settings file).": (
+        '{count} auf den Standardwerten des Spiels (nicht in der Einstellungsdatei des Spiels).',
+        '{count} aux valeurs par défaut du jeu (absents du fichier de réglages du jeu).',
+        '{count} con los valores predeterminados del juego (no están en el archivo de ajustes del juego).',
+        '{count} ai valori predefiniti del gioco (assenti dal file delle impostazioni del gioco).'),
     'Detailed logs': (
         'Ausführliche Logs',
         'Journaux détaillés',

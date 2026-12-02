@@ -918,6 +918,10 @@ user 0 (as the keyboard/mouse device already was); off = pad N is player N. Not 
     sync. QOS_RELEASE, VERSION, GAME_VERSION 0.2.6; notes docs/releases/0.2.6.md. Checked in the cloud: SDK patches
     apply on v0.10.1 + Skullburglar's set (with 0031) + 0001-0037; the repair round-trips a broken file. Tested in
     Bourne (same patches): debug-menu save sticks, FSR / CAS / fsr3 fallback, dumpbin shows the delay load.
+    **Also in 0.2.6 (user, 18:14): Bourne's Audio tab** (after Graphics): Game language moved there from Game files
+    (its trace_add for _game_language_changed moved with it, from the Display page), and Audio buffer Normal / Large /
+    Largest (AUDIO_BUFFER, audio_maxqframes 8 / 16 / 32 in game_cvars, so qos.toml and qosmp.toml). Translations
+    copied from Bourne's launcher_text.py.
   - **0.2.4 released (GitHub v0.2.4, 29 Nov 12:38).** **0.2.5 queue (user, 14:43):** SMAA (native 0121, once tested),
     1080p render resolution and black text on selected launcher buttons (both launcher, written after 0.2.4 was
     published; uncommitted).
