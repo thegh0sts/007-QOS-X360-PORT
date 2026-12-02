@@ -50,6 +50,29 @@ installs PyInstaller and writes `dist\QuantumOfSolace.exe`. Change `SDK_BUNDLE` 
 renderer patches change, and `VERSION` / `GAME_VERSION` in `qos_launcher.py` (with `QOS_RELEASE` in
 `CMakeLists.txt`) for a release.
 
+### On GitHub
+
+`.github/workflows/launcher.yml` builds the same exe on GitHub's Windows machines. Pushing a version tag
+(`git tag v0.2.8`, `git push origin v0.2.8`) builds it from the tagged commit and makes a **draft** release for the
+tag, with the exe attached and `docs/releases/<version>.md` as the notes; `.github/workflows/linux.yml` adds the Linux
+files to the same draft when its build finishes. Publish the draft when it looks right
+(`gh release edit v0.2.8 --draft=false --latest`). The tag must match `VERSION` in `qos_launcher.py`, or the build
+stops. **Actions > Launcher > Run workflow** builds it from any branch without a release (the exe is a download on the
+run's page).
+
+GitHub doesn't build the Windows SDK: the bundle named by `SDK_BUNDLE` is downloaded from the **`sdk`** release (a
+pre-release, so the launcher's update check never offers it). Upload each new bundle there once, from the PC that
+built it with `..\tools\build_native.bat`:
+
+```
+cd installer
+build_installer.bat
+gh release upload sdk payload\sdk\<SDK_BUNDLE name>.zip
+```
+
+The first time, make the release: `gh release create sdk payload\sdk\<name>.zip --prerelease --title "SDK bundles"
+--notes "ReXGlue SDK builds the launcher packs (for GitHub's build). Not a game release."`
+
 To run without packaging: `python qos_launcher.py` (after `build_installer.bat` once, so `payload\` exists).
 
 **Linux:** `build_installer.sh [SDK folder]` does the same with an SDK from `../tools/build_sdk.sh` (packed as a

@@ -5,7 +5,7 @@ name: Linux build
 # built here: as on Windows, the installer recompiles the game on the player's own PC from their own disc.
 #
 # Runs by hand (Actions -> Linux build -> Run workflow) and for every v* tag; for a tag it adds the files to that
-# tag's GitHub release (made by "gh release create", which pushes the tag).
+# tag's DRAFT release, which .github/workflows/launcher.yml makes (the attach job).
 
 on:
   workflow_dispatch:
@@ -109,11 +109,27 @@ jobs:
           path: release/*
           retention-days: 14
 
-      - name: Add to the tag's release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+  # A job of its own on GitHub's runner (it has gh; the build job runs in a plain Ubuntu container): adds the files to
+  # the tag's DRAFT release, which launcher.yml makes. The Windows build is quicker, so the draft is normally there
+  # already; it waits for it rather than make a second release.
+  attach:
+    needs: linux-amd64
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v4
         with:
-          # Adds the files to the existing release; its notes and which release is the latest stay as they are.
-          files: release/*
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          name: QuantumOfSolace-linux-x86_64
+          path: release
+
+      - name: Attach to the draft release
+        run: |
+          tag="$GITHUB_REF_NAME"
+          for i in $(seq 1 60); do
+            gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 && break
+            [ "$i" = 60 ] && { echo "::error::No release for $tag after 30 minutes: did the Windows build fail?"; exit 1; }
+            echo "Waiting for launcher.yml to make the $tag release ..."; sleep 30
+          done
+          gh release upload "$tag" release/* --repo "$GITHUB_REPOSITORY" --clobber
