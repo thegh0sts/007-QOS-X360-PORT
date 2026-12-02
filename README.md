@@ -1,3 +1,5 @@
+<img width="1586" height="992" alt="Quantum of Solace_ 7™ Recomp Poster" src="https://github.com/user-attachments/assets/301d4bef-b63b-4501-9816-3f6e90b31630" />
+
 # 007: Quantum of Solace — Xbox 360 recompilation
 
 A native Windows port of *007: Quantum of Solace* (Treyarch, 2008; Xbox 360 version, title ID `415607FF`), made by
