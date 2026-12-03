@@ -919,13 +919,16 @@ class Installer:
         text = man.read_text(encoding="utf-8")
         text = re.sub(r'(?m)^game_root\s*=.*$', 'game_root = "../game"', text)
         text = re.sub(r'(?m)^file_path\s*=.*$', 'file_path = "../game/default.xex"', text)
-        man.write_text(text, encoding="utf-8")
+        # LF, as rexglue writes it back when it stamps sdk_version after codegen: with CRLF (write_text's default on
+        # Windows) the manifest changed between the installer's codegen and the build's, so the build's run saw a
+        # different input fingerprint and generated everything again (found in the Bourne port, GitHub issue 24).
+        man.write_text(text, encoding="utf-8", newline="\n")
         mp_man = self.mp_project / "qosmp_manifest.toml"
         if mp_man.is_file():
             text = mp_man.read_text(encoding="utf-8")
             text = re.sub(r'(?m)^game_root\s*=.*$', 'game_root = "../../game"', text)
             text = re.sub(r'(?m)^file_path\s*=.*$', 'file_path = "../../game/default_mp.xex"', text)
-            mp_man.write_text(text, encoding="utf-8")
+            mp_man.write_text(text, encoding="utf-8", newline="\n")
         self.log("Project files copied; manifests point at the extracted game")
 
     @staticmethod
