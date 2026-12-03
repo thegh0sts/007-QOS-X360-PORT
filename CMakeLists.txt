@@ -12,6 +12,11 @@ set(QOS_RELEASE "0.2.7")
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+# The game's edition (another region's disc is built from slightly different code): cmake/edition.cmake,
+# editions/README.md. Picks the edition and the manifest codegen runs on, before the SDK's boilerplate uses it.
+include(cmake/edition.cmake)
+qos_edition_setup(sp qos_manifest.toml)
+
 include(generated/rexglue.cmake)
 
 # Sources
@@ -49,6 +54,8 @@ set(QOS_SOURCES
     src/version_log.cpp
     src/achievement_list.cpp
 )
+# For another edition: copies of the sources with that edition's addresses.
+qos_edition_sources(QOS_SOURCES)
 
 if(WIN32)
     add_executable(qos WIN32 ${QOS_SOURCES})
@@ -65,6 +72,7 @@ endif()
 # No GPU plugin staged by the SDK: the game uses only the native renderer, copied beside qos.exe below (the SDK is
 # built without its Xenos plugin, tools\sdk-patches\0035).
 rexglue_setup_target(qos)
+qos_edition_include_dirs(qos)
 
 # miniz (native inflate for fastfiles and menu movies, src/native_inflate.cpp): its C files built as C++ (the project
 # is C++ only), inflate side only, without the precompiled header.

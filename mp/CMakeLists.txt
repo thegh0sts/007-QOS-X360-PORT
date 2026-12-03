@@ -9,6 +9,10 @@ project(qosmp LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+# The game's edition, as single player (../cmake/edition.cmake): picked from default_mp.xex.
+include(${CMAKE_CURRENT_SOURCE_DIR}/../cmake/edition.cmake)
+qos_edition_setup(mp qosmp_manifest.toml)
+
 include(generated/rexglue.cmake)
 
 set(QOS_SP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/..)
@@ -33,6 +37,7 @@ set(QOS_MP_SOURCES
     src/menu_keys.cpp
     src/hit_markers.cpp
 )
+qos_edition_sources(QOS_MP_SOURCES)
 
 if(WIN32)
     add_executable(qosmp WIN32 ${QOS_MP_SOURCES})
@@ -49,6 +54,7 @@ endif()
 # Native renderer only, as single player (tools/sdk-patches/0035: the SDK has no Xenos plugin).
 rexglue_setup_target(qosmp)
 target_include_directories(qosmp PRIVATE ${QOS_SP_DIR}/src)
+qos_edition_include_dirs(qosmp)
 
 # Single player's renderer assets (shader refs, button pictures), so the native renderer behaves the same.
 add_custom_target(qosmp_assets ALL

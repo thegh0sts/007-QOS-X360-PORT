@@ -955,13 +955,15 @@ class Installer:
             return "--fresh "
         return ""
 
-    def codegen_first(self, project: Path, command: str):
-        """The code generation before CMake configures, needed only for a project's first build: it adds the
-        generated sources to the build only if generated/default/sources.cmake exists. After that the build runs it
-        itself (generated/rexglue.cmake, the *_codegen target) when its inputs changed: running it here too did it
-        twice. Returns the source list's digest from before the build."""
+    def codegen_first(self, project: Path, configure, command: str):
+        """The code generation, needed here only for a project's first build: CMake adds the generated sources to the
+        build only if generated/default/sources.cmake exists. It runs as the build's own *_codegen target, after a
+        first configure: that configure picks the game's edition (cmake/edition.cmake) and the manifest codegen
+        runs on (for another edition a copy with its addresses). After that the build runs it itself when its inputs
+        changed: running it here too did it twice. Returns the source list's digest from before the build."""
         before = self.sources_digest(project)
         if before is None:
+            configure()
             self.run_logged(command)
             if self.sources_digest(project) is None:
                 raise InstallError(tr("Code generation finished but produced no sources. Click \"Open log\" for "
@@ -1033,7 +1035,7 @@ class Installer:
             raise InstallError(tr("The ReXGlue SDK is missing bin\\rexglue.exe."))
         self.status(tr("Recompiling the game code (a few minutes, the bar won't move much)..."))
         self.ui.put(("progress", 0.49))
-        self.build_project(self.project, base, f'"{rexglue}" codegen qos_manifest.toml', compilers, cxx, prefix,
+        self.build_project(self.project, base, "qos_codegen", compilers, cxx, prefix,
                            f'out\\build\\{PRESET}', 0.56, 0.80, "Building the game... {percent}%")
         if not self.exe.exists():
             raise InstallError(tr("The build finished but qos.exe wasn't produced. Click \"Open log\" for details."))
@@ -1060,20 +1062,21 @@ class Installer:
             for f in lic.glob("*.txt"):
                 shutil.copy2(f, dest / f.name)
 
-    def build_project(self, project, base, codegen, compilers, cxx, prefix, build_dir, start, end, progress_text):
+    def build_project(self, project, base, codegen_target, compilers, cxx, prefix, build_dir, start, end,
+                      progress_text):
         """One project's code generation (first build only), configure and build, the build retried once if its own
         code generation changed the list of generated files."""
-        before = self.codegen_first(project, base + codegen)
-        self.ui.put(("progress", start - 0.01))
         fresh = self.fresh_flag(project, cxx)
 
         def configure():
+            nonlocal fresh
             # Always (re)configure, so a build configured before codegen picks up the sources. rexglue_DIR too: a
             # build folder configured earlier keeps its SDK location in its cache, which wins over
             # CMAKE_PREFIX_PATH, so a changed SDK would otherwise be ignored.
             self.status(tr("Configuring the build..."))
             self.run_logged(base + f'cmake {fresh}--preset {PRESET} {compilers}-DCMAKE_PREFIX_PATH="{prefix}" '
                                    f'-Drexglue_DIR="{prefix}/lib/cmake/rexglue"')
+            fresh = ""  # later configures (after codegen, build_and_retry) keep the cache
 
         def build():
             prog = self.stage(start, end)
@@ -1083,8 +1086,9 @@ class Installer:
                 self.status(tr(progress_text, percent=f"{frac * 100:.0f}"))
             self.status(tr(progress_text, percent="0"))
             self.run_logged(base + f'cmake --build {build_dir}', p)
+        before = self.codegen_first(project, configure, base + f'cmake --build {build_dir} --target {codegen_target}')
+        self.ui.put(("progress", start - 0.01))
         configure()
-        fresh = ""  # a second configure (build_and_retry) keeps the cache
         self.build_and_retry(project, before, configure, build)
 
     def build_linux(self, tools, sdk: Path):
@@ -1098,7 +1102,7 @@ class Installer:
         base = f'cd "{self.project}" && '
         self.status(tr("Recompiling the game code (a few minutes, the bar won't move much)..."))
         self.ui.put(("progress", 0.49))
-        self.build_project(self.project, base, f'"{rexglue}" codegen qos_manifest.toml', compilers, tools["cxx"],
+        self.build_project(self.project, base, "qos_codegen", compilers, tools["cxx"],
                            prefix, f'out/build/{PRESET}', 0.56, 0.80, "Building the game... {percent}%")
         if not self.exe.exists():
             raise InstallError(tr("The build finished but the game program (qos) wasn't produced. Click \"Open "
@@ -1138,7 +1142,7 @@ class Installer:
         try:
             self.status(tr("Recompiling the multiplayer code..."))
             self.ui.put(("progress", 0.80))
-            self.build_project(self.mp_project, mp_base, f'"{rexglue}" codegen qosmp_manifest.toml', compilers, cxx,
+            self.build_project(self.mp_project, mp_base, "qosmp_codegen", compilers, cxx,
                                prefix, f'out{os.sep}build{os.sep}{PRESET}', 0.82, 0.98,
                                "Building multiplayer... {percent}%")
         except InstallError as e:

@@ -32,8 +32,8 @@ copy /y ..\src\*.* payload\project\src\ >nul || goto :missing
 copy /y ..\generated\rexglue.cmake payload\project\generated\ >nul || goto :missing
 rem Read by the native renderer from beside qos.exe (the game's build copies them there): the menu hint
 rem pictures, the PlayStation button pictures and their texture list, and the shader refs; thirdparty\ (miniz, built
-rem into qos.exe).
-for %%D in (hints prompts pipelines thirdparty) do (
+rem into qos.exe); cmake\ and editions\ (the game's editions: the build picks one from default.xex, both programs).
+for %%D in (hints prompts pipelines thirdparty cmake editions) do (
   mkdir payload\project\%%D
   xcopy /e /i /q /y ..\%%D payload\project\%%D >nul || goto :missing
 )

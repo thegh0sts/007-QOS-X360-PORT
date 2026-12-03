@@ -1,0 +1,949 @@
+program	file	line	in	address	new	how	check
+sp	default_functions.toml	9	comment	82299400	82299518	function	
+sp	default_functions.toml	11	code	825ABAE0	825ABCF0	code pattern (24 words)	
+sp	default_functions.toml	12	code	825AB7C0	825AB9D0	function	
+sp	default_functions.toml	15	comment	821C1BF8	821C1CF8	code pattern (24 words, shift +0x100, nearby +0x120)	
+sp	default_functions.toml	15	comment	824A287C	824A299C	code pattern (24 words)	
+sp	default_functions.toml	16	code	821C1BF8	821C1CF8	code pattern (24 words, shift +0x100, nearby +0x120)	
+sp	default_functions.toml	16	code	821C1BF8	821C1CF8	code pattern (24 words, shift +0x100, nearby +0x120)	
+sp	default_functions.toml	18	comment	821C1B90	821C1CB0	code pattern (24 words)	
+sp	default_functions.toml	20	comment	821C1C20	821C1D20	code pattern (24 words, shift +0x100, nearby +0x120)	
+sp	default_functions.toml	21	comment	821C1BF8	821C1CF8	code pattern (24 words, shift +0x100, nearby +0x120)	
+sp	default_functions.toml	22	code	821C1C08	821C1D08	code pattern (24 words, shift +0x100, nearby +0x120)	
+sp	default_functions.toml	22	code	821C1C08	821C1D08	code pattern (24 words, shift +0x100, nearby +0x120)	
+sp	default_functions.toml	23	code	821C1C20	821C1D20	code pattern (24 words, shift +0x100, nearby +0x120)	
+sp	default_functions.toml	23	code	821C1C20	821C1D20	code pattern (24 words, shift +0x100, nearby +0x120)	
+sp	default_functions.toml	24	code	821C1C28	821C1D28	code pattern (24 words, shift +0x100, nearby +0x120)	
+sp	default_functions.toml	24	code	821C1C28	821C1D28	code pattern (24 words, shift +0x100, nearby +0x120)	
+sp	default_functions.toml	25	code	821C1C38	821C1D38	code pattern (24 words, shift +0x100, nearby +0x120)	
+sp	default_functions.toml	25	code	821C1C38	821C1D38	code pattern (24 words, shift +0x100, nearby +0x120)	
+sp	default_functions_scan.toml	5	comment	8211E798	8211E7D8	code pattern (24 words)	
+sp	default_functions_scan.toml	11	comment	825CE62C	825CE83C	code pattern (24 words)	
+sp	default_functions_scan.toml	11	comment	825CF21C	825CF42C	code pattern (24 words)	
+sp	default_functions_scan.toml	12	comment	825BC560	825BC770	function	
+sp	default_functions_scan.toml	16	code	820FFB3C	820FFB34	code pattern (24 words, shift -0x8, nearby +0x0)	
+sp	default_functions_scan.toml	16	code	820FFB3C	820FFB34	code pattern (24 words, shift -0x8, nearby +0x0)	
+sp	default_functions_scan.toml	17	code	82103578	82103560	code pattern (24 words)	
+sp	default_functions_scan.toml	17	code	82103578	82103560	code pattern (24 words)	
+sp	default_functions_scan.toml	18	code	821035A0	82103588	code pattern (24 words)	
+sp	default_functions_scan.toml	18	code	821035A0	82103588	code pattern (24 words)	
+sp	default_functions_scan.toml	19	code	82108818	82108818	code pattern (24 words)	
+sp	default_functions_scan.toml	19	code	82108818	82108818	code pattern (24 words)	
+sp	default_functions_scan.toml	20	code	8210C9C0	8210C9E8	code pattern (24 words)	
+sp	default_functions_scan.toml	20	code	8210C9C0	8210C9E8	code pattern (24 words)	
+sp	default_functions_scan.toml	21	code	8210C9C8	8210C9F0	code pattern (24 words)	
+sp	default_functions_scan.toml	21	code	8210C9C8	8210C9F0	code pattern (24 words)	
+sp	default_functions_scan.toml	22	code	8211DBC8	8211DBF0	code pattern (24 words)	
+sp	default_functions_scan.toml	22	code	8211DBC8	8211DBF0	code pattern (24 words)	
+sp	default_functions_scan.toml	23	code	8211E798	8211E7D8	code pattern (24 words)	
+sp	default_functions_scan.toml	23	code	8211E798	8211E7D8	code pattern (24 words)	
+sp	default_functions_scan.toml	24	code	8211E7E0	8211E820	code pattern (24 words)	
+sp	default_functions_scan.toml	24	code	8211E7E0	8211E820	code pattern (24 words)	
+sp	default_functions_scan.toml	25	code	82120C00	82120C10	code pattern (24 words)	
+sp	default_functions_scan.toml	25	code	82120C00	82120C10	code pattern (24 words)	
+sp	default_functions_scan.toml	26	code	82120C18	82120C28	code pattern (24 words)	
+sp	default_functions_scan.toml	26	code	82120C18	82120C28	code pattern (24 words)	
+sp	default_functions_scan.toml	27	code	82120C38	82120C48	code pattern (24 words)	
+sp	default_functions_scan.toml	27	code	82120C38	82120C48	code pattern (24 words)	
+sp	default_functions_scan.toml	28	code	82120C48	82120C58	code pattern (24 words)	
+sp	default_functions_scan.toml	28	code	82120C48	82120C58	code pattern (24 words)	
+sp	default_functions_scan.toml	29	code	82120C58	82120C68	code pattern (24 words)	
+sp	default_functions_scan.toml	29	code	82120C58	82120C68	code pattern (24 words)	
+sp	default_functions_scan.toml	30	code	82120C60	82120C70	code pattern (24 words)	
+sp	default_functions_scan.toml	30	code	82120C60	82120C70	code pattern (24 words)	
+sp	default_functions_scan.toml	31	code	82120C68	82120C78	code pattern (24 words)	
+sp	default_functions_scan.toml	31	code	82120C68	82120C78	code pattern (24 words)	
+sp	default_functions_scan.toml	32	code	82120C78	82120C88	code pattern (24 words)	
+sp	default_functions_scan.toml	32	code	82120C78	82120C88	code pattern (24 words)	
+sp	default_functions_scan.toml	33	code	821D44BC	821D45BC	code pattern (24 words)	
+sp	default_functions_scan.toml	33	code	821D44BC	821D45BC	code pattern (24 words)	
+sp	default_functions_scan.toml	34	code	82202538	82202638	code pattern (24 words)	
+sp	default_functions_scan.toml	34	code	82202538	82202638	code pattern (24 words)	
+sp	default_functions_scan.toml	35	code	82277384	8227749C	code pattern (24 words)	
+sp	default_functions_scan.toml	35	code	82277384	8227749C	code pattern (24 words)	
+sp	default_functions_scan.toml	36	code	82308FEC	823093A4	code pattern (24 words)	
+sp	default_functions_scan.toml	36	code	82308FEC	823093A4	code pattern (24 words)	
+sp	default_functions_scan.toml	37	code	82309038	823093F0	code pattern (24 words)	
+sp	default_functions_scan.toml	37	code	82309038	823093F0	code pattern (24 words)	
+sp	default_functions_scan.toml	38	code	82329728	82329B08	code pattern (24 words)	
+sp	default_functions_scan.toml	38	code	82329728	82329B08	code pattern (24 words)	
+sp	default_functions_scan.toml	39	code	8232B98C	8232BD6C	code pattern (24 words)	
+sp	default_functions_scan.toml	39	code	8232B98C	8232BD6C	code pattern (24 words)	
+sp	default_functions_scan.toml	40	code	8232B9A4	8232BD84	code pattern (24 words)	
+sp	default_functions_scan.toml	40	code	8232B9A4	8232BD84	code pattern (24 words)	
+sp	default_functions_scan.toml	41	code	8232B9D8	8232BDB8	code pattern (24 words)	
+sp	default_functions_scan.toml	41	code	8232B9D8	8232BDB8	code pattern (24 words)	
+sp	default_functions_scan.toml	42	code	8232BA10	8232BDF0	code pattern (24 words)	
+sp	default_functions_scan.toml	42	code	8232BA10	8232BDF0	code pattern (24 words)	
+sp	default_functions_scan.toml	43	code	8232D560	8232D998	code pattern (24 words)	
+sp	default_functions_scan.toml	43	code	8232D560	8232D998	code pattern (24 words)	
+sp	default_functions_scan.toml	44	code	823308F8	82330D68	code pattern (24 words)	
+sp	default_functions_scan.toml	44	code	823308F8	82330D68	code pattern (24 words)	
+sp	default_functions_scan.toml	45	code	82331220	82331600	code pattern (24 words)	
+sp	default_functions_scan.toml	45	code	82331220	82331600	code pattern (24 words)	
+sp	default_functions_scan.toml	46	code	8233A678	8233A5D0	code pattern (24 words)	
+sp	default_functions_scan.toml	46	code	8233A678	8233A5D0	code pattern (24 words)	
+sp	default_functions_scan.toml	47	code	8233A688	8233A5E0	code pattern (24 words)	
+sp	default_functions_scan.toml	47	code	8233A688	8233A5E0	code pattern (24 words)	
+sp	default_functions_scan.toml	48	code	8233ADD0	8233AD28	code pattern (24 words)	
+sp	default_functions_scan.toml	48	code	8233ADD0	8233AD28	code pattern (24 words)	
+sp	default_functions_scan.toml	49	code	8233AE30	8233AD88	code pattern (24 words)	
+sp	default_functions_scan.toml	49	code	8233AE30	8233AD88	code pattern (24 words)	
+sp	default_functions_scan.toml	50	code	8233AE8C	8233ADE4	code pattern (24 words)	
+sp	default_functions_scan.toml	50	code	8233AE8C	8233ADE4	code pattern (24 words)	
+sp	default_functions_scan.toml	51	code	8233AE9C	8233ADF4	code pattern (24 words)	
+sp	default_functions_scan.toml	51	code	8233AE9C	8233ADF4	code pattern (24 words)	
+sp	default_functions_scan.toml	52	code	8235EE94	8235F074	code pattern (24 words)	
+sp	default_functions_scan.toml	52	code	8235EE94	8235F074	code pattern (24 words)	
+sp	default_functions_scan.toml	53	code	8235FA74	8235FC5C	code pattern (24 words)	
+sp	default_functions_scan.toml	53	code	8235FA74	8235FC5C	code pattern (24 words)	
+sp	default_functions_scan.toml	54	code	8235FAC8	8235FCB0	code pattern (24 words)	
+sp	default_functions_scan.toml	54	code	8235FAC8	8235FCB0	code pattern (24 words)	
+sp	default_functions_scan.toml	55	code	8235FB28	8235FD10	code pattern (24 words)	
+sp	default_functions_scan.toml	55	code	8235FB28	8235FD10	code pattern (24 words)	
+sp	default_functions_scan.toml	56	code	82383C1C	82383FE4	code pattern (24 words)	
+sp	default_functions_scan.toml	56	code	82383C1C	82383FE4	code pattern (24 words)	
+sp	default_functions_scan.toml	57	code	823B8370	823B8960	code pattern (24 words)	
+sp	default_functions_scan.toml	57	code	823B8370	823B8960	code pattern (24 words)	
+sp	default_functions_scan.toml	58	code	823BAAD4	823BAEE4	code pattern (24 words)	
+sp	default_functions_scan.toml	58	code	823BAAD4	823BAEE4	code pattern (24 words)	
+sp	default_functions_scan.toml	59	code	823D68D8	823D6C98	code pattern (24 words)	
+sp	default_functions_scan.toml	59	code	823D68D8	823D6C98	code pattern (24 words)	
+sp	default_functions_scan.toml	60	code	823FCB0C	823FCD34	code pattern (24 words)	
+sp	default_functions_scan.toml	60	code	823FCB0C	823FCD34	code pattern (24 words)	
+sp	default_functions_scan.toml	61	code	823FFD50	823FFF78	code pattern (24 words)	
+sp	default_functions_scan.toml	61	code	823FFD50	823FFF78	code pattern (24 words)	
+sp	default_functions_scan.toml	62	code	82425F10	82426130	code pattern (24 words)	
+sp	default_functions_scan.toml	62	code	82425F10	82426130	code pattern (24 words)	
+sp	default_functions_scan.toml	63	code	82427B90	82427DB0	code pattern (24 words)	
+sp	default_functions_scan.toml	63	code	82427B90	82427DB0	code pattern (24 words)	
+sp	default_functions_scan.toml	64	code	82427C30	82427E50	function	
+sp	default_functions_scan.toml	64	code	82427C30	82427E50	function	
+sp	default_functions_scan.toml	65	code	82428138	82428358	code pattern (24 words)	
+sp	default_functions_scan.toml	65	code	82428138	82428358	code pattern (24 words)	
+sp	default_functions_scan.toml	66	code	82428A08	82428C28	code pattern (24 words)	
+sp	default_functions_scan.toml	66	code	82428A08	82428C28	code pattern (24 words)	
+sp	default_functions_scan.toml	67	code	82428CF8	82428F18	code pattern (24 words)	
+sp	default_functions_scan.toml	67	code	82428CF8	82428F18	code pattern (24 words)	
+sp	default_functions_scan.toml	68	code	824293AC	824295CC	function	
+sp	default_functions_scan.toml	68	code	824293AC	824295CC	function	
+sp	default_functions_scan.toml	69	code	82429524	82429744	function	
+sp	default_functions_scan.toml	69	code	82429524	82429744	function	
+sp	default_functions_scan.toml	70	code	8242B308	8242B528	code pattern (24 words)	
+sp	default_functions_scan.toml	70	code	8242B308	8242B528	code pattern (24 words)	
+sp	default_functions_scan.toml	71	code	8242DFB8	8242E1D8	code pattern (24 words)	
+sp	default_functions_scan.toml	71	code	8242DFB8	8242E1D8	code pattern (24 words)	
+sp	default_functions_scan.toml	72	code	8244D204	8244D424	code pattern (24 words)	
+sp	default_functions_scan.toml	72	code	8244D204	8244D424	code pattern (24 words)	
+sp	default_functions_scan.toml	73	code	82453338	82453558	code pattern (24 words)	
+sp	default_functions_scan.toml	73	code	82453338	82453558	code pattern (24 words)	
+sp	default_functions_scan.toml	74	code	82453350	82453570	code pattern (24 words)	
+sp	default_functions_scan.toml	74	code	82453350	82453570	code pattern (24 words)	
+sp	default_functions_scan.toml	75	code	82454C44	82454D6C	code pattern (24 words)	
+sp	default_functions_scan.toml	75	code	82454C44	82454D6C	code pattern (24 words)	
+sp	default_functions_scan.toml	76	code	82454F5C	82455084	code pattern (24 words)	
+sp	default_functions_scan.toml	76	code	82454F5C	82455084	code pattern (24 words)	
+sp	default_functions_scan.toml	77	code	8245DD30	8245DDA8	code pattern (24 words)	
+sp	default_functions_scan.toml	77	code	8245DD30	8245DDA8	code pattern (24 words)	
+sp	default_functions_scan.toml	78	code	82462590	824626D8	code pattern (24 words)	
+sp	default_functions_scan.toml	78	code	82462590	824626D8	code pattern (24 words)	
+sp	default_functions_scan.toml	79	code	82462650	82462798	code pattern (24 words)	
+sp	default_functions_scan.toml	79	code	82462650	82462798	code pattern (24 words)	
+sp	default_functions_scan.toml	80	code	82462668	824627B0	code pattern (24 words)	
+sp	default_functions_scan.toml	80	code	82462668	824627B0	code pattern (24 words)	
+sp	default_functions_scan.toml	81	code	8246F540	8246F7A0	code pattern (24 words)	
+sp	default_functions_scan.toml	81	code	8246F540	8246F7A0	code pattern (24 words)	
+sp	default_functions_scan.toml	82	code	8247CD28	8247CF48	code pattern (24 words)	
+sp	default_functions_scan.toml	82	code	8247CD28	8247CF48	code pattern (24 words)	
+sp	default_functions_scan.toml	83	code	8247CD50	8247CF70	code pattern (24 words)	
+sp	default_functions_scan.toml	83	code	8247CD50	8247CF70	code pattern (24 words)	
+sp	default_functions_scan.toml	84	code	8247CD90	8247CFB0	code pattern (24 words)	
+sp	default_functions_scan.toml	84	code	8247CD90	8247CFB0	code pattern (24 words)	
+sp	default_functions_scan.toml	85	code	82485D08	82485EA8	code pattern (24 words)	
+sp	default_functions_scan.toml	85	code	82485D08	82485EA8	code pattern (24 words)	
+sp	default_functions_scan.toml	86	code	8248CBF0	8248CDE0	code pattern (24 words, shift +0x1f0, nearby +0x1f8)	
+sp	default_functions_scan.toml	86	code	8248CBF0	8248CDE0	code pattern (24 words, shift +0x1f0, nearby +0x1f8)	
+sp	default_functions_scan.toml	87	code	824985D0	824984F0	code pattern (24 words)	
+sp	default_functions_scan.toml	87	code	824985D0	824984F0	code pattern (24 words)	
+sp	default_functions_scan.toml	88	code	82498608	82498528	code pattern (24 words)	
+sp	default_functions_scan.toml	88	code	82498608	82498528	code pattern (24 words)	
+sp	default_functions_scan.toml	89	code	824991A8	82499368	code pattern (24 words)	
+sp	default_functions_scan.toml	89	code	824991A8	82499368	code pattern (24 words)	
+sp	default_functions_scan.toml	90	code	824991BC	8249937C	code pattern (24 words)	
+sp	default_functions_scan.toml	90	code	824991BC	8249937C	code pattern (24 words)	
+sp	default_functions_scan.toml	91	code	824A2868	824A2988	code pattern (24 words)	
+sp	default_functions_scan.toml	91	code	824A2868	824A2988	code pattern (24 words)	
+sp	default_functions_scan.toml	92	code	824AF5F0	824AF328	code pattern (24 words)	
+sp	default_functions_scan.toml	92	code	824AF5F0	824AF328	code pattern (24 words)	
+sp	default_functions_scan.toml	93	code	824BFCE8	824BFC10	code pattern (24 words)	
+sp	default_functions_scan.toml	93	code	824BFCE8	824BFC10	code pattern (24 words)	
+sp	default_functions_scan.toml	94	code	824BFD00	824BFC28	code pattern (24 words)	
+sp	default_functions_scan.toml	94	code	824BFD00	824BFC28	code pattern (24 words)	
+sp	default_functions_scan.toml	95	code	824BFD18	824BFC40	code pattern (24 words)	
+sp	default_functions_scan.toml	95	code	824BFD18	824BFC40	code pattern (24 words)	
+sp	default_functions_scan.toml	96	code	824BFD30	824BFC58	code pattern (6 hits, nearby shift)	
+sp	default_functions_scan.toml	96	code	824BFD30	824BFC58	code pattern (6 hits, nearby shift)	
+sp	default_functions_scan.toml	97	code	824BFD48	824BFC70	code pattern (6 hits, nearby shift)	
+sp	default_functions_scan.toml	97	code	824BFD48	824BFC70	code pattern (6 hits, nearby shift)	
+sp	default_functions_scan.toml	98	code	824BFD60	824BFC88	code pattern (24 words)	
+sp	default_functions_scan.toml	98	code	824BFD60	824BFC88	code pattern (24 words)	
+sp	default_functions_scan.toml	99	code	824BFD78	824BFCA0	code pattern (24 words)	
+sp	default_functions_scan.toml	99	code	824BFD78	824BFCA0	code pattern (24 words)	
+sp	default_functions_scan.toml	100	code	824BFD90	824BFCB8	code pattern (24 words)	
+sp	default_functions_scan.toml	100	code	824BFD90	824BFCB8	code pattern (24 words)	
+sp	default_functions_scan.toml	101	code	824CECA8	824CEE70	code pattern (24 words)	
+sp	default_functions_scan.toml	101	code	824CECA8	824CEE70	code pattern (24 words)	
+sp	default_functions_scan.toml	102	code	824E16C0	824E1858	code pattern (24 words)	
+sp	default_functions_scan.toml	102	code	824E16C0	824E1858	code pattern (24 words)	
+sp	default_functions_scan.toml	103	code	824E16E8	824E1880	code pattern (24 words)	
+sp	default_functions_scan.toml	103	code	824E16E8	824E1880	code pattern (24 words)	
+sp	default_functions_scan.toml	104	code	824E1710	824E18A8	code pattern (24 words)	
+sp	default_functions_scan.toml	104	code	824E1710	824E18A8	code pattern (24 words)	
+sp	default_functions_scan.toml	105	code	824E85DC	824E878C	code pattern (24 words)	
+sp	default_functions_scan.toml	105	code	824E85DC	824E878C	code pattern (24 words)	
+sp	default_functions_scan.toml	106	code	82552C58	82552DD0	code pattern (24 words, shift +0x178, nearby +0x198)	
+sp	default_functions_scan.toml	106	code	82552C58	82552DD0	code pattern (24 words, shift +0x178, nearby +0x198)	
+sp	default_functions_scan.toml	107	code	825A8608	825A8818	code pattern (24 words)	
+sp	default_functions_scan.toml	107	code	825A8608	825A8818	code pattern (24 words)	
+sp	default_functions_scan.toml	108	code	825A8688	825A8898	code pattern (24 words)	
+sp	default_functions_scan.toml	108	code	825A8688	825A8898	code pattern (24 words)	
+sp	default_functions_scan.toml	109	code	825A8740	825A8950	code pattern (24 words)	
+sp	default_functions_scan.toml	109	code	825A8740	825A8950	code pattern (24 words)	
+sp	default_functions_scan.toml	110	code	825A97A0	825A99B0	code pattern (24 words)	
+sp	default_functions_scan.toml	110	code	825A97A0	825A99B0	code pattern (24 words)	
+sp	default_functions_scan.toml	111	code	825AAAF0	825AAD00	code pattern (24 words)	
+sp	default_functions_scan.toml	111	code	825AAAF0	825AAD00	code pattern (24 words)	
+sp	default_functions_scan.toml	112	code	825ABE68	825AC078	code pattern (24 words)	
+sp	default_functions_scan.toml	112	code	825ABE68	825AC078	code pattern (24 words)	
+sp	default_functions_scan.toml	113	code	825AC060	825AC270	code pattern (24 words)	
+sp	default_functions_scan.toml	113	code	825AC060	825AC270	code pattern (24 words)	
+sp	default_functions_scan.toml	114	code	825ACA58	825ACC68	code pattern (24 words)	
+sp	default_functions_scan.toml	114	code	825ACA58	825ACC68	code pattern (24 words)	
+sp	default_functions_scan.toml	115	code	825AD9B0	825ADBC0	code pattern (24 words)	
+sp	default_functions_scan.toml	115	code	825AD9B0	825ADBC0	code pattern (24 words)	
+sp	default_functions_scan.toml	116	code	825ADBC0	825ADDD0	code pattern (24 words)	
+sp	default_functions_scan.toml	116	code	825ADBC0	825ADDD0	code pattern (24 words)	
+sp	default_functions_scan.toml	117	code	825ADD80	825ADF90	code pattern (24 words)	
+sp	default_functions_scan.toml	117	code	825ADD80	825ADF90	code pattern (24 words)	
+sp	default_functions_scan.toml	118	code	825ADF58	825AE168	code pattern (24 words)	
+sp	default_functions_scan.toml	118	code	825ADF58	825AE168	code pattern (24 words)	
+sp	default_functions_scan.toml	119	code	825AF170	825AF380	code pattern (24 words)	
+sp	default_functions_scan.toml	119	code	825AF170	825AF380	code pattern (24 words)	
+sp	default_functions_scan.toml	120	code	825AF3A0	825AF5B0	code pattern (24 words)	
+sp	default_functions_scan.toml	120	code	825AF3A0	825AF5B0	code pattern (24 words)	
+sp	default_functions_scan.toml	121	code	825AFE90	825B00A0	code pattern (24 words)	
+sp	default_functions_scan.toml	121	code	825AFE90	825B00A0	code pattern (24 words)	
+sp	default_functions_scan.toml	122	code	825B00A0	825B02B0	code pattern (24 words)	
+sp	default_functions_scan.toml	122	code	825B00A0	825B02B0	code pattern (24 words)	
+sp	default_functions_scan.toml	123	code	825B0280	825B0490	code pattern (24 words)	
+sp	default_functions_scan.toml	123	code	825B0280	825B0490	code pattern (24 words)	
+sp	default_functions_scan.toml	124	code	825B0388	825B0598	code pattern (24 words)	
+sp	default_functions_scan.toml	124	code	825B0388	825B0598	code pattern (24 words)	
+sp	default_functions_scan.toml	125	code	825B0EB0	825B10C0	code pattern (24 words)	
+sp	default_functions_scan.toml	125	code	825B0EB0	825B10C0	code pattern (24 words)	
+sp	default_functions_scan.toml	126	code	825B1450	825B1660	code pattern (24 words)	
+sp	default_functions_scan.toml	126	code	825B1450	825B1660	code pattern (24 words)	
+sp	default_functions_scan.toml	127	code	825B6BE8	825B6DF8	code pattern (24 words)	
+sp	default_functions_scan.toml	127	code	825B6BE8	825B6DF8	code pattern (24 words)	
+sp	default_functions_scan.toml	128	code	825B6D90	825B6FA0	code pattern (24 words)	
+sp	default_functions_scan.toml	128	code	825B6D90	825B6FA0	code pattern (24 words)	
+sp	default_functions_scan.toml	129	code	825B6DF0	825B7000	code pattern (24 words)	
+sp	default_functions_scan.toml	129	code	825B6DF0	825B7000	code pattern (24 words)	
+sp	default_functions_scan.toml	130	code	825B7098	825B72A8	code pattern (24 words)	
+sp	default_functions_scan.toml	130	code	825B7098	825B72A8	code pattern (24 words)	
+sp	default_functions_scan.toml	131	code	825B70F8	825B7308	function	
+sp	default_functions_scan.toml	131	code	825B70F8	825B7308	function	
+sp	default_functions_scan.toml	132	code	825B7328	825B7538	code pattern (24 words)	
+sp	default_functions_scan.toml	132	code	825B7328	825B7538	code pattern (24 words)	
+sp	default_functions_scan.toml	133	code	825B7668	825B7878	code pattern (24 words)	
+sp	default_functions_scan.toml	133	code	825B7668	825B7878	code pattern (24 words)	
+sp	default_functions_scan.toml	134	code	825B7800	825B7A10	code pattern (24 words)	
+sp	default_functions_scan.toml	134	code	825B7800	825B7A10	code pattern (24 words)	
+sp	default_functions_scan.toml	135	code	825B7EF8	825B8108	code pattern (24 words)	
+sp	default_functions_scan.toml	135	code	825B7EF8	825B8108	code pattern (24 words)	
+sp	default_functions_scan.toml	136	code	825B7F98	825B81A8	code pattern (24 words)	
+sp	default_functions_scan.toml	136	code	825B7F98	825B81A8	code pattern (24 words)	
+sp	default_functions_scan.toml	137	code	825B84B0	825B86C0	code pattern (24 words)	
+sp	default_functions_scan.toml	137	code	825B84B0	825B86C0	code pattern (24 words)	
+sp	default_functions_scan.toml	138	code	825B99C0	825B9BD0	code pattern (24 words)	
+sp	default_functions_scan.toml	138	code	825B99C0	825B9BD0	code pattern (24 words)	
+sp	default_functions_scan.toml	139	code	825B9C40	825B9E50	code pattern (24 words)	
+sp	default_functions_scan.toml	139	code	825B9C40	825B9E50	code pattern (24 words)	
+sp	default_functions_scan.toml	140	code	825B9EB0	825BA0C0	code pattern (24 words)	
+sp	default_functions_scan.toml	140	code	825B9EB0	825BA0C0	code pattern (24 words)	
+sp	default_functions_scan.toml	141	code	825BA098	825BA2A8	code pattern (24 words)	
+sp	default_functions_scan.toml	141	code	825BA098	825BA2A8	code pattern (24 words)	
+sp	default_functions_scan.toml	142	code	825BA7D0	825BA9E0	code pattern (24 words)	
+sp	default_functions_scan.toml	142	code	825BA7D0	825BA9E0	code pattern (24 words)	
+sp	default_functions_scan.toml	143	code	825BA9A0	825BABB0	code pattern (24 words)	
+sp	default_functions_scan.toml	143	code	825BA9A0	825BABB0	code pattern (24 words)	
+sp	default_functions_scan.toml	144	code	825BBF58	825BC168	code pattern (24 words)	
+sp	default_functions_scan.toml	144	code	825BBF58	825BC168	code pattern (24 words)	
+sp	default_functions_scan.toml	145	code	825BC118	825BC328	code pattern (24 words)	
+sp	default_functions_scan.toml	145	code	825BC118	825BC328	code pattern (24 words)	
+sp	default_functions_scan.toml	146	code	825BC438	825BC648	code pattern (24 words)	
+sp	default_functions_scan.toml	146	code	825BC438	825BC648	code pattern (24 words)	
+sp	default_functions_scan.toml	147	code	825BC660	825BC870	code pattern (24 words)	
+sp	default_functions_scan.toml	147	code	825BC660	825BC870	code pattern (24 words)	
+sp	default_functions_scan.toml	148	code	825BC6D8	825BC8E8	function	
+sp	default_functions_scan.toml	148	code	825BC6D8	825BC8E8	function	
+sp	default_functions_scan.toml	149	code	825BC7E0	825BC9F0	code pattern (24 words)	
+sp	default_functions_scan.toml	149	code	825BC7E0	825BC9F0	code pattern (24 words)	
+sp	default_functions_scan.toml	150	code	825BCA4C	825BCC5C	function	
+sp	default_functions_scan.toml	150	code	825BCA4C	825BCC5C	function	
+sp	default_functions_scan.toml	151	code	825BCA70	825BCC80	code pattern (24 words)	
+sp	default_functions_scan.toml	151	code	825BCA70	825BCC80	code pattern (24 words)	
+sp	default_functions_scan.toml	152	code	825BCB8C	825BCD9C	function	
+sp	default_functions_scan.toml	152	code	825BCB8C	825BCD9C	function	
+sp	default_functions_scan.toml	153	code	825BD26C	825BD47C	function	
+sp	default_functions_scan.toml	153	code	825BD26C	825BD47C	function	
+sp	default_functions_scan.toml	154	code	825BD860	825BDA70	code pattern (24 words)	
+sp	default_functions_scan.toml	154	code	825BD860	825BDA70	code pattern (24 words)	
+sp	default_functions_scan.toml	155	code	825BF070	825BF280	code pattern (24 words)	
+sp	default_functions_scan.toml	155	code	825BF070	825BF280	code pattern (24 words)	
+sp	default_functions_scan.toml	156	code	825BF198	825BF3A8	code pattern (24 words)	
+sp	default_functions_scan.toml	156	code	825BF198	825BF3A8	code pattern (24 words)	
+sp	src/aim_assist.cpp	8	comment	8263FB74	8263FC74	data reference	
+sp	src/aim_assist.cpp	8	comment	8263FB38	8263FC38	data reference	
+sp	src/aim_assist.cpp	8	comment	8263FB6C	8263FC6C	data reference	
+sp	src/aim_assist.cpp	30	code	8263FB74	8263FC74	data reference	
+sp	src/aim_assist.cpp	31	code	8263FB38	8263FC38	data reference	
+sp	src/aim_assist.cpp	32	code	8263FB6C	8263FC6C	data reference	
+sp	src/balance_fix.cpp	3	comment	8215F070	8215F1A0	function	
+sp	src/balance_fix.cpp	18	comment	82158AE0	82158C10	function	
+sp	src/balance_fix.cpp	18	comment	826596A0	826597A0	data reference	
+sp	src/balance_fix.cpp	33	code	8215F070	8215F1A0	function	
+sp	src/balance_fix.cpp	37	code	826596B8	826597B8	data between references	
+sp	src/balance_fix.cpp	38	code	826596E8	826597E8	data between references	
+sp	src/balance_fix.cpp	58	code	8215F070	8215F1A0	function	
+sp	src/balance_fix.cpp	62	code	8215F070	8215F1A0	function	
+sp	src/balance_fix.cpp	78	code	8215F070	8215F1A0	function	
+sp	src/cheats.cpp	5	comment	82D09BCC	82D09CCC	data reference	
+sp	src/cheats.cpp	5	comment	8223B9F0	8223BAE0	function	
+sp	src/cheats.cpp	6	comment	82232EF8	82232FE8	function	
+sp	src/cheats.cpp	6	comment	8223366C	8223375C	function	
+sp	src/cheats.cpp	8	comment	822311A0	82231290	function	
+sp	src/cheats.cpp	8	comment	822312B0	822313A0	function	
+sp	src/cheats.cpp	9	comment	82B5CC58	82B5CD58	data reference	
+sp	src/cheats.cpp	10	comment	8264C07C	8264C17C	data reference	
+sp	src/cheats.cpp	14	comment	82231338	82231428	function	
+sp	src/cheats.cpp	15	comment	822313D0	822314C0	function	
+sp	src/cheats.cpp	15	comment	822EBA78	822EBDD8	function	
+sp	src/cheats.cpp	16	comment	822C1F50	822C2078	code pattern (24 words)	
+sp	src/cheats.cpp	17	comment	83374180	83374280	data reference	
+sp	src/cheats.cpp	23	comment	82305E30	823061A0	function	
+sp	src/cheats.cpp	45	code	82305E30	823061A0	function	
+sp	src/cheats.cpp	46	code	822EBA78	822EBDD8	function	
+sp	src/cheats.cpp	47	code	822C1F50	822C2078	code pattern (24 words)	
+sp	src/cheats.cpp	52	code	82D09BCC	82D09CCC	data reference	
+sp	src/cheats.cpp	53	code	8264C07C	8264C17C	data reference	
+sp	src/cheats.cpp	54	code	82B5CC58	82B5CD58	data reference	
+sp	src/cheats.cpp	60	code	83374180	83374280	data reference	
+sp	src/cheats.cpp	61	code	82809ADC	82809BDC	data reference	
+sp	src/cheats.cpp	62	code	820264E8	82026470	data reference	
+sp	src/cheats.cpp	63	code	82013464	82013454	data reference	
+sp	src/cheats.cpp	64	code	82013474	82013464	data reference	
+sp	src/cheats.cpp	133	code	822EBA78	822EBDD8	function	
+sp	src/cheats.cpp	138	code	822C1F50	822C2078	code pattern (24 words)	
+sp	src/cheats.cpp	245	code	82305E30	823061A0	function	
+sp	src/cheats.cpp	254	code	82305E30	823061A0	function	
+sp	src/dof.cpp	5	comment	825616C8	825618E0	function	
+sp	src/dof.cpp	6	comment	82561A58	82561C70	code pattern (24 words)	
+sp	src/dof.cpp	6	comment	824C6A30	824C6958	function	
+sp	src/dof.cpp	7	comment	84055E40	84055F40	data reference	
+sp	src/effects.cpp	3	comment	8217E110	8217E250	function	
+sp	src/effects.cpp	5	comment	8266F534	8266F634	data reference	
+sp	src/effects.cpp	5	comment	827700EC	827701EC	data reference	
+sp	src/effects.cpp	6	comment	823866D0	82386A98	function	
+sp	src/effects.cpp	6	comment	823877C8	82387B90	function	
+sp	src/effects.cpp	9	comment	82561DC0	82561FD8	function	
+sp	src/effects.cpp	9	comment	824C6D98	824C6CC0	function	
+sp	src/effects.cpp	10	comment	841EF1B4	841EF2B4	data reference	
+sp	src/fov.cpp	4	comment	822E41D0	822E4530	function	
+sp	src/fov.cpp	22	code	822E41D0	822E4530	function	
+sp	src/fov.cpp	64	code	822E41D0	822E4530	function	
+sp	src/fov.cpp	71	code	822E41D0	822E4530	function	
+sp	src/fps_unlock.cpp	3	comment	8229B7C0	8229B8D8	function	
+sp	src/fps_unlock.cpp	5	comment	822E4188	822E44E8	function	
+sp	src/fps_unlock.cpp	8	comment	841ED138	841ED238	data reference	
+sp	src/fps_unlock.cpp	8	comment	820F2188	820F2188	function	
+sp	src/fps_unlock.cpp	20	comment	84055C2C	84055D2C	data reference	
+sp	src/fps_unlock.cpp	21	comment	820F2188	820F2188	function	
+sp	src/fps_unlock.cpp	40	code	822E4188	822E44E8	function	
+sp	src/fps_unlock.cpp	41	code	8229B7C0	8229B8D8	function	
+sp	src/fps_unlock.cpp	42	code	820F2188	820F2188	function	
+sp	src/fps_unlock.cpp	91	code	84055C2C	84055D2C	data reference	
+sp	src/fps_unlock.cpp	100	code	822E4188	822E44E8	function	
+sp	src/fps_unlock.cpp	108	code	822E4188	822E44E8	function	
+sp	src/fps_unlock.cpp	113	code	8229B7C0	8229B8D8	function	
+sp	src/fps_unlock.cpp	141	code	84055E40	84055F40	data reference	
+sp	src/fps_unlock.cpp	142	code	84055FC0	840560C0	data reference	
+sp	src/fps_unlock.cpp	143	code	8266F534	8266F634	data reference	
+sp	src/fps_unlock.cpp	143	code	827700EC	827701EC	data reference	
+sp	src/fps_unlock.cpp	144	code	84055C78	84055D78	data reference	
+sp	src/fps_unlock.cpp	145	code	84055E5C	84055F5C	data reference	
+sp	src/fps_unlock.cpp	145	code	84055D98	84055E98	data reference	
+sp	src/fps_unlock.cpp	150	code	8229B7C0	8229B8D8	function	
+sp	src/fps_unlock.cpp	153	code	820F2188	820F2188	function	
+sp	src/fps_unlock.cpp	168	code	820F2188	820F2188	function	
+sp	src/fps_unlock.cpp	174	code	820F2188	820F2188	function	
+sp	src/fps_unlock.cpp	178	code	820F2188	820F2188	function	
+sp	src/glow_hook.cpp	1	comment	82561DC0	82561FD8	function	
+sp	src/glow_hook.cpp	12	code	82561DC0	82561FD8	function	
+sp	src/glow_hook.cpp	12	comment	841EF1B4	841EF2B4	data reference	
+sp	src/glow_hook.cpp	14	code	82561DC0	82561FD8	function	
+sp	src/glow_hook.cpp	16	code	82561DC0	82561FD8	function	
+sp	src/glow_hook.cpp	17	code	841EF1B4	841EF2B4	data reference	
+sp	src/hit_markers.cpp	4	comment	82183188	821832C8	function	
+sp	src/hit_markers.cpp	4	comment	821887F8	82188938	function	
+sp	src/hit_markers.cpp	4	comment	82188F98	821890D8	function	
+sp	src/hit_markers.cpp	5	comment	827C3664	827C3764	data reference	
+sp	src/hit_markers.cpp	6	comment	822C7D60	822C7FC0	function	
+sp	src/hit_markers.cpp	16	code	82183188	821832C8	function	
+sp	src/hit_markers.cpp	18	code	82183188	821832C8	function	
+sp	src/hit_markers.cpp	27	code	82183188	821832C8	function	
+sp	src/letterbox.cpp	11	comment	82230440	82230530	function	
+sp	src/letterbox.cpp	13	comment	822C1F50	822C2078	code pattern (24 words)	
+sp	src/letterbox.cpp	15	comment	8276A078	8276A178	data reference	
+sp	src/letterbox.cpp	16	comment	8264C054	8264C154	data reference	
+sp	src/letterbox.cpp	31	code	822C1F50	822C2078	code pattern (24 words)	
+sp	src/letterbox.cpp	44	code	8264C054	8264C154	data reference	
+sp	src/letterbox.cpp	45	code	8276A078	8276A178	data reference	
+sp	src/letterbox.cpp	93	code	822C1F50	822C2078	code pattern (24 words)	
+sp	src/letterbox.cpp	97	code	822C1F50	822C2078	code pattern (24 words)	
+sp	src/lod.cpp	3	comment	82563E30	82564048	function	
+sp	src/lod.cpp	3	comment	824C8E08	824C8D30	function	
+sp	src/lod.cpp	9	comment	84055C78	84055D78	data reference	
+sp	src/menu_keys.cpp	8	comment	822CE670	822CE8D0	function	
+sp	src/menu_keys.cpp	8	comment	821BBED8	821BBFF8	code pattern (24 words)	
+sp	src/menu_keys.cpp	9	comment	82809ADC	82809BDC	data reference	
+sp	src/menu_keys.cpp	31	comment	827CBC08	827CBD08	data reference	
+sp	src/menu_keys.cpp	31	comment	827CBC10	827CBD10	data reference	
+sp	src/menu_keys.cpp	32	comment	84055D08	84055E08	data reference	
+sp	src/menu_keys.cpp	32	comment	82262158	82262250	function	
+sp	src/menu_keys.cpp	39	code	82809ADC	82809BDC	data reference	
+sp	src/menu_keys.cpp	41	code	827CBC08	827CBD08	data reference	
+sp	src/menu_keys.cpp	41	code	827CBC10	827CBD10	data reference	
+sp	src/menu_keys.cpp	41	code	84055D08	84055E08	data reference	
+sp	src/menu_keys.cpp	43	comment	821AB7B0	821AB8D0	function	
+sp	src/menu_keys.cpp	43	comment	82191A08	82191B28	function	
+sp	src/menu_keys.cpp	44	comment	82770100	82770200	data reference	
+sp	src/menu_keys.cpp	44	comment	822CE670	822CE8D0	function	
+sp	src/menu_keys.cpp	45	comment	82809AD8	82809BD8	data reference	
+sp	src/menu_keys.cpp	47	code	82770100	82770200	data reference	
+sp	src/menu_keys.cpp	47	code	82809AD8	82809BD8	data reference	
+sp	src/menu_quit.cpp	11	comment	822E4188	822E44E8	function	
+sp	src/menu_quit.cpp	15	comment	821AF8C8	821AF9E8	function	
+sp	src/menu_quit.cpp	16	comment	827CDD8C	827CDE8C	data reference	
+sp	src/menu_quit.cpp	16	comment	821AF7B8	821AF8D8	function	
+sp	src/menu_quit.cpp	19	comment	841E56A0	841E57A0	data reference	
+sp	src/menu_quit.cpp	20	comment	825667C8	825669D8	function	
+sp	src/menu_quit.cpp	21	comment	82566BA8	82566DB8	code pattern (24 words)	
+sp	src/menu_quit.cpp	27	comment	82425198	824253B8	code pattern (24 words)	
+sp	src/menu_quit.cpp	67	code	827CDD8C	827CDE8C	data reference	
+sp	src/menu_quit.cpp	68	code	841E56A0	841E57A0	data reference	
+sp	src/menu_quit.cpp	175	code	82425198	824253B8	code pattern (24 words)	
+sp	src/menu_quit.cpp	181	code	82425198	824253B8	code pattern (24 words)	
+sp	src/menu_quit.cpp	184	code	82425198	824253B8	code pattern (24 words)	
+sp	src/motion_blur.cpp	5	comment	823866D0	82386A98	function	
+sp	src/motion_blur.cpp	5	comment	82386764	82386B2C	function	
+sp	src/motion_blur.cpp	5	comment	82387838	82387C00	function	
+sp	src/motion_blur.cpp	6	comment	84055FC0	840560C0	data reference	
+sp	src/motion_blur.cpp	7	comment	8255EFD4	8255F1EC	function	
+sp	src/mouse_look.cpp	4	comment	821B8908	821B8A28	function	
+sp	src/mouse_look.cpp	4	comment	821B94F8	821B9618	function	
+sp	src/mouse_look.cpp	9	comment	821B87E0	821B8900	function	
+sp	src/mouse_look.cpp	11	comment	82809AD8	82809BD8	data reference	
+sp	src/mouse_look.cpp	35	code	821B8908	821B8A28	function	
+sp	src/mouse_look.cpp	39	code	82809AD8	82809BD8	data reference	
+sp	src/mouse_look.cpp	73	code	821B8908	821B8A28	function	
+sp	src/mouse_look.cpp	109	code	821B8908	821B8A28	function	
+sp	src/multiplayer_launch.cpp	3	comment	821BCD08	821BCE28	function	
+sp	src/multiplayer_launch.cpp	3	comment	82423D78	82423F98	code pattern (24 words)	
+sp	src/multiplayer_launch.cpp	22	code	82423D78	82423F98	code pattern (24 words)	
+sp	src/multiplayer_launch.cpp	24	code	82423D78	82423F98	code pattern (24 words)	
+sp	src/multiplayer_launch.cpp	28	code	82423D78	82423F98	code pattern (24 words)	
+sp	src/native_inflate.cpp	4	comment	8230BA70	8230BE28	code pattern (24 words)	
+sp	src/native_inflate.cpp	4	comment	8230B930	8230BCE8	function	
+sp	src/native_inflate.cpp	5	comment	8230BA80	8230BE38	function	
+sp	src/native_inflate.cpp	5	comment	8230B818	8230BBD0	function	
+sp	src/native_inflate.cpp	5	comment	8230B898	8230BC50	function	
+sp	src/native_inflate.cpp	5	comment	821C1E10	821C1F10	function	
+sp	src/native_inflate.cpp	6	comment	821C217C	821C227C	function	
+sp	src/native_inflate.cpp	6	comment	821C1FF8	821C20F8	function	
+sp	src/native_inflate.cpp	7	comment	82470130	82470318	function	
+sp	src/native_inflate.cpp	7	comment	824A99E4	824A98A4	function	
+sp	src/native_inflate.cpp	7	comment	82470198	82470380	function	
+sp	src/native_inflate.cpp	7	comment	824A9B0C	824A99CC	function	
+sp	src/native_inflate.cpp	7	comment	824A9A3C	824A98FC	function	
+sp	src/native_inflate.cpp	42	code	8230BA70	8230BE28	code pattern (24 words)	
+sp	src/native_inflate.cpp	43	code	8230BA80	8230BE38	function	
+sp	src/native_inflate.cpp	44	code	8230B818	8230BBD0	function	
+sp	src/native_inflate.cpp	45	code	8230B898	8230BC50	function	
+sp	src/native_inflate.cpp	91	code	8230BA70	8230BE28	code pattern (24 words)	
+sp	src/native_inflate.cpp	93	code	8230BA70	8230BE28	code pattern (24 words)	
+sp	src/native_inflate.cpp	104	code	8230B818	8230BBD0	function	
+sp	src/native_inflate.cpp	112	code	8230B818	8230BBD0	function	
+sp	src/native_inflate.cpp	115	code	8230B898	8230BC50	function	
+sp	src/native_inflate.cpp	134	code	8230B898	8230BC50	function	
+sp	src/native_inflate.cpp	137	code	8230BA80	8230BE38	function	
+sp	src/native_inflate.cpp	144	code	8230BA80	8230BE38	function	
+sp	src/shadows.cpp	7	comment	8223F750	8223F840	function	
+sp	src/shadows.cpp	17	comment	84055E5C	84055F5C	data reference	
+sp	src/shadows.cpp	17	comment	84055D98	84055E98	data reference	
+sp	src/skin_profile.cpp	5	comment	825A68F8	825A6B08	function	
+sp	src/skin_profile.cpp	5	comment	825A65A0	825A67B0	function	
+sp	src/skin_profile.cpp	5	comment	825A59A0	825A5BB0	function	
+sp	src/skin_profile.cpp	7	comment	825A68F8	825A6B08	function	
+sp	src/skin_profile.cpp	26	code	825A68F8	825A6B08	function	
+sp	src/skin_profile.cpp	83	code	825A68F8	825A6B08	function	
+sp	src/skin_profile.cpp	85	code	825A68F8	825A6B08	function	
+sp	src/skin_profile.cpp	90	code	825A68F8	825A6B08	function	
+sp	src/skip_intro.cpp	4	comment	823D2098	823D23E8	function	
+sp	src/skip_intro.cpp	8	comment	821AF7B8	821AF8D8	function	
+sp	src/skip_intro.cpp	8	comment	82566710	82566920	function	
+sp	src/skip_intro.cpp	9	comment	83374184	83374284	data reference	
+sp	src/skip_intro.cpp	11	comment	82566580	82566790	function	
+sp	src/skip_intro.cpp	12	comment	841E56A0	841E57A0	data reference	
+sp	src/skip_intro.cpp	13	comment	82566BA8	82566DB8	code pattern (24 words)	
+sp	src/skip_intro.cpp	13	comment	821AF7B8	821AF8D8	function	
+sp	src/skip_intro.cpp	20	comment	83375324	83375424	data reference	
+sp	src/skip_intro.cpp	20	comment	823D2098	823D23E8	function	
+sp	src/skip_intro.cpp	39	code	82566580	82566790	function	
+sp	src/skip_intro.cpp	40	code	823D2098	823D23E8	function	
+sp	src/skip_intro.cpp	43	code	841E56A0	841E57A0	data reference	
+sp	src/skip_intro.cpp	44	code	83375324	83375424	data reference	
+sp	src/skip_intro.cpp	55	code	82566580	82566790	function	
+sp	src/skip_intro.cpp	58	code	82566580	82566790	function	
+sp	src/skip_intro.cpp	64	code	82566580	82566790	function	
+sp	src/skip_intro.cpp	70	comment	825667C8	825669D8	function	
+sp	src/skip_intro.cpp	76	code	823D2098	823D23E8	function	
+sp	src/skip_intro.cpp	84	code	823D2098	823D23E8	function	
+sp	src/takedown_keys.cpp	8	comment	823866D0	82386A98	function	
+sp	src/takedown_keys.cpp	10	comment	823877C8	82387B90	function	
+sp	src/takedown_keys.cpp	11	comment	82059068	82059068	data between references	
+sp	src/takedown_keys.cpp	11	comment	82059070	82059070	data between references	
+sp	src/takedown_keys.cpp	11	comment	823884D0	823888A0	function	
+sp	src/takedown_keys.cpp	12	comment	82388528	823888F0	function	
+sp	src/takedown_keys.cpp	12	comment	82388598	82388960	function	
+sp	src/takedown_keys.cpp	12	comment	82389D58	8238A120	function	
+sp	src/takedown_keys.cpp	27	code	823866D0	82386A98	function	
+sp	src/takedown_keys.cpp	28	code	823877C8	82387B90	function	
+sp	src/takedown_keys.cpp	65	code	823866D0	82386A98	function	
+sp	src/takedown_keys.cpp	66	code	823866D0	82386A98	function	
+sp	src/takedown_keys.cpp	70	code	823877C8	82387B90	function	
+sp	src/takedown_keys.cpp	71	code	823877C8	82387B90	function	
+sp	src/traversal_fix.cpp	4	comment	82157A28	82157B58	function	
+sp	src/traversal_fix.cpp	5	comment	82156E88	82156FB8	function	
+sp	src/traversal_fix.cpp	10	comment	825E65D0	825E65D0	data reference	
+sp	src/traversal_fix.cpp	34	code	82157A28	82157B58	function	
+sp	src/traversal_fix.cpp	64	comment	825E65D0	825E65D0	data reference	
+sp	src/traversal_fix.cpp	66	code	825E65D0	825E65D0	data reference	
+sp	src/traversal_fix.cpp	112	code	82157A28	82157B58	function	
+sp	src/traversal_fix.cpp	124	code	82157A28	82157B58	function	
+sp	src/traversal_fix.cpp	129	code	82157A28	82157B58	function	
+sp	src/traversal_fix.cpp	133	code	82157A28	82157B58	function	
+sp	src/tutorial_keys.cpp	8	comment	823D5480	823D5878	function (changed)	the function's code changed: check what the hook relies on
+sp	src/tutorial_keys.cpp	9	comment	823D4580	823D4918	function	
+sp	src/tutorial_keys.cpp	10	comment	8261CCF0	8261CDB0	data reference	
+sp	src/tutorial_keys.cpp	23	comment	823D5480	823D5878	function (changed)	the function's code changed: check what the hook relies on
+sp	src/tutorial_keys.cpp	23	comment	822C7298	822C7400	function	
+sp	src/tutorial_keys.cpp	24	comment	823D5480	823D5878	function (changed)	the function's code changed: check what the hook relies on
+sp	src/tutorial_keys.cpp	54	code	823D4580	823D4918	function	
+sp	src/tutorial_keys.cpp	55	code	823D5480	823D5878	function (changed)	the function's code changed: check what the hook relies on
+sp	src/tutorial_keys.cpp	56	code	822C7298	822C7400	function	
+sp	src/tutorial_keys.cpp	57	code	823D3A08	823D3DF8	function (changed)	the function's code changed: check what the hook relies on
+sp	src/tutorial_keys.cpp	60	comment	823D5480	823D5878	function (changed)	the function's code changed: check what the hook relies on
+sp	src/tutorial_keys.cpp	61	comment	823D3A08	823D3DF8	function (changed)	the function's code changed: check what the hook relies on
+sp	src/tutorial_keys.cpp	61	comment	822C7298	822C7400	function	
+sp	src/tutorial_keys.cpp	63	comment	823D5480	823D5878	function (changed)	the function's code changed: check what the hook relies on
+sp	src/tutorial_keys.cpp	99	comment	823D3A08	823D3DF8	function (changed)	the function's code changed: check what the hook relies on
+sp	src/tutorial_keys.cpp	111	comment	823D5480	823D5878	function (changed)	the function's code changed: check what the hook relies on
+sp	src/tutorial_keys.cpp	136	code	823D4580	823D4918	function	
+sp	src/tutorial_keys.cpp	160	code	823D4580	823D4918	function	
+sp	src/tutorial_keys.cpp	163	code	823D5480	823D5878	function (changed)	the function's code changed: check what the hook relies on
+sp	src/tutorial_keys.cpp	165	code	823D5480	823D5878	function (changed)	the function's code changed: check what the hook relies on
+sp	src/tutorial_keys.cpp	169	code	823D3A08	823D3DF8	function (changed)	the function's code changed: check what the hook relies on
+sp	src/tutorial_keys.cpp	171	code	823D3A08	823D3DF8	function (changed)	the function's code changed: check what the hook relies on
+sp	src/tutorial_keys.cpp	204	code	822C7298	822C7400	function	
+sp	src/tutorial_keys.cpp	205	code	822C7298	822C7400	function	
+sp	src/widescreen.cpp	3	comment	8256F478	8256F688	function	
+sp	src/widescreen.cpp	5	comment	8256F110	8256F320	code pattern (24 words)	
+sp	src/widescreen.cpp	5	comment	841ED128	841ED228	data reference	
+sp	src/widescreen.cpp	16	comment	82566A48	82566C58	function	
+sp	src/widescreen.cpp	17	comment	82570C08	82570E18	function	
+sp	src/widescreen.cpp	21	comment	821BCB18	821BCC38	function	
+sp	src/widescreen.cpp	21	comment	828A1708	828A1808	data reference	
+sp	src/widescreen.cpp	21	comment	828A1758	828A1858	data reference	
+sp	src/widescreen.cpp	21	comment	828A17A8	828A18A8	data reference	
+sp	src/widescreen.cpp	22	comment	821C1318	821C1438	function	
+sp	src/widescreen.cpp	23	comment	821C1710	821C1830	code pattern (24 words)	
+sp	src/widescreen.cpp	24	comment	821C1570	821C1690	code pattern (24 words)	
+sp	src/widescreen.cpp	32	comment	82589B08	82589DE8	function	
+sp	src/widescreen.cpp	33	comment	841ED170	841ED270	data reference	
+sp	src/widescreen.cpp	57	code	8256F478	8256F688	function	
+sp	src/widescreen.cpp	58	code	8256F110	8256F320	code pattern (24 words)	
+sp	src/widescreen.cpp	59	code	82566A48	82566C58	function	
+sp	src/widescreen.cpp	60	code	82570C08	82570E18	function	
+sp	src/widescreen.cpp	61	code	821C1318	821C1438	function	
+sp	src/widescreen.cpp	62	code	821C1710	821C1830	code pattern (24 words)	
+sp	src/widescreen.cpp	63	code	821C1570	821C1690	code pattern (24 words)	
+sp	src/widescreen.cpp	64	code	82589B08	82589DE8	function	
+sp	src/widescreen.cpp	70	code	841ED128	841ED228	data reference	
+sp	src/widescreen.cpp	71	code	841EB5E8	841EB6E8	data reference	
+sp	src/widescreen.cpp	71	comment	82566A48	82566C58	function	
+sp	src/widescreen.cpp	72	code	82049A90	82049A38	data reference	
+sp	src/widescreen.cpp	158	code	828A1708	828A1808	data reference	
+sp	src/widescreen.cpp	158	code	828A1758	828A1858	data reference	
+sp	src/widescreen.cpp	158	code	828A17A8	828A18A8	data reference	
+sp	src/widescreen.cpp	175	code	821C1318	821C1438	function	
+sp	src/widescreen.cpp	180	code	821C1318	821C1438	function	
+sp	src/widescreen.cpp	197	code	821C1710	821C1830	code pattern (24 words)	
+sp	src/widescreen.cpp	207	code	821C1570	821C1690	code pattern (24 words)	
+sp	src/widescreen.cpp	230	code	82589B08	82589DE8	function	
+sp	src/widescreen.cpp	238	code	82570C08	82570E18	function	
+sp	src/widescreen.cpp	251	code	82570C08	82570E18	function	
+sp	src/widescreen.cpp	259	code	82570C08	82570E18	function	
+sp	src/widescreen.cpp	269	code	8256F478	8256F688	function	
+sp	src/widescreen.cpp	271	code	8256F478	8256F688	function	
+sp	src/widescreen.cpp	275	code	8256F110	8256F320	code pattern (24 words)	
+sp	src/widescreen.cpp	276	code	8256F110	8256F320	code pattern (24 words)	
+sp	src/widescreen.cpp	280	code	82566A48	82566C58	function	
+sp	src/widescreen.cpp	282	code	82566A48	82566C58	function	
+sp	src/widescreen.cpp	286	code	82570C08	82570E18	function	
+sp	src/widescreen.cpp	291	code	82570C08	82570E18	function	
+sp	src/widescreen.cpp	294	code	821C1318	821C1438	function	
+sp	src/widescreen.cpp	295	code	821C1710	821C1830	code pattern (24 words)	
+sp	src/widescreen.cpp	296	code	821C1570	821C1690	code pattern (24 words)	
+sp	src/widescreen.cpp	297	code	82589B08	82589DE8	function	
+mp	mp/mp_functions.toml	4	comment	825ABAE0	825ABAE0	data between references	
+mp	mp/mp_functions.toml	4	comment	825AB7C0	825AB7C0	data between references	
+mp	mp/mp_functions.toml	8	code	8250B6C0	8250B7D0	code pattern (24 words)	
+mp	mp/mp_functions.toml	9	code	8250B3A0	8250B4B0	function	
+mp	mp/mp_functions.toml	12	comment	82100460	821005C8	code pattern (24 words, shift +0x168, nearby +0xf0)	
+mp	mp/mp_functions.toml	12	comment	82120CFC	82120D0C	code pattern (24 words)	
+mp	mp/mp_functions.toml	14	code	82100460	821005C8	code pattern (24 words, shift +0x168, nearby +0xf0)	
+mp	mp/mp_functions.toml	14	code	82100460	821005C8	code pattern (24 words, shift +0x168, nearby +0xf0)	
+mp	mp/mp_functions.toml	16	comment	821E1168	821E1168	code pattern (24 words)	
+mp	mp/mp_functions.toml	16	comment	821C1B90	821C1B90	function	
+mp	mp/mp_functions.toml	17	comment	82547D80	82547D80	data between references	
+mp	mp/mp_functions.toml	18	comment	822F49D0	822F4438	code pattern (24 words)	
+mp	mp/mp_functions.toml	20	comment	821E11E0	821E11E0	code pattern (24 words)	
+mp	mp/mp_functions.toml	20	comment	821E1208	821E1208	code pattern (24 words)	
+mp	mp/mp_functions.toml	20	comment	822F49D0	822F4438	code pattern (24 words)	
+mp	mp/mp_functions.toml	22	code	821E117C	821E117C	code pattern (24 words)	
+mp	mp/mp_functions.toml	25	code	821E1180	821E1180	code pattern (24 words)	
+mp	mp/mp_functions.toml	25	code	821E1188	821E1188	code pattern (24 words)	
+mp	mp/mp_functions.toml	25	code	821E1190	821E1190	code pattern (24 words)	
+mp	mp/mp_functions.toml	25	code	821E1198	821E1198	code pattern (24 words)	
+mp	mp/mp_functions.toml	25	code	821E11A0	821E11A0	code pattern (24 words)	
+mp	mp/mp_functions.toml	25	code	821E11A8	821E11A8	code pattern (24 words)	
+mp	mp/mp_functions.toml	25	code	821E11B0	821E11B0	code pattern (24 words)	
+mp	mp/mp_functions.toml	25	code	821E1198	821E1198	code pattern (24 words)	
+mp	mp/mp_functions.toml	26	code	821E11B8	821E11B8	code pattern (24 words)	
+mp	mp/mp_functions.toml	26	code	821E11C0	821E11C0	code pattern (24 words)	
+mp	mp/mp_functions.toml	26	code	821E1180	821E1180	code pattern (24 words)	
+mp	mp/mp_functions.toml	26	code	821E11C8	821E11C8	code pattern (24 words)	
+mp	mp/mp_functions.toml	26	code	821E11D0	821E11D0	code pattern (24 words)	
+mp	mp/mp_functions.toml	26	code	821E11D0	821E11D0	code pattern (24 words)	
+mp	mp/mp_functions.toml	26	code	821E11D8	821E11D8	code pattern (24 words)	
+mp	mp/mp_functions.toml	26	code	821E11C0	821E11C0	code pattern (24 words)	
+mp	mp/mp_functions.toml	27	code	822F49D0	822F4438	code pattern (24 words)	
+mp	mp/mp_functions.toml	27	code	821E1180	821E1180	code pattern (24 words)	
+mp	mp/mp_functions.toml	27	code	821E11E0	821E11E0	code pattern (24 words)	
+mp	mp/mp_functions.toml	27	code	821E1198	821E1198	code pattern (24 words)	
+mp	mp/mp_functions.toml	27	code	821E11E8	821E11E8	code pattern (24 words)	
+mp	mp/mp_functions.toml	27	code	821E1180	821E1180	code pattern (24 words)	
+mp	mp/mp_functions.toml	27	code	821E11F0	821E11F0	code pattern (24 words)	
+mp	mp/mp_functions.toml	28	code	821E11F8	821E11F8	code pattern (24 words)	
+mp	mp/mp_functions.toml	28	code	821E1200	821E1200	code pattern (24 words)	
+mp	mp/mp_functions.toml	28	code	821E11F8	821E11F8	code pattern (24 words)	
+mp	mp/mp_functions.toml	28	code	821E1208	821E1208	code pattern (24 words)	
+mp	mp/mp_functions.toml	28	code	821E11F8	821E11F8	code pattern (24 words)	
+mp	mp/mp_functions.toml	29	code	821E1180	821E1180	code pattern (24 words)	
+mp	mp/mp_functions.toml	29	code	821E1198	821E1198	code pattern (24 words)	
+mp	mp/mp_functions.toml	29	code	821E1180	821E1180	code pattern (24 words)	
+mp	mp/mp_functions.toml	29	code	821E1198	821E1198	code pattern (24 words)	
+mp	mp/mp_functions.toml	29	code	821E1208	821E1208	code pattern (24 words)	
+mp	mp/mp_functions.toml	29	code	821E1180	821E1180	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	3	comment	8252516C	8252527C	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	5	comment	8211E898	8211E9E8	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	6	comment	8211E798	8211E8E8	function	
+mp	mp/mp_functions_scan.toml	10	code	820FFBA4	820FFBA4	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	10	code	820FFBA4	820FFBA4	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	11	code	82103608	82103770	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	11	code	82103608	82103770	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	12	code	82103630	82103798	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	12	code	82103630	82103798	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	13	code	82103640	821037A8	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	13	code	82103640	821037A8	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	14	code	82103650	821037C0	code pattern (24 words, shift +0x170, nearby +0x168)	
+mp	mp/mp_functions_scan.toml	14	code	82103650	821037C0	code pattern (24 words, shift +0x170, nearby +0x168)	
+mp	mp/mp_functions_scan.toml	15	code	82108948	82108A90	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	15	code	82108948	82108A90	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	16	code	8210CAC0	8210CC08	code pattern (24 words, shift +0x148, nearby +0x150)	
+mp	mp/mp_functions_scan.toml	16	code	8210CAC0	8210CC08	code pattern (24 words, shift +0x148, nearby +0x150)	
+mp	mp/mp_functions_scan.toml	17	code	8211DCC0	8211DE08	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	17	code	8211DCC0	8211DE08	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	18	code	8211E898	8211E9E8	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	18	code	8211E898	8211E9E8	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	19	code	8211E8E0	8211EA30	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	19	code	8211E8E0	8211EA30	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	20	code	82120C78	82120C88	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	20	code	82120C78	82120C88	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	21	code	82120C98	82120CA8	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	21	code	82120C98	82120CA8	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	22	code	82120CB8	82120CC8	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	22	code	82120CB8	82120CC8	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	23	code	82120CC8	82120CD8	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	23	code	82120CC8	82120CD8	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	24	code	82120CE0	82120CF0	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	24	code	82120CE0	82120CF0	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	25	code	82120CE8	82120CF8	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	25	code	82120CE8	82120CF8	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	26	code	821C0D90	821C0D90	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	26	code	821C0D90	821C0D90	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	27	code	821F3AD4	821F3AD4	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	27	code	821F3AD4	821F3AD4	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	28	code	8225EEEC	8225E97C	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	28	code	8225EEEC	8225E97C	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	29	code	82277110	82276B98	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	29	code	82277110	82276B98	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	30	code	822BFDA8	822BF788	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	30	code	822BFDA8	822BF788	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	31	code	822E8C34	822E8754	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	31	code	822E8C34	822E8754	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	32	code	822E8C80	822E87A0	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	32	code	822E8C80	822E87A0	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	33	code	8230D858	8230D2D8	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	33	code	8230D858	8230D2D8	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	34	code	8230F764	8230F1E4	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	34	code	8230F764	8230F1E4	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	35	code	8230F77C	8230F1FC	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	35	code	8230F77C	8230F1FC	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	36	code	8230F7B0	8230F230	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	36	code	8230F7B0	8230F230	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	37	code	8230F7E8	8230F268	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	37	code	8230F7E8	8230F268	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	38	code	823110A0	82310B68	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	38	code	823110A0	82310B68	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	39	code	82330C18	823306B0	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	39	code	82330C18	823306B0	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	40	code	8234BA8C	8234B504	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	40	code	8234BA8C	8234B504	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	41	code	8234ECD0	8234E748	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	41	code	8234ECD0	8234E748	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	42	code	82376ED8	82376948	function	
+mp	mp/mp_functions_scan.toml	42	code	82376ED8	82376948	function	
+mp	mp/mp_functions_scan.toml	43	code	82378654	823780C4	function	
+mp	mp/mp_functions_scan.toml	43	code	82378654	823780C4	function	
+mp	mp/mp_functions_scan.toml	44	code	823787CC	8237823C	function	
+mp	mp/mp_functions_scan.toml	44	code	823787CC	8237823C	function	
+mp	mp/mp_functions_scan.toml	45	code	823AE1DC	823ADCFC	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	45	code	823AE1DC	823ADCFC	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	46	code	823B43F8	823B3EE8	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	46	code	823B43F8	823B3EE8	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	47	code	823B4410	823B3F00	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	47	code	823B4410	823B3F00	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	48	code	823B58DC	823B579C	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	48	code	823B58DC	823B579C	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	49	code	823B5BF4	823B5AB4	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	49	code	823B5BF4	823B5AB4	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	50	code	823BE9C8	823BE6B8	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	50	code	823BE9C8	823BE6B8	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	51	code	823C3458	823C2EF0	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	51	code	823C3458	823C2EF0	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	52	code	823C3518	823C2FB0	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	52	code	823C3518	823C2FB0	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	53	code	823C3530	823C2FC8	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	53	code	823C3530	823C2FC8	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	54	code	823D0390	823CFF88	code pattern (12 words, shift -0x408, nearby -0x400)	
+mp	mp/mp_functions_scan.toml	54	code	823D0390	823CFF88	code pattern (12 words, shift -0x408, nearby -0x400)	
+mp	mp/mp_functions_scan.toml	55	code	823D03A0	823CFF98	code pattern (8 words, shift -0x408, nearby -0x400)	
+mp	mp/mp_functions_scan.toml	55	code	823D03A0	823CFF98	code pattern (8 words, shift -0x408, nearby -0x400)	
+mp	mp/mp_functions_scan.toml	56	code	823DD940	823DD780	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	56	code	823DD940	823DD780	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	57	code	823DD968	823DD7A8	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	57	code	823DD968	823DD7A8	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	58	code	823DD9A8	823DD7E8	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	58	code	823DD9A8	823DD7E8	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	59	code	823ED778	823ED688	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	59	code	823ED778	823ED688	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	60	code	823F9048	823F8B80	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	60	code	823F9048	823F8B80	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	61	code	823F9088	823F8BC0	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	61	code	823F9088	823F8BC0	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	62	code	823F9B28	823F9748	code pattern (12 words, shift -0x3e0, nearby -0x3d0)	
+mp	mp/mp_functions_scan.toml	62	code	823F9B28	823F9748	code pattern (12 words, shift -0x3e0, nearby -0x3d0)	
+mp	mp/mp_functions_scan.toml	63	code	823F9B38	823F9758	code pattern (8 words, shift -0x3e0, nearby -0x3d0)	
+mp	mp/mp_functions_scan.toml	63	code	823F9B38	823F9758	code pattern (8 words, shift -0x3e0, nearby -0x3d0)	
+mp	mp/mp_functions_scan.toml	64	code	823F9B4C	823F976C	code pattern (8 words, shift -0x3e0, nearby -0x3d0)	
+mp	mp/mp_functions_scan.toml	64	code	823F9B4C	823F976C	code pattern (8 words, shift -0x3e0, nearby -0x3d0)	
+mp	mp/mp_functions_scan.toml	65	code	82403270	82402E80	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	65	code	82403270	82402E80	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	66	code	82403288	82402E98	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	66	code	82403288	82402E98	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	67	code	824100C0	8240FAC0	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	67	code	824100C0	8240FAC0	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	68	code	824208B8	82420390	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	68	code	824208B8	82420390	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	69	code	824208D0	824203A8	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	69	code	824208D0	824203A8	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	70	code	824208E8	824203C0	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	70	code	824208E8	824203C0	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	71	code	82420900	824203D8	code pattern (6 hits, nearby shift)	
+mp	mp/mp_functions_scan.toml	71	code	82420900	824203D8	code pattern (6 hits, nearby shift)	
+mp	mp/mp_functions_scan.toml	72	code	82420918	824203F0	code pattern (6 hits, nearby shift)	
+mp	mp/mp_functions_scan.toml	72	code	82420918	824203F0	code pattern (6 hits, nearby shift)	
+mp	mp/mp_functions_scan.toml	73	code	82420930	82420408	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	73	code	82420930	82420408	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	74	code	82420948	82420420	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	74	code	82420948	82420420	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	75	code	82420960	82420438	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	75	code	82420960	82420438	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	76	code	8242FA58	8242F438	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	76	code	8242FA58	8242F438	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	77	code	82442348	824422B0	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	77	code	82442348	824422B0	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	78	code	82442370	824422D8	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	78	code	82442370	824422D8	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	79	code	82442398	82442300	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	79	code	82442398	82442300	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	80	code	82449534	82449224	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	80	code	82449534	82449224	code pattern (24 words)	
+mp	mp/mp_functions_scan.toml	81	code	824AFF90	824AFA48	code pattern (24 words, shift -0x548, nearby -0x528)	
+mp	mp/mp_functions_scan.toml	81	code	824AFF90	824AFA48	code pattern (24 words, shift -0x548, nearby -0x528)	
+mp	mp/mp_functions_scan.toml	82	code	825172B8	82517338	function	
+mp	mp/mp_functions_scan.toml	82	code	825172B8	82517338	function	
+mp	mp/mp_functions_scan.toml	83	code	8251C6E0	8251C7F0	function	
+mp	mp/mp_functions_scan.toml	83	code	8251C6E0	8251C7F0	function	
+mp	mp/mp_functions_scan.toml	84	code	8251C858	8251C968	function	
+mp	mp/mp_functions_scan.toml	84	code	8251C858	8251C968	function	
+mp	mp/mp_functions_scan.toml	85	code	8251CBCC	8251CCDC	function	
+mp	mp/mp_functions_scan.toml	85	code	8251CBCC	8251CCDC	function	
+mp	mp/mp_functions_scan.toml	86	code	8251CD0C	8251CE1C	function	
+mp	mp/mp_functions_scan.toml	86	code	8251CD0C	8251CE1C	function	
+mp	mp/mp_functions_scan.toml	87	code	8251D3EC	8251D4FC	function	
+mp	mp/mp_functions_scan.toml	87	code	8251D3EC	8251D4FC	function	
+mp	mp/src/console_log.cpp	3	comment	8225D048	8225CAD8	function	
+mp	mp/src/console_log.cpp	4	comment	8225CE50	8225C8E0	function	
+mp	mp/src/console_log.cpp	19	code	8225CE50	8225C8E0	function	
+mp	mp/src/console_log.cpp	21	code	8225CE50	8225C8E0	function	
+mp	mp/src/console_log.cpp	35	code	8225CE50	8225C8E0	function	
+mp	mp/src/dlc_content.cpp	5	comment	822D7D58	822D7730	function	
+mp	mp/src/dlc_content.cpp	11	comment	821F2A98	821F2A98	function	
+mp	mp/src/dlc_content.cpp	12	comment	821F0EA8	821F0EA8	function	
+mp	mp/src/dlc_content.cpp	18	comment	8225F210	8225EC98	function	
+mp	mp/src/dlc_content.cpp	19	comment	8225EC98	8225E728	function	
+mp	mp/src/dlc_content.cpp	35	code	822D7D58	822D7730	function	
+mp	mp/src/dlc_content.cpp	36	code	821F0EA8	821F0EA8	function	
+mp	mp/src/dlc_content.cpp	37	code	821F2A98	821F2A98	function	
+mp	mp/src/dlc_content.cpp	38	code	82296340	82295DA8	code pattern (24 words)	
+mp	mp/src/dlc_content.cpp	57	code	82296340	82295DA8	code pattern (24 words)	
+mp	mp/src/dlc_content.cpp	89	code	821F2A98	821F2A98	function	
+mp	mp/src/dlc_content.cpp	95	code	822D7D58	822D7730	function	
+mp	mp/src/dlc_content.cpp	96	code	822D7D58	822D7730	function	
+mp	mp/src/dlc_content.cpp	100	code	821F0EA8	821F0EA8	function	
+mp	mp/src/dlc_content.cpp	103	code	821F0EA8	821F0EA8	function	
+mp	mp/src/dlc_content.cpp	115	code	821F2A98	821F2A98	function	
+mp	mp/src/dlc_content.cpp	131	code	821F2A98	821F2A98	function	
+mp	mp/src/dlc_content.cpp	138	code	821F2A98	821F2A98	function	
+mp	mp/src/dlc_content.cpp	151	code	821F2A98	821F2A98	function	
+mp	mp/src/frame_rate_fov.cpp	3	comment	8225E8B8	8225E348	function	
+mp	mp/src/frame_rate_fov.cpp	3	comment	8229B7C0	8229B228	function	
+mp	mp/src/frame_rate_fov.cpp	4	comment	83A678D0	83A678D0	data reference	
+mp	mp/src/frame_rate_fov.cpp	4	comment	822BBEB8	822BB898	function	
+mp	mp/src/frame_rate_fov.cpp	4	comment	822E4188	822E3B68	function	
+mp	mp/src/frame_rate_fov.cpp	4	comment	822BBF00	822BB8E0	function	
+mp	mp/src/frame_rate_fov.cpp	4	comment	822E41D0	822E3BB0	function	
+mp	mp/src/frame_rate_fov.cpp	5	comment	82184F20	82184FA8	function	
+mp	mp/src/frame_rate_fov.cpp	5	comment	820F2188	820F2188	function	
+mp	mp/src/frame_rate_fov.cpp	48	code	822BBF00	822BB8E0	function	
+mp	mp/src/frame_rate_fov.cpp	90	code	822BBF00	822BB8E0	function	
+mp	mp/src/frame_rate_fov.cpp	97	code	822BBF00	822BB8E0	function	
+mp	mp/src/frame_rate_fov.cpp	108	code	822BBEB8	822BB898	function	
+mp	mp/src/frame_rate_fov.cpp	109	code	8225E8B8	8225E348	function	
+mp	mp/src/frame_rate_fov.cpp	110	code	820F2188	820F2188	function	
+mp	mp/src/frame_rate_fov.cpp	128	code	822BBEB8	822BB898	function	
+mp	mp/src/frame_rate_fov.cpp	136	code	822BBEB8	822BB898	function	
+mp	mp/src/frame_rate_fov.cpp	140	code	8225E8B8	8225E348	function	
+mp	mp/src/frame_rate_fov.cpp	156	code	8518C0E0	8518C0F0	data reference	
+mp	mp/src/frame_rate_fov.cpp	157	code	8518C260	8518C270	data reference	
+mp	mp/src/frame_rate_fov.cpp	158	code	8518BF18	8518BF28	data reference	
+mp	mp/src/frame_rate_fov.cpp	159	code	8518C0FC	8518C10C	data reference	
+mp	mp/src/frame_rate_fov.cpp	159	code	8518C038	8518C048	data reference	
+mp	mp/src/frame_rate_fov.cpp	162	code	8225E8B8	8225E348	function	
+mp	mp/src/frame_rate_fov.cpp	165	code	820F2188	820F2188	function	
+mp	mp/src/frame_rate_fov.cpp	175	code	820F2188	820F2188	function	
+mp	mp/src/frame_rate_fov.cpp	179	code	820F2188	820F2188	function	
+mp	mp/src/glow_hook.cpp	1	comment	824C6D98	824C68B8	function	
+mp	mp/src/glow_hook.cpp	1	comment	82561DC0	82561DC0	data between references	
+mp	mp/src/glow_hook.cpp	12	code	824C6D98	824C68B8	function	
+mp	mp/src/glow_hook.cpp	12	comment	8518FE64	8518FE74	data reference	
+mp	mp/src/glow_hook.cpp	14	code	824C6D98	824C68B8	function	
+mp	mp/src/glow_hook.cpp	16	code	824C6D98	824C68B8	function	
+mp	mp/src/glow_hook.cpp	17	code	8518FE64	8518FE74	data reference	
+mp	mp/src/hit_markers.cpp	6	comment	822735E8	82273070	function	
+mp	mp/src/hit_markers.cpp	6	comment	82274EE0	82274968	function	
+mp	mp/src/hit_markers.cpp	19	code	82274EE0	82274968	function	
+mp	mp/src/hit_markers.cpp	21	code	82274EE0	82274968	function	
+mp	mp/src/hit_markers.cpp	23	code	82274EE0	82274968	function	
+mp	mp/src/menu_keys.cpp	7	comment	82C3A1D8	82C3A1D8	data reference	
+mp	mp/src/menu_keys.cpp	8	comment	821C2FC8	821C2FC8	code pattern (24 words)	
+mp	mp/src/menu_keys.cpp	24	code	82C3A1D8	82C3A1D8	data reference	
+mp	mp/src/mouse_look.cpp	6	comment	821BF478	821BF478	function	
+mp	mp/src/mouse_look.cpp	7	comment	821BF340	821BF340	function	
+mp	mp/src/mouse_look.cpp	8	comment	82C3A1D8	82C3A1D8	data reference	
+mp	mp/src/mouse_look.cpp	9	comment	82C34C90	82C34C90	data reference	
+mp	mp/src/mouse_look.cpp	9	comment	82C34C9C	82C34C9C	data reference	
+mp	mp/src/mouse_look.cpp	9	comment	82C34CB4	82C34CB4	data reference	
+mp	mp/src/mouse_look.cpp	9	comment	82C3A164	82C3A164	data reference	
+mp	mp/src/mouse_look.cpp	10	comment	82C3A1C8	82C3A1C8	data reference	
+mp	mp/src/mouse_look.cpp	10	comment	82C3A1B4	82C3A1B4	data reference	
+mp	mp/src/mouse_look.cpp	28	code	821BF478	821BF478	function	
+mp	mp/src/mouse_look.cpp	32	code	82C3A1D8	82C3A1D8	data reference	
+mp	mp/src/mouse_look.cpp	67	code	821BF478	821BF478	function	
+mp	mp/src/mouse_look.cpp	104	code	821BF478	821BF478	function	
+mp	mp/src/qosmp_app.h	47	comment	82425F18	824259F0	function	
+mp	mp/src/relaunch_log.cpp	3	comment	822E14E0	822E0EB8	function	
+mp	mp/src/relaunch_log.cpp	4	comment	84E8D7D0	84E8D7D0	data reference	
+mp	mp/src/relaunch_log.cpp	5	comment	8252516C	8252527C	code pattern (24 words)	
+mp	mp/src/relaunch_log.cpp	5	comment	82372B60	823725D0	code pattern (24 words)	
+mp	mp/src/relaunch_log.cpp	6	comment	821C5598	821C5598	function	
+mp	mp/src/relaunch_log.cpp	13	comment	822E1738	822E1110	function	
+mp	mp/src/relaunch_log.cpp	13	comment	84E8D7D0	84E8D7D0	data reference	
+mp	mp/src/relaunch_log.cpp	43	code	82372B60	823725D0	code pattern (24 words)	
+mp	mp/src/relaunch_log.cpp	44	code	822E14E0	822E0EB8	function	
+mp	mp/src/relaunch_log.cpp	79	code	84E8D7D0	84E8D7D0	data reference	
+mp	mp/src/relaunch_log.cpp	88	code	82372B60	823725D0	code pattern (24 words)	
+mp	mp/src/relaunch_log.cpp	106	code	82372B60	823725D0	code pattern (24 words)	
+mp	mp/src/relaunch_log.cpp	162	code	822E14E0	822E0EB8	function	
+mp	src/dof.cpp	5	comment	825616C8	825616C8	data between references	
+mp	src/dof.cpp	6	comment	82561A58	82561A58	data between references	
+mp	src/dof.cpp	6	comment	824C6A30	824C6550	code pattern (24 words)	
+mp	src/dof.cpp	7	comment	84055E40	84055E40	data between references	
+mp	src/dof.cpp	7	comment	8518C0E0	8518C0F0	data reference	
+mp	src/effects.cpp	3	comment	8217E110	8217E198	function	
+mp	src/effects.cpp	5	comment	8266F534	8266F534	data between references	
+mp	src/effects.cpp	5	comment	827700EC	827700EC	data between references	
+mp	src/effects.cpp	6	comment	823866D0	82386130	function	
+mp	src/effects.cpp	6	comment	823877C8	82387228	function	
+mp	src/effects.cpp	9	comment	82561DC0	82561DC0	data between references	
+mp	src/effects.cpp	9	comment	824C6D98	824C68B8	function	
+mp	src/effects.cpp	10	comment	841EF1B4	841EF1B4	data between references	
+mp	src/effects.cpp	10	comment	8518FE64	8518FE74	data reference	
+mp	src/lod.cpp	3	comment	82563E30	82563E30	data between references	
+mp	src/lod.cpp	3	comment	824C8E08	824C8928	function	
+mp	src/lod.cpp	9	comment	84055C78	84055C78	data between references	
+mp	src/lod.cpp	9	comment	8518BF18	8518BF28	data reference	
+mp	src/motion_blur.cpp	5	comment	823866D0	82386130	function	
+mp	src/motion_blur.cpp	5	comment	82386764	823861C4	function	
+mp	src/motion_blur.cpp	5	comment	82387838	82387298	function	
+mp	src/motion_blur.cpp	6	comment	84055FC0	84055FC0	data between references	
+mp	src/motion_blur.cpp	7	comment	8255EFD4	8255EFD4	data between references	
+mp	src/motion_blur.cpp	7	comment	8518C260	8518C270	data reference	
+mp	src/shadows.cpp	7	comment	8223F750	8223F328	function	
+mp	src/shadows.cpp	17	comment	84055E5C	84055E5C	data between references	
+mp	src/shadows.cpp	17	comment	8518C0FC	8518C10C	data reference	
+mp	src/shadows.cpp	17	comment	84055D98	84055D98	data between references	
+mp	src/shadows.cpp	17	comment	8518C038	8518C048	data reference	

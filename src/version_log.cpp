@@ -26,6 +26,9 @@
 #include <utility>
 #endif
 
+#ifndef QOS_EDITION
+#define QOS_EDITION "us"  // the game's edition this exe was built for (cmake/edition.cmake)
+#endif
 #ifndef QOS_VERSION
 #define QOS_VERSION "dev"
 #endif
@@ -134,7 +137,8 @@ void LogVersion() {
   // Read the marker once, so the linker keeps it in the exe.
   const volatile char* marker = kExeVersionMarker;
   (void)marker[0];
-  REXLOG_INFO("Quantum of Solace PC {} (built {} {})", QOS_VERSION, __DATE__, __TIME__);
+  REXLOG_INFO("Quantum of Solace PC {} (built {} {}), game edition {}", QOS_VERSION, __DATE__, __TIME__,
+              QOS_EDITION);
 #ifdef _WIN32
   int argc = 0;
   wchar_t** argv = CommandLineToArgvW(GetCommandLineW(), &argc);

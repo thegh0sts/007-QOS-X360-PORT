@@ -32,8 +32,9 @@ done
 cp ../src/* payload/project/src/
 cp ../generated/rexglue.cmake payload/project/generated/
 # Read by the native renderer from beside the game (the game's build copies them there): the menu hint pictures, the
-# button pictures and their texture lists, the shader refs; thirdparty/ (miniz, built into the game).
-for d in hints prompts pipelines thirdparty; do
+# button pictures and their texture lists, the shader refs; thirdparty/ (miniz, built into the game); cmake/ and
+# editions/ (the game's editions: the build picks one from default.xex, both programs).
+for d in hints prompts pipelines thirdparty cmake editions; do
   cp -r "../$d" "payload/project/$d"
 done
 # Multiplayer (mp/: default_mp.xex, built as qosmp beside single player's build; it uses ../src's files and ../prompts,

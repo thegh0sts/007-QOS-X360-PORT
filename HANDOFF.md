@@ -922,6 +922,27 @@ user 0 (as the keyboard/mouse device already was); off = pad N is player N. Not 
     (its trace_add for _game_language_changed moved with it, from the Display page), and Audio buffer Normal / Large /
     Largest (AUDIO_BUFFER, audio_maxqframes 8 / 16 / 32 in game_cvars, so qos.toml and qosmp.toml). Translations
     copied from Bourne's launcher_text.py.
+    **0.2.6 released (GitHub v0.2.6, 1 Dec 18:36).**
+  - **0.2.7 (2 Dec, released GitHub v0.2.7 18:42; recorded here 2 Dec 20:40 from the commits):** fixes from Bourne
+    0.3.10 (8d6be25): launcher: a setting set back to its default in the debug menu stays; settings one launcher
+    option sets are written together; a launcher setting clicked since the last Play is written even if set back to
+    the same value; a note under each setting qos.toml overrides, and "Use the launcher's settings" (Game files) for
+    qos.toml and qosmp.toml; a warning when qos.exe isn't the build this install made (qos.exe carries its release:
+    src/version_log.cpp). Installer: updates skip the second code generation and configure from scratch only when the
+    compiler changed (SP and MP); asks before installing inside another install or into a long path; logs CPU and RAM.
+    Game: logs CPU, cores, threads and RAM at start. Version and notes docs/releases/0.2.7.md (48ca6be). No SDK change:
+    bundle stays qos16 (own37).
+    **Release workflow (e3fc4f5, after 0.2.7, as Bourne's):** .github/workflows/launcher.yml: a v* tag builds
+    QuantumOfSolace.exe on GitHub's Windows machines from the tagged commit, with the SDK bundle taken from the "sdk"
+    release (each bundle uploaded there once when the SDK changes), and makes a DRAFT release with
+    docs/releases/<version>.md; linux.yml adds its files to that draft with gh release upload (own job). Publish:
+    gh release edit <tag> --draft=false --latest. build_installer.bat takes a ready-made bundle in SDK_ZIP. Steps in
+    installer/README.md. **Next release: push the version commit and the tag, wait for both workflows, check the
+    draft, publish** (no local installer build needed).
+    **Above-30 FPS progression (user, 2 Dec 20:37): treated as fixed** (balance beams, train jumps; playthrough at 60,
+    train at 90; quick kills use ms windows). Not checked: button mashing, stick moves, lock picking at 90/120. Next
+    release notes: drop the "scripted moments may get stuck above 30 FPS" known issue; ask instead for reports of
+    anything that sticks only above 60 (90 and 120 stay experimental).
   - **0.2.4 released (GitHub v0.2.4, 29 Nov 12:38).** **0.2.5 queue (user, 14:43):** SMAA (native 0121, once tested),
     1080p render resolution and black text on selected launcher buttons (both launcher, written after 0.2.4 was
     published; uncommitted).
@@ -1035,7 +1056,8 @@ user 0 (as the keyboard/mouse device already was); off = pad N is player N. Not 
     "Standard"); Auto in every language (render threads were cut off in ES/IT). Footer buttons sized to their text
     (padx, no fixed width); "Close launcher when the game starts" moved to the right end of the status line (the
     translated buttons pushed it off the footer). Watch: the footer's width in Italian.
-  - **Main menu straight after MP: tried, crashed, reverted (29 Nov 16:00, user).** Was: --no_intro_main_menu wrote
+  - **Main menu straight after MP: CLOSED (user, 2 Dec 20:45): Press Start after leaving multiplayer (--no_intro, works)
+    is the chosen alternative; not to be retried.** History: tried, crashed, reverted (29 Nov 16:00, user). Was: --no_intro_main_menu wrote
     "cmmainmenu" over the "cmpressstart" string (0x82047DA8, the 2nd argument of the front end start's vtable +72
     call in sub_823D2098) for that call, then Cbuf_AddText "xsigninandselsave; updatedvarsfromprofile; set
     ui_reachedIIS 3". Crash (crash-25676, 15:57): exactly the .rdata write: "guest access violation: write of guest
@@ -1279,6 +1301,52 @@ the Bourne side: project doc `claude/player-feedback-fixes.md` (items 40, 42, 44
      (Bourne's 0.3.8 draft first got the previous version's Linux file from a stale dist folder).
 6. Already in 007, nothing to port: slim scroll bars (Bourne took 007's SlimScrollbar), shipped shader refs
    (pipelines\415607FF.refs).
+
+## Italian edition (3 Dec, user: "how can i support another version of the game?")
+
+The user's Italian disc (C:\Users\kshla\source\repos\007qol\qos-it-game, not in git): same title ID 415607FF, media
+44C47D22, region 00FF0000 (PAL; US: media 06DD88A0, region FFFFFFFF), only an `italian` language folder. A different
+build of the same code (PE timestamps 0x48dd6be6 vs 0x48d0c2ca, both "Sep 16 2008"): SP 15,730 functions in .pdata vs
+15,727, 15,556 identical; functions moved by small shifts. Some .ff files differ by a few bytes (own shader refs needed).
+Plan (5 steps, ~3-4 sessions): (1) map every address our code uses; (2) per-edition address headers, the edition
+picked at build time (the installer compiles on the player's PC); (3) installer/launcher detect the edition (accept
+only known XEX builds), languages; (4) IT shader refs; (5) testing.
+**Step 1 done (3 Dec):** `tools/edition_map.py --sp US.img IT.img --mp US_MP.img IT_MP.img --out FILE` (decrypted
+images, not .xex: decrypt with the cloud xexdec.py; the retail key stays out of the repo). Code: .pdata functions lined
+up by masked code (difflib), else masked-pattern search (windows before/after/straddling the address); data: addresses
+the code builds (lis + addi/load/store, followed through addi'd registers) at the same place in matched functions,
+others by the neighbours' shift. Output `editions/it/addresses.tsv` (one row per place in src/, mp/src/ and the
+function tomls, code and comments; src/hud.cpp skipped). Result: 441 addresses (289 SP, 152 MP), all found; 2 to check
+by hand, both checked: sub_823D3A08 (Scaleform translator) and sub_823D5480 (hint text), whose code changed (IT
+converts text with a library call; adds a language check), still call SEH_LocalizeTextMessage (US 822C7298 -> IT
+822C7400), and our hooks only set flags around them: fine. Note for step 3: tutorial_keys.cpp's rewording matches
+English text ("D-Pad", hint strings), so it won't fire in Italian. Data shifts: SP .data mostly +0x100 (e.g. key
+catchers 0x82809ADC -> 0x82809BDC, glow copy 0x841EF1B4 -> 0x841EF2B4), MP +0x10 (0x8518FE64 -> 0x8518FE74).
+Rows in mp files naming SP addresses in comments (mp_functions.toml, mp glow_hook.cpp) are comments only.
+**Step 2 done (3 Dec, written to the PC, not built):** the sources keep the us addresses; the build compiles
+copies with the edition's. `cmake/edition.cmake` (both CMakeLists): QOS_EDITION auto (SHA-256 of the manifest's
+default.xex / default_mp.xex against editions/*/xex.sha256; unknown -> warning, built as us) or a folder name;
+QOS_GAME_DIR = another game folder for codegen (dev test of a second edition). For an edition other than us: sources
+and the headers beside them copied to out/build/<preset>/edition/<path> with addresses replaced in one pass (code
+and comments; an in-range address in code missing from the map stops the configure), those dirs first on the include
+path; codegen runs on generated/edition/<manifest> (paths ../../, function lists translated; rewritten only when
+our wanted text changes, kept as .in, since rexglue stamps the manifest after codegen). generated/rexglue.cmake (SP
+and MP) run codegen on QOS_CODEGEN_MANIFEST. Game log: "... game edition it" (version_log.cpp, QOS_EDITION define).
+edition_map.py now reads each program's file list from its CMakeLists + manifest and writes editions/<ed>/sp.map,
+mp.map (code addresses only: SP 222, MP 123, all mapped) + addresses.tsv. Installer: payload gets cmake/ and
+editions/; a first build now configures first and runs codegen as the <name>_codegen target (was rexglue on
+qos_manifest.toml directly, which would have used the us function lists). editions/README.md: how it works, adding
+an edition, rerunning the map after adding a hook (needed for every new address). Tested in the cloud with CMake
+3.28 (configure only, no SDK): us untouched; it picked by hash and by QOS_GAME_DIR; 59 copies equal an independent
+Python translation; CRLF maps/hashes; the stop on an unknown address. Not compiled yet.
+**Test on the PC:** not in the us tree's build folder: generated/default (the recompiled code) is shared by every
+build folder of a tree, and after an it codegen a us build would see its codegen as up to date and compile the it
+code with us hooks (if that happens: delete generated\default\codegen.build.stamp, build again). So after a commit:
+`git worktree add ..\007qol-it`, then in it `cmake --preset win-amd64-relwithdebinfo -DQOS_GAME_DIR=<repo>\qos-it-game
+-DCMAKE_PREFIX_PATH=C:/rexglue-src-007/rexglue-sdk/out/install/win-amd64`, `cmake --build out\build\win-amd64-relwithdebinfo
+--target qos_codegen`, configure again, build; run with --game_data_root=<repo>\qos-it-game; log "game edition it".
+Or test through the installer once step 3 accepts the Italian disc. Next: step 3 (installer/launcher: Italian disc accepted, language list), step 4 (IT
+shader refs), step 5 (play test).
 
 ## Resume here
 
