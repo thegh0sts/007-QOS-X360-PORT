@@ -49,6 +49,19 @@ installs and plays the same way; see [docs/linux.md](docs/linux.md) for what it 
 
 **Multiplayer (System Link) and the map pack:** see [docs/multiplayer.md](docs/multiplayer.md).
 
+### Supported discs
+
+Each region's disc holds a slightly different build of the game, so the port has to know the disc. The media ID is
+shown in Xbox 360 disc and ISO tools (it's in the disc's `default.xex`).
+
+| Disc | Media ID | Languages | Status |
+| --- | --- | --- | --- |
+| Region-free (English) | `06DD88A0` | English, French | Supported |
+| Italian (PAL) | `44C47D22` | Italian | In progress: the game builds for it, the installer doesn't accept it yet |
+
+Another disc may install, but the game can crash or misbehave where the port's fixes hook it. Its media ID and the
+languages on it (the language folders on the disc) help us add it.
+
 ### Playing at 60 FPS
 
 The aim of this port is a 60 FPS game, not just the 30 FPS original running on a PC. The game was built and tuned for

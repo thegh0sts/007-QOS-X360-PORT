@@ -5,10 +5,12 @@ few bytes apart. Our hooks and fixes name game code and data by address (`sub_82
 edition needs its own addresses. The sources are written for one edition, **us** (the region-free English disc the
 port was made with); for any other the build compiles copies of them with that edition's addresses.
 
-| Folder | Edition | Notes |
-| --- | --- | --- |
-| `us` | Region-free English disc (media ID 06DD88A0) | The addresses in the sources |
-| `it` | Italian PAL disc (media ID 44C47D22, region 00FF0000) | One language folder, `italian` |
+| Folder | Edition | Media ID | Region | Languages | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `us` | Region-free English disc | 06DD88A0 | FFFFFFFF (all) | English, French | The addresses in the sources |
+| `it` | Italian PAL disc | 44C47D22 | 00FF0000 (PAL) | Italian | |
+
+Keep this table and the one in the main README ("Supported discs") in step when adding an edition.
 
 Each folder holds:
 

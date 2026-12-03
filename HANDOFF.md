@@ -1345,7 +1345,17 @@ code with us hooks (if that happens: delete generated\default\codegen.build.stam
 `git worktree add ..\007qol-it`, then in it `cmake --preset win-amd64-relwithdebinfo -DQOS_GAME_DIR=<repo>\qos-it-game
 -DCMAKE_PREFIX_PATH=C:/rexglue-src-007/rexglue-sdk/out/install/win-amd64`, `cmake --build out\build\win-amd64-relwithdebinfo
 --target qos_codegen`, configure again, build; run with --game_data_root=<repo>\qos-it-game; log "game edition it".
-Or test through the installer once step 3 accepts the Italian disc. Next: step 3 (installer/launcher: Italian disc accepted, language list), step 4 (IT
+Or test through the installer once step 3 accepts the Italian disc. 
+**Step 3 decisions (user, 3 Dec 23:14):** no "Game language" option for single-language discs (Italian; Spanish too,
+if it's added later). Plan: the launcher lists the language folders the installed game has (english, french,
+italian, spanish... -> XLanguage ids: English 1, German 3, French 4, Spanish 5, Italian 6) instead of the fixed
+LANGUAGES; one folder -> the row hidden and that language always passed as --user_language (an Italian disc must not
+get English's 1); the launcher's "Game" language (launcher_text "same") and the achievements list follow it, so an
+Italian disc gets an Italian launcher by default. Saved "English" on such an install is ignored. Spanish disc: after
+Italian is through steps 3-5 (needs its default.xex, default_mp.xex, .ff files and language folder names); README
+"Supported discs" gets a row then. Known for every non-English disc: tutorial_keys.cpp's keyboard rewording matches
+English text, so those hints keep their wording (pictures still swap).
+Next: step 3 (installer/launcher: Italian disc accepted, language list), step 4 (IT
 shader refs), step 5 (play test).
 
 ## Resume here
