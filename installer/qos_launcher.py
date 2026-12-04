@@ -27,12 +27,13 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 from tkinter import font as tkfont
 
+import editions
 import launcher_text
 import xex_achievements
 from launcher_text import tr, tr_label
 from qos_installer import (ACCENT, APP_NAME, BG, IS_WINDOWS, SlimScrollbar, clean_env, data_home, desktop_dir, dropdown, DIM,
                            exe_name, FG, LAUNCHER_HOME, ON_ACCENT, open_path, plugin_glob, TITLE_FONT, TITLE_TEXT,
-                           InstallView, install_info_path, make_root, start_game)
+                           InstallView, install_info_path, make_root, start_game, supported_editions)
 
 VERSION = "0.2.7"
 # The last launcher version that changed the game itself: installs built before it are asked to rebuild.
@@ -60,7 +61,7 @@ CREDITS = [
     ("Launcher", "Adapted from this author's Eat Lead and The Bourne Conspiracy ports.", None),
 ]
 # The game's languages (english\, french\ on the disc) -> XLanguage ids (--user_language).
-LANGUAGES = {"English": 1, "French": 4}
+LANGUAGES = {name: lang[2] for name, lang in editions.LANGUAGES.items()}  # game language -> XLanguage id
 
 RESOLUTIONS = ["Original (720p)", "1080p", "1440p", "4K"]
 RES_FLAG = {"1080p": "1080p", "1440p": "1440p", "4K": "4k"}
@@ -202,8 +203,9 @@ DEFAULTS = {
     "close_on_play": True,
     # Renderer status lines every 10 s instead of every minute (BOTS_GFX_STATS_FRAMES, native 0122).
     "detailed_logs": False,
-    # The launcher's own language (launcher_text.py): "same" as the game's, or en / de / fr / es / it.
-    "launcher_language": "same",
+    # The launcher's own language (launcher_text.py): the game's, or English as a backup when the game isn't in
+    # English (launcher_language()). Older settings' "same" or another code fall back to the game's.
+    "launcher_language": "",
     # Multiplayer (qosmp.exe, mp/): the profile's name in System Link games (the SDK's --user_gamertag, 15
     # characters at most) and its XUID, made once per install (load_settings): every player in a game needs their own.
     "gamertag": "Player",
@@ -322,7 +324,7 @@ def load_settings():
     for key, values in (("resolution", RESOLUTIONS), ("render_scale", SCALES), ("aa", AA), ("upscaling", UPSCALING),
                         ("texture_filtering", TEXTURE_FILTERING), ("fps", FPS), ("fps_counter", FPS_COUNTER),
                         ("input_device", INPUT_DEVICES), ("render_threads", RENDER_THREADS),
-                        ("language", list(LANGUAGES)), ("slow_motion", SLOW_MOTION),
+                        ("slow_motion", SLOW_MOTION),
                         ("audio_buffer", AUDIO_BUFFER)):
         if s.get(key) not in values:
             s[key] = DEFAULTS[key]
@@ -379,16 +381,72 @@ def load_install():
     return None
 
 
-def save_install(exe, game, root=None):
-    """Remembers the install, and that this launcher's version built it ("version")."""
+def save_install(exe, game, root=None, edition_id=None):
+    """Remembers the install, its disc ("edition", editions/) and that this launcher's version built it ("version")."""
     LAUNCHER_HOME.mkdir(parents=True, exist_ok=True)
     info = {"exe": str(exe), "game": str(game), "root": str(root or Path(exe).parent), "version": VERSION}
+    if edition_id:
+        info["edition"] = edition_id
     install_info_path().write_text(json.dumps(info, indent=2), encoding="utf-8")
     return info
 
 
 def built_version(info):
     return (info or {}).get("version") or "0.0.0"
+
+
+def installer_start_language(s, info):
+    """The installer's language when it opens: a reinstall in the launcher's, a first install in Windows' language,
+    each only if the installer offers it (the supported discs' languages), else English."""
+    codes = editions.installer_codes(supported_editions())
+    edition = install_edition(info) if info else None
+    if edition and len(edition.languages) == 1:
+        return edition.codes[0]  # a one-language disc: always its language, whatever the launcher shows (user, 4 Dec)
+    for code in ((launcher_language(s, info),) if info else ()) + (launcher_text.system_language(),):
+        if code in codes and code in launcher_text.LANGUAGE_CODES:
+            return code
+    return "en"
+
+
+def install_edition(info):
+    """The installed game's disc (editions.Edition): saved by the installer, else read from its default.xex. None
+    for a game folder that isn't a supported disc (an install from before the disc check)."""
+    eds = supported_editions()
+    if info and info.get("edition"):
+        found = next((e for e in eds if e.id == info["edition"]), None)
+        if found:
+            return found
+    try:
+        xex = (Path(info["game"]) / "default.xex").read_bytes() if info else None
+    except (OSError, KeyError):
+        xex = None
+    return editions.identify(eds, xex).edition if xex else None
+
+
+def game_languages(info):
+    """The installed game's languages (English and French for an older install of an unknown disc)."""
+    e = install_edition(info)
+    return e.languages if e else ["English", "French"]
+
+
+def game_language(s, info):
+    """The game's language: the one chosen at install when the disc has several, else the disc's only one."""
+    langs = game_languages(info)
+    return s.get("language") if s.get("language") in langs else langs[0]
+
+
+def launcher_choices(s, info):
+    """The launcher's languages in its header: the game's language, with English as a backup when the game isn't in
+    English. A game in English: English alone (no buttons)."""
+    code = editions.language_code(game_language(s, info))
+    return [c for c in (code, "en") if c in launcher_text.LANGUAGE_CODES] if code != "en" else ["en"]
+
+
+def launcher_language(s, info):
+    """The launcher's language: the one picked in the header if the game's languages allow it, else the game's."""
+    choices = launcher_choices(s, info)
+    pick = s.get("launcher_language")
+    return pick if pick in choices else choices[0]
 
 
 # --------------------------------------------------------------------------
@@ -650,7 +708,7 @@ def game_cvars(s, screen=None) -> dict:
     c["brightness"] = int(s.get("brightness", 100)) / 100  # the native renderer's last pass
     # FSR / CAS need FidelityFX, which only the Windows SDK has (tools/build_sdk.sh leaves it out on Linux).
     c["present_effect"] = UPSCALING_EFFECT.get(s.get("upscaling"), "bilinear") if IS_WINDOWS else "bilinear"
-    c["user_language"] = LANGUAGES.get(s.get("language"), 1)
+    c["user_language"] = LANGUAGES.get(game_language(s, load_install()), 1)  # the disc's / the one chosen at install
     c["audio_maxqframes"] = AUDIO_FRAMES.get(s.get("audio_buffer"), 8)
     # Host addresses (Multiplayer tab).
     c["netplay_peers"] = clean_host_addresses(s.get("host_addresses")) or ""
@@ -1122,16 +1180,18 @@ class SettingsView(tk.Frame):
         tk.Label(head, text=TITLE_TEXT, font=TITLE_FONT, fg=ACCENT, bg=BG).pack(side="left")
         tk.Label(head, text="PC PORT", font=("Segoe UI", 9), fg=DIM, bg=BG
                  ).pack(side="left", anchor="s", padx=(12, 0), pady=(0, 8))
-        choices = ["same"] + list(launcher_text.LANGUAGE_CODES)
-        current = self.s.get("launcher_language", "same")
-        self.vars["launcher_language"] = tk.StringVar(value=current if current in choices else "same")
-        # A toggle button group like the settings' (user, 29 Nov): Game (the game's language), then the codes.
-        names = [tr("Game")] + [c.upper() for c in launcher_text.LANGUAGE_CODES]
-        self._buttons(head, BG, names, lambda: choices.index(self.vars["launcher_language"].get()),
-                      lambda i: self._launcher_language(choices[i]), self.vars["launcher_language"],
-                      width=5).pack(side="right", anchor="s")
-        tk.Label(head, text=tr("Launcher language"), font=("Segoe UI", 9), fg=DIM, bg=BG
-                 ).pack(side="right", anchor="s", padx=(16, 6), pady=(0, 2))
+        # The game's language decides the launcher's; when it isn't English, English is offered as a backup for the
+        # launcher's text only (never the game's). A game in English shows no buttons (user, 4 Dec).
+        choices = launcher_choices(self.s, info)
+        self.s["language"] = game_language(self.s, info)
+        self.vars["launcher_language"] = tk.StringVar(value=launcher_language(self.s, info))
+        if len(choices) > 1:
+            names = [launcher_text.NATIVE_NAMES.get(c, c).upper() if c == "ja" else c.upper() for c in choices]
+            self._buttons(head, BG, names, lambda: choices.index(self.vars["launcher_language"].get()),
+                          lambda i: self._launcher_language(choices[i]), self.vars["launcher_language"],
+                          width=5).pack(side="right", anchor="s")
+            tk.Label(head, text=tr("Launcher language"), font=("Segoe UI", 9), fg=DIM, bg=BG
+                     ).pack(side="right", anchor="s", padx=(16, 6), pady=(0, 2))
         tk.Label(head, text=tr("Launcher {version}", version=VERSION), font=("Segoe UI", 9), fg=DIM, bg=BG
                  ).pack(side="right", anchor="s", pady=(0, 2))
         self.update_line = tk.Frame(self, bg=BG)
@@ -1251,13 +1311,10 @@ class SettingsView(tk.Frame):
                       "softer even with 2160p.")
 
         box = self._page("Audio")
-        self._choice(box, 0, "language", "Game language", list(LANGUAGES))
-        note(box, 1, "The game's voices, subtitles and text. The achievement names follow it too.")
-        # The achievements' names follow the game's language: rebuilt when it changes. With the launcher's
-        # language "Same as game", the whole launcher follows it too.
-        self.vars["language"].trace_add("write", lambda *_: self._game_language_changed())
-        self._choice(box, 2, "audio_buffer", "Audio buffer", AUDIO_BUFFER)
-        note(box, 3, "Raise if the sound crackles or cuts out: the game gets more time to prepare its sound. Each "
+        # No game language setting: the disc decides it, or on the English/French disc the choice made in the
+        # installer (a reinstall changes it). User, 4 Dec.
+        self._choice(box, 0, "audio_buffer", "Audio buffer", AUDIO_BUFFER)
+        note(box, 1, "Raise if the sound crackles or cuts out: the game gets more time to prepare its sound. Each "
                      "step adds a little delay (Normal about 40 ms, Large 85 ms, Largest 170 ms).")
 
         box = self._page("Controls")
@@ -1820,13 +1877,6 @@ class SettingsView(tk.Frame):
             self.kbm_settings.grid_remove()
             self.pad_settings.grid()
 
-    def _game_language_changed(self):
-        if self.vars["launcher_language"].get() == "same" and self.on_language \
-                and launcher_text.resolve("same", self.vars["language"].get()) != launcher_text.language():
-            self.after_idle(self.on_language, self.collect(), self.saved)
-        elif hasattr(self, "achievements_box"):
-            self.refresh_achievements()
-
     # actions --------------------------------------------------------------
     def collect(self):
         for k, v in self.vars.items():
@@ -2078,7 +2128,7 @@ class SettingsView(tk.Frame):
         for child in box.winfo_children():
             child.destroy()
         try:
-            items = load_achievements(self.info, LANGUAGES.get(self.vars["language"].get(), 1))
+            items = load_achievements(self.info, LANGUAGES.get(game_language(self.s, self.info), 1))
         except (OSError, ValueError, KeyError) as e:
             tk.Label(box, text=tr("Couldn't read the achievements: {error}", error=e), font=("Segoe UI", 10), fg=FG,
                      bg=PANEL).pack(anchor="w")
@@ -2267,9 +2317,8 @@ class Launcher:
         self.root.resizable(False, False)
         self.view = None
         s = load_settings()
-        launcher_text.set_language(launcher_text.resolve(s.get("launcher_language", "same"),
-                                                         s.get("language") if load_install() else None))
         info = load_install()
+        launcher_text.set_language(launcher_language(s, info) if info else installer_start_language(s, None))
         if info:
             self.show_settings(info)
         else:
@@ -2288,17 +2337,20 @@ class Launcher:
                                 saved=saved))
 
     def _relabel(self, info, s, saved):
-        launcher_text.set_language(launcher_text.resolve(s.get("launcher_language", "same"), s.get("language")))
+        launcher_text.set_language(launcher_language(s, info))
         self.show_settings(info, settings=s, saved=saved)
 
-    def show_install(self, first_time=False, iso="", folder=None):
+    def show_install(self, first_time=False, iso="", folder=None, language=None, game_language=None):
         info = load_install()
         default = Path(info["root"]) if info and info.get("root") else None
         back = None if first_time else (lambda: self.show_settings(load_install()))
+        language = language or installer_start_language(load_settings(), info)
+        iso = iso or (load_settings().get("last_source", "") if info else "")  # a reinstall: the disc used last
+        launcher_text.set_language(language)
         view = InstallView(self.root, on_installed=self.installed, on_back=back, default_dir=default,
-                           on_language=lambda choice, iso, folder: self._relabel_install(first_time, choice, iso,
-                                                                                         folder),
-                           language_choice=load_settings().get("launcher_language", "same"), iso=iso)
+                           on_language=lambda code, iso, folder, game: self.show_install(
+                               first_time, iso=iso, folder=folder, language=code, game_language=game),
+                           language_choice=language, iso=iso, game_language=game_language)
         if folder:
             view.dir_var.set(folder)
         if first_time:
@@ -2306,19 +2358,27 @@ class Launcher:
                         ).pack(anchor="w", padx=28, pady=(8, 0))
         self._swap(view)
 
-    def _relabel_install(self, first_time, choice, iso, folder):
+    def installed(self, exe, game, root, edition_id=None, game_language_=None):
+        """After an install: the game's language is the one chosen (or the disc's), and the launcher starts in it,
+        unless the same disc and language were installed before (a reinstall keeps the launcher's language)."""
+        before = load_install()
+        same = before and before.get("edition") == edition_id
+        source = self.view.iso_var.get() if isinstance(self.view, InstallView) else ""
+        info = save_install(exe, game, root, edition_id)
         s = load_settings()
-        s["launcher_language"] = choice
+        if game_language_:
+            same = same and s.get("language") == game_language_
+            s["language"] = game_language_
+        if not same:
+            s["launcher_language"] = editions.language_code(game_language(s, info))
+        if source:
+            s["last_source"] = source
         try:
             save_settings(s)
         except OSError:
             pass
-        info = load_install()
-        launcher_text.set_language(launcher_text.resolve(choice, s.get("language") if info else None))
-        self.show_install(first_time, iso=iso, folder=folder)
-
-    def installed(self, exe, game, root):
-        self.show_settings(save_install(exe, game, root))
+        launcher_text.set_language(launcher_language(s, info))
+        self.show_settings(info)
 
     def locate(self):
         exe = filedialog.askopenfilename(title=tr("Locate qos.exe"),

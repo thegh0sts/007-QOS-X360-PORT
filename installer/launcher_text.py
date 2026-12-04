@@ -33,7 +33,7 @@ def system_language():
         primary = ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF
     except (AttributeError, OSError):
         return "en"
-    return {0x07: "de", 0x0C: "fr", 0x0A: "es", 0x10: "it"}.get(primary, "en")
+    return {0x07: "de", 0x0C: "fr", 0x0A: "es", 0x10: "it", 0x11: "ja"}.get(primary, "en")
 
 
 def resolve(choice, game_language=None):
@@ -46,13 +46,28 @@ def resolve(choice, game_language=None):
     return system_language()
 
 
+class Text(str):
+    """A translated text that remembers its English: logs stay in English (user, 4 Dec), whatever the UI shows."""
+    english = ""
+
+
+def english(text):
+    """The English of a text tr() made (or of an exception whose message it made); anything else as it is."""
+    if isinstance(text, BaseException):
+        text = text.args[0] if len(text.args) == 1 else str(text)
+    return getattr(text, "english", None) or str(text)
+
+
 def tr(text, context=None, **values):
     """The text in the launcher's language, with {placeholders} filled in from values."""
+    source = text
     if _language != "en":
         row = CONTEXT.get((context, text)) or TEXT.get(text)
         if row:
             text = row[_COLUMN[_language]]
-    return text.format(**values) if values else text
+    out = Text(text.format(**values) if values else text)
+    out.english = source.format(**values) if values else source
+    return out
 
 
 _PARTS = re.compile(r"^(.*?)( \([^()]*\))$")
@@ -2577,4 +2592,160 @@ TEXT = {
         "Choisissez une vitesse pour l'activer. Appuyez sur F6, ou à droite sur la croix, pour ralentir le jeu à cette vitesse puis revenir. Tant que c'est activé, droite sur la croix ne change plus le type de grenade (gauche, si).",
         'Elige una velocidad para activarla. Pulsa F6, o derecha en la cruceta, para ralentizar el juego a esa velocidad y volver. Mientras esté activada, derecha en la cruceta ya no cambia el tipo de granada (izquierda sí).',
         'Scegli una velocità per attivarlo. Premi F6, o destra sulla croce direzionale, per rallentare il gioco a quella velocità e tornare. Finché è attivo, destra sulla croce non cambia più il tipo di granata (sinistra sì).'),
+    'Disc: {edition} (media ID {id})': (
+        'Disc: {edition} (Medien-ID {id})',
+        'Disque : {edition} (ID de média {id})',
+        'Disco: {edition} (ID de medio {id})',
+        'Disco: {edition} (ID supporto {id})',
+    ),
+    'Region-free English disc': (
+        'Regionsfreie englische Disc',
+        'Disque anglais sans zone',
+        'Disco en inglés sin región',
+        'Disco inglese senza regione',
+    ),
+    'Italian disc': (
+        'Italienische Disc',
+        'Disque italien',
+        'Disco italiano',
+        'Disco italiano',
+    ),
+    'German disc': (
+        'Deutsche Disc',
+        'Disque allemand',
+        'Disco alemán',
+        'Disco tedesco',
+    ),
+    'Spanish disc': (
+        'Spanische Disc',
+        'Disque espagnol',
+        'Disco español',
+        'Disco spagnolo',
+    ),
+    'Japanese disc': (
+        'Japanische Disc',
+        'Disque japonais',
+        'Disco japonés',
+        'Disco giapponese',
+    ),
+    'Your disc has the game in {language} only.': (
+        'Auf deiner Disc ist das Spiel nur auf {language}.',
+        "Votre disque ne contient le jeu qu'en {language}.",
+        'Tu disco solo tiene el juego en {language}.',
+        'Il tuo disco contiene il gioco solo in {language}.',
+    ),
+    'Japanese': (
+        'Japanisch',
+        'Japonais',
+        'Japonés',
+        'Giapponese',
+    ),
+    'This folder has no default.xex. Choose the folder you extracted the game disc into (it has default.xex), or your .iso file.': (
+        'Dieser Ordner enthält keine default.xex. Wähle den Ordner, in den du die Spiel-Disc entpackt hast (er enthält default.xex), oder deine .iso-Datei.',
+        'Ce dossier ne contient pas de default.xex. Choisissez le dossier dans lequel vous avez extrait le disque du jeu (il contient default.xex), ou votre fichier .iso.',
+        'Esta carpeta no tiene default.xex. Elige la carpeta en la que extrajiste el disco del juego (tiene default.xex) o tu archivo .iso.',
+        'Questa cartella non contiene default.xex. Scegli la cartella in cui hai estratto il disco del gioco (contiene default.xex) oppure il tuo file .iso.',
+    ),
+    'The game and the launcher will be in the language you pick here.': (
+        'Das Spiel und der Launcher sind in der Sprache, die du hier wählst.',
+        'Le jeu et le lanceur seront dans la langue que vous choisissez ici.',
+        'El juego y el lanzador estarán en el idioma que elijas aquí.',
+        'Il gioco e il launcher saranno nella lingua che scegli qui.',
+    ),
+    "This disc isn't supported yet (media ID {id}). The port's fixes are made for each disc's exact game files, so it can't install this one. Send us its media ID and the names of its language folders so it can be added.": (
+        'Diese Disc wird noch nicht unterstützt (Medien-ID {id}). Die Korrekturen der Portierung sind für die genauen Spieldateien jeder Disc gemacht, daher kann sie nicht installiert werden. Schick uns ihre Medien-ID und die Namen ihrer Sprachordner, damit sie hinzugefügt werden kann.',
+        "Ce disque n'est pas encore pris en charge (ID de média {id}). Les correctifs du portage sont faits pour les fichiers exacts de chaque disque, il ne peut donc pas être installé. Envoyez-nous son ID de média et les noms de ses dossiers de langue pour qu'il puisse être ajouté.",
+        'Este disco aún no es compatible (ID de medio {id}). Las correcciones del port están hechas para los archivos exactos de cada disco, así que no se puede instalar. Envíanos su ID de medio y los nombres de sus carpetas de idioma para poder añadirlo.',
+        'Questo disco non è ancora supportato (ID supporto {id}). Le correzioni del port sono fatte per i file esatti di ogni disco, quindi non può essere installato. Inviaci il suo ID supporto e i nomi delle sue cartelle della lingua, così potrà essere aggiunto.',
+    ),
+    'Game disc': (
+        'Spiel-Disc',
+        'Disque du jeu',
+        'Disco del juego',
+        'Disco del gioco',
+    ),
+    'Disc image (.iso)': (
+        'Disc-Image (.iso)',
+        'Image disque (.iso)',
+        'Imagen de disco (.iso)',
+        'Immagine disco (.iso)',
+    ),
+    'Extracted folder': (
+        'Entpackter Ordner',
+        'Dossier extrait',
+        'Carpeta extraída',
+        'Cartella estratta',
+    ),
+    'Choose your game disc image or folder': (
+        'Wähle das Disc-Image oder den Ordner deines Spiels',
+        "Choisissez l'image disque ou le dossier du jeu",
+        'Elige la imagen de disco o la carpeta del juego',
+        "Scegli l'immagine disco o la cartella del gioco",
+    ),
+    'Is your game a disc image or a folder you extracted it into?': (
+        'Ist dein Spiel ein Disc-Image oder ein Ordner, in den du es entpackt hast?',
+        "Votre jeu est-il une image disque ou un dossier dans lequel vous l'avez extrait ?",
+        '¿Tu juego es una imagen de disco o una carpeta en la que lo extrajiste?',
+        "Il tuo gioco è un'immagine disco o una cartella in cui l'hai estratto?",
+    ),
+    'No disc chosen yet': (
+        'Noch keine Disc gewählt',
+        'Aucun disque choisi',
+        'Aún no has elegido un disco',
+        'Nessun disco scelto',
+    ),
+    'Ready: click Install.': (
+        'Bereit: Klicke auf Installieren.',
+        'Prêt : cliquez sur Installer.',
+        'Listo: haz clic en Instalar.',
+        'Pronto: fai clic su Installa.',
+    ),
+    "The path has characters the build tools can't handle: {characters}": (
+        'Der Pfad enthält Zeichen, mit denen die Build-Tools nicht umgehen können: {characters}',
+        'Le chemin contient des caractères que les outils de compilation ne gèrent pas : {characters}',
+        'La ruta tiene caracteres que las herramientas de compilación no admiten: {characters}',
+        'Il percorso contiene caratteri che gli strumenti di compilazione non gestiscono: {characters}',
+    ),
+    'No special characters in the path': (
+        'Keine Sonderzeichen im Pfad',
+        'Aucun caractère spécial dans le chemin',
+        'Sin caracteres especiales en la ruta',
+        'Nessun carattere speciale nel percorso',
+    ),
+    'Inside another install or build folder: {outer}': (
+        'In einer anderen Installation oder einem Build-Ordner: {outer}',
+        'Dans une autre installation ou un dossier de compilation : {outer}',
+        'Dentro de otra instalación o carpeta de compilación: {outer}',
+        "Dentro un'altra installazione o cartella di compilazione: {outer}",
+    ),
+    'Not inside another install or build folder': (
+        'Nicht in einer anderen Installation oder einem Build-Ordner',
+        'Pas dans une autre installation ni un dossier de compilation',
+        'No está dentro de otra instalación ni carpeta de compilación',
+        "Non è dentro un'altra installazione o cartella di compilazione",
+    ),
+    'The path is long ({length} characters): the build may fail': (
+        'Der Pfad ist lang ({length} Zeichen): der Build kann fehlschlagen',
+        'Le chemin est long ({length} caractères) : la compilation peut échouer',
+        'La ruta es larga ({length} caracteres): la compilación puede fallar',
+        'Il percorso è lungo ({length} caratteri): la compilazione potrebbe fallire',
+    ),
+    'Path short enough for the build': (
+        'Pfad kurz genug für den Build',
+        'Chemin assez court pour la compilation',
+        'Ruta lo bastante corta para la compilación',
+        'Percorso abbastanza corto per la compilazione',
+    ),
+    'Not enough free space: about {needed} GB needed, {free} GB free': (
+        'Nicht genug freier Speicher: etwa {needed} GB nötig, {free} GB frei',
+        "Pas assez d'espace libre : environ {needed} Go nécessaires, {free} Go libres",
+        'No hay espacio libre suficiente: se necesitan unos {needed} GB, hay {free} GB libres',
+        'Spazio libero insufficiente: servono circa {needed} GB, {free} GB liberi',
+    ),
+    'Enough free space: about {needed} GB needed, {free} GB free': (
+        'Genug freier Speicher: etwa {needed} GB nötig, {free} GB frei',
+        'Espace libre suffisant : environ {needed} Go nécessaires, {free} Go libres',
+        'Espacio libre suficiente: se necesitan unos {needed} GB, hay {free} GB libres',
+        'Spazio libero sufficiente: servono circa {needed} GB, {free} GB liberi',
+    ),
 }
