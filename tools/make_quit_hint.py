@@ -161,12 +161,22 @@ def hint(symbol, text, out):
     prompts([(symbol, text)], out)
 
 
+# The title screen's two prompts per language: (select label, quit label, file suffix). The words are the game's own,
+# from each disc's strings (src/menu_quit.cpp picks the set). Italian (user, 4 Dec): UI_SELECT "SELEZIONA",
+# PLATFORM_QUIT "Esci", and "(TIENI)" from PLATFORM_HOLD "Tieni premuto" shortened, by the user's choice.
+LANGUAGES = [
+    ("SELECT", "QUIT (HOLD)", ""),
+    ("SELEZIONA", "ESCI (TIENI)", "_it"),
+]
+
+
 if __name__ == "__main__":
     out = sys.argv[1] if len(sys.argv) > 1 else "hints"
-    # The title screen's (src/menu_quit.cpp): A SELECT over B QUIT (HOLD), and the PlayStation pair.
-    prompts([("A", "SELECT"), ("B", "QUIT (HOLD)")], out + "/start_prompts.png")
-    prompts([("X", "SELECT"), ("O", "QUIT (HOLD)")], out + "/start_prompts_ps.png")
-    # Keyboard: Enter selects, Esc held quits (Esc is back in menus: src/menu_keys.cpp); the menu-style keys.
     kbm = (sys.argv[2] if len(sys.argv) > 2 else "prompts/kbm") + "/"
-    key_prompts([(kbm + "km_enter.png", "SELECT"), (kbm + "km_esc_sq.png", "QUIT (HOLD)")],
-                out + "/start_prompts_kbm.png")
+    for select, quit_, suffix in LANGUAGES:
+        # The title screen's (src/menu_quit.cpp): A SELECT over B QUIT (HOLD), and the PlayStation pair.
+        prompts([("A", select), ("B", quit_)], out + f"/start_prompts{suffix}.png")
+        prompts([("X", select), ("O", quit_)], out + f"/start_prompts_ps{suffix}.png")
+        # Keyboard: Enter selects, Esc held quits (Esc is back in menus: src/menu_keys.cpp); the menu-style keys.
+        key_prompts([(kbm + "km_enter.png", select), (kbm + "km_esc_sq.png", quit_)],
+                    out + f"/start_prompts_kbm{suffix}.png")

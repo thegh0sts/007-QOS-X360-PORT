@@ -1,0 +1,157 @@
+From: qos
+Subject: [PATCH] hint image in its own storage buffer, up to 512x96
+
+The menu hint image moves out of the present pass's uniform buffer (at its 64 KB limit with 13600 texels) into a
+storage buffer of its own at binding 2, so the title screen's prompts can carry the game's own wording in other
+languages (French "SELECTIONNER" / "QUITTER (MAINTENIR)" needs about 20600 texels). Up to 512x96 texels; uploaded
+each frame only at its size.
+
+---
+diff --git a/src/gfx/native.cpp b/src/gfx/native.cpp
+index ff2ccad..c727973 100644
+--- a/src/gfx/native.cpp
++++ b/src/gfx/native.cpp
+@@ -924,7 +924,7 @@ class NativeCommandProcessor final : public rg::CommandProcessor {
+       int w = 0, h = 0, n = 0;
+       stbi_uc* rgba = stbi_load_from_memory(bytes.data(), int(bytes.size()), &w, &h, &n, 4);
+       if (!rgba) continue;
+-      const bool fits = w > 0 && h > 0 && w <= 256 && h <= 96 && w * h <= 13600;  // qos 0096 (was 48 high, 7680)
++      const bool fits = w > 0 && h > 0 && w <= 512 && h <= 96;  // qos 0123 (0096: 256 wide, 13600 pixels)
+       if (fits) {
+         hint_width_ = uint32_t(w);
+         hint_height_ = uint32_t(h);
+@@ -933,7 +933,7 @@ class NativeCommandProcessor final : public rg::CommandProcessor {
+       }
+       stbi_image_free(rgba);
+       std::fprintf(stderr, "gfx native: menu hint %s/%s.png %dx%d%s\n", dir, name.c_str(), w, h,
+-                   fits ? "" : " (too big: at most 256x96 and 13600 pixels)");
++                   fits ? "" : " (too big: at most 512x96)");
+       if (fits) return true;
+     }
+     return false;
+diff --git a/src/gfx/vk/draw.cpp b/src/gfx/vk/draw.cpp
+index 2cc8371..97e5f25 100644
+--- a/src/gfx/vk/draw.cpp
++++ b/src/gfx/vk/draw.cpp
+@@ -362,6 +362,7 @@ bool Renderer::InitDrawing() {
+       // The present set's gamma ramp: one per frame. Pools may enforce these counts (Intel's Windows driver
+       // does), so every type a transient set uses has to be here.
+       {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 4},
++      {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 4},  // qos 0123: the present set's hint image
+   };
+   pool_info.maxSets = kTransientSetCount;
+   pool_info.poolSizeCount = uint32_t(std::size(transient_sizes));
+@@ -385,6 +386,7 @@ bool Renderer::InitDrawing() {
+                                             false);
+   for (Buffer& ring : rings_) {
+     buffers = buffers && CreateBuffer(ring, kRingSize + kRingSlack, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT |
++                                                                        VK_BUFFER_USAGE_STORAGE_BUFFER_BIT |  // qos 0123: hint
+                                                                         VK_BUFFER_USAGE_INDEX_BUFFER_BIT |
+                                                                         VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
+     ring.size = kRingSize;  // what Upload hands out; the slack is only ever read past
+diff --git a/src/gfx/vk/present.cpp b/src/gfx/vk/present.cpp
+index 1e57cce..ca67a3e 100644
+--- a/src/gfx/vk/present.cpp
++++ b/src/gfx/vk/present.cpp
+@@ -38,7 +38,11 @@ layout(set = 0, binding = 1) uniform Gamma {
+   uvec4 toast_icon[484]; // 44x44 RGBA8
+   uvec4 hint;            // x: opacity (float bits, 0 = none), y: width, z: height (image pixels = 1080p pixels)
+   vec4 hint_at;          // xy: top-left in pixels of a 1920x1080 picture
+-  uvec4 hint_image[3400]; // up to 13600 RGBA8 texels (256 wide, 96 high at most), row by row, width hint.y
++};
++// qos (0123): the hint image in its own storage buffer (the uniform buffer above is at its 64 KB limit): RGBA8 texels
++// row by row, width hint.y, up to 512x96.
++layout(set = 0, binding = 2, std430) readonly buffer HintImage {
++  uint hint_image[];
+ };
+ layout(location = 0) out vec4 result;
+ 
+@@ -239,7 +243,7 @@ vec4 HintTexel(ivec2 t) {
+   ivec2 size = ivec2(hint.yz);
+   if (t.x < 0 || t.y < 0 || t.x >= size.x || t.y >= size.y) return vec4(0.0);
+   uint i = uint(t.y * size.x + t.x);
+-  return unpackUnorm4x8(hint_image[i >> 2u][i & 3u]);
++  return unpackUnorm4x8(hint_image[i]);
+ }
+ 
+ vec4 Hint(vec2 pixel, vec4 color) {
+@@ -385,7 +389,7 @@ constexpr VkFormat kGuestOutputFormat = VK_FORMAT_A2B10G10R10_UNORM_PACK32;
+ // icon)
+ constexpr VkDeviceSize kOverlayBytes = 10 * 16 + 16 + 8 * 16;
+ constexpr VkDeviceSize kToastBytes = 16 + 5 * 16 + 48 * 16 + 484 * 16;
+-constexpr VkDeviceSize kHintBytes = 16 + 16 + 3400 * 16;
++constexpr VkDeviceSize kHintBytes = 16 + 16;  // qos 0123: the image itself is in binding 2
+ constexpr VkDeviceSize kRampBytes = 256 * 4 + 16 + kOverlayBytes + kToastBytes + kHintBytes;
+ // qos (0096): one uniform buffer holds all of this; 65536 bytes is the most every desktop GPU allows (NVIDIA's
+ // maxUniformBufferRange), so the hint image can't grow past it.
+@@ -503,12 +507,13 @@ bool Renderer::InitPresent() {
+   if (present_pipeline_) return true;
+   const VkDevice dev = device_->device();
+   if (!present_set_layout_) {
+-    const VkDescriptorSetLayoutBinding bindings[2] = {
++    const VkDescriptorSetLayoutBinding bindings[3] = {
+         {0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
+         {1, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
++        {2, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},  // qos 0123: hint image
+     };
+     VkDescriptorSetLayoutCreateInfo set_info{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
+-    set_info.bindingCount = 2;
++    set_info.bindingCount = 3;
+     set_info.pBindings = bindings;
+     if (vk_.vkCreateDescriptorSetLayout(dev, &set_info, nullptr, &present_set_layout_) != VK_SUCCESS) return false;
+   }
+@@ -823,7 +828,17 @@ bool Renderer::Present(uint32_t address, VkImage target, VkImageView target_view
+   const float hint_at[4] = {hint_x_, hint_y_, 0.0f, 0.0f};
+   std::memcpy(hint, hint_header, 16);
+   std::memcpy(hint + 16, hint_at, 16);
+-  if (hint_alpha_ > 0.0f) std::memcpy(hint + 32, hint_image_, sizeof(hint_image_));
++  // qos 0123: the hint image goes in its own storage buffer (at least one texel, so the binding is never empty).
++  const VkDeviceSize hint_bytes = hint_alpha_ > 0.0f ? VkDeviceSize(hint_width_) * hint_height_ * 4 : 16;
++  VkDeviceSize hint_offset;
++  uint8_t* hint_pixels =
++      Upload(hint_bytes, device_->properties().minStorageBufferOffsetAlignment, hint_offset);
++  if (!hint_pixels) return false;
++  if (hint_alpha_ > 0.0f) {
++    std::memcpy(hint_pixels, hint_image_, size_t(hint_bytes));
++  } else {
++    std::memset(hint_pixels, 0, 16);
++  }
+   const VkDescriptorSet set = AllocateSet(present_set_layout_);
+   if (!set) {
+     static bool warned = false;
+@@ -835,13 +850,16 @@ bool Renderer::Present(uint32_t address, VkImage target, VkImageView target_view
+   }
+   const VkDescriptorImageInfo image_info{sampler_, shown->view, VK_IMAGE_LAYOUT_GENERAL};
+   const VkDescriptorBufferInfo buffer_info{ring_.buffer, offset, kRampBytes};
+-  const VkWriteDescriptorSet writes[2] = {
++  const VkDescriptorBufferInfo hint_info{ring_.buffer, hint_offset, hint_bytes};
++  const VkWriteDescriptorSet writes[3] = {
+       {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, set, 0, 0, 1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+        &image_info, nullptr, nullptr},
+       {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, set, 1, 0, 1, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, nullptr,
+        &buffer_info, nullptr},
++      {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, set, 2, 0, 1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, nullptr,
++       &hint_info, nullptr},
+   };
+-  vk_.vkUpdateDescriptorSets(device_->device(), 2, writes, 0, nullptr);
++  vk_.vkUpdateDescriptorSets(device_->device(), 3, writes, 0, nullptr);
+ 
+   // The presenter reads the previous contents in fragment shaders; everything is overwritten, so the old layout
+   // is discarded.
+diff --git a/src/gfx/vk/renderer.h b/src/gfx/vk/renderer.h
+index 43fe3c3..4f029ef 100644
+--- a/src/gfx/vk/renderer.h
++++ b/src/gfx/vk/renderer.h
+@@ -405,9 +405,9 @@ class Renderer : public Pm4Sink {
+   uint32_t toast_name_length_ = 0, toast_suffix_length_ = 0;
+   bool toast_has_icon_ = false;
+   uint32_t toast_icon_[44 * 44] = {};
+-  // SetHint (eatlead): the menu hint image, up to 13600 texels (256 wide, 96 high at most; qos 0096: two prompt lines,
+-  // 172x77; was 7680 texels, 48 high)
+-  static constexpr uint32_t kHintMaxWidth = 256, kHintMaxHeight = 96, kHintTexels = 13600;
++  // SetHint (eatlead): the menu hint image, up to 512x96 texels (qos 0123: in a storage buffer of its own, so the
++  // prompts can carry the game's own wording in every language; 0096 had 13600 texels, 256 wide, in the uniform buffer)
++  static constexpr uint32_t kHintMaxWidth = 512, kHintMaxHeight = 96, kHintTexels = 512 * 96;
+   float hint_alpha_ = 0.0f, hint_x_ = 0.0f, hint_y_ = 0.0f;
+   uint32_t hint_width_ = 0, hint_height_ = 0;
+   uint32_t hint_image_[kHintTexels] = {};

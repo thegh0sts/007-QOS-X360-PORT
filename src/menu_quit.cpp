@@ -31,7 +31,8 @@
 // The hint is drawn by the native renderer (native-plugin patch 0013, from the Eat Lead port): --menu_hint picks image
 // N of --menu_hint_images (hints/<name>.png beside the exe), drawn at --menu_hint_pos (top-left, 1080p pixels).
 // start_prompts.png / start_prompts_ps.png (172x77, two lines 45 px apart, so native patch 0096's bigger hint limit is
-// needed) are our own art (tools/make_quit_hint.py); the PlayStation one (cross, circle) shows with PlayStation
+// needed; 0123 allows up to 512x96 for other languages' wording) are our own art (tools/make_quit_hint.py), with an
+// Italian set (_it: "SELEZIONA" / "ESCI (TIENI)", from the Italian disc's UI_SELECT, PLATFORM_QUIT, PLATFORM_HOLD); the PlayStation one (cross, circle) shows with PlayStation
 // prompts (pad_prompts.cpp). The Xenos renderer doesn't draw hints; B still quits there.
 // --menu_b_quit=false turns all of it off.
 
@@ -53,7 +54,10 @@
 REXCVAR_DEFINE_BOOL(menu_b_quit, true, "UI", "Holding B on the Press Start screen closes the game");
 // Read by the native renderer each frame (native-plugin/patches/0013-menu-hint.patch); set here, not by hand.
 REXCVAR_DEFINE_INT32(menu_hint, 0, "UI", "Menu hint the renderer draws: 0 none, N the Nth of menu_hint_images; set by the game");
-REXCVAR_DEFINE_STRING(menu_hint_images, "start_prompts,start_prompts_ps,start_prompts_kbm", "UI", "The menu hints' images, hints/<name>.png, comma-separated");
+// Three per language (pad, PlayStation, keyboard), English first: see HintLanguage below.
+REXCVAR_DEFINE_STRING(menu_hint_images,
+                      "start_prompts,start_prompts_ps,start_prompts_kbm,start_prompts_it,start_prompts_ps_it,start_prompts_kbm_it",
+                      "UI", "The menu hints' images, hints/<name>.png, comma-separated");
 REXCVAR_DEFINE_STRING(menu_hint_pos, "353,921", "UI", "Where the menu hint goes: top-left x,y in 1080p pixels of the picture");
 
 namespace qos::pad_prompts {
@@ -71,6 +75,23 @@ constexpr uint32_t kCinematicFinished = kCinematic + 777;  // byte: the video ha
 constexpr uint16_t kButtonB = 0x2000;
 constexpr auto kSettle = std::chrono::milliseconds(400);
 constexpr auto kHold = std::chrono::milliseconds(1000);
+
+#ifndef QOS_EDITION
+#define QOS_EDITION "us"  // cmake/edition.cmake
+#endif
+
+// Which of menu_hint_images' sets of three the prompts use: 0 English, 1 Italian (tools/make_quit_hint.py draws them,
+// in the game's own words: start_prompts_it "SELEZIONA" / "ESCI (TIENI)", user 4 Dec; more languages get a set each,
+// in menu_hint_images' order). The Italian disc is always Italian; otherwise the game's language (--user_language,
+// XLanguage: 6 Italian), English for a language with no set yet (French, until its pictures are drawn).
+int32_t HintLanguage() {
+  static const int32_t set = [] {
+    const bool italian = std::strcmp(QOS_EDITION, "it") == 0 || rex::cvar::Query<uint32_t>("user_language") == 6;
+    REXLOG_INFO("menu_b_quit: prompts in {}", italian ? "Italian" : "English");
+    return italian ? 1 : 0;
+  }();
+  return set;
+}
 
 using Clock = std::chrono::steady_clock;
 
@@ -155,7 +176,7 @@ void OnPad(uint8_t* base, uint32_t user, uint16_t buttons) {
     }
     const bool settled = title && now - s.since >= kSettle && !s.quitting;
     const bool ps = qos::pad_prompts::PlayStation(), keys = qos::pad_prompts::Keyboard();
-    const int32_t hint = !settled ? 0 : keys ? 3 : ps ? 2 : 1;  // start_prompts / _ps / _kbm
+    const int32_t hint = !settled ? 0 : (keys ? 3 : ps ? 2 : 1) + 3 * HintLanguage();  // start_prompts / _ps / _kbm
     if (REXCVAR_GET(menu_hint) != hint) REXCVAR_SET(menu_hint, hint);
     const uint16_t pressed = buttons & ~s.last[user];
     s.last[user] = buttons;

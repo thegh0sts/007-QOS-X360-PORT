@@ -1355,8 +1355,219 @@ Italian disc gets an Italian launcher by default. Saved "English" on such an ins
 Italian is through steps 3-5 (needs its default.xex, default_mp.xex, .ff files and language folder names); README
 "Supported discs" gets a row then. Known for every non-English disc: tutorial_keys.cpp's keyboard rewording matches
 English text, so those hints keep their wording (pictures still swap).
-Next: step 3 (installer/launcher: Italian disc accepted, language list), step 4 (IT
-shader refs), step 5 (play test).
+**Launcher languages (user, 4 Dec 07:00-07:33):** the launcher-language buttons follow the installed disc too: its
+language folders' languages plus English always (secondary language for DE, ES, IT, JP discs): English/French disc
+-> EN, FR; Italian -> IT, EN; German -> DE, EN; Spanish -> ES, EN; Japanese -> JP (needs a translation), EN. The
+other translations stay in launcher_text.py, hidden. The "Game" button (launcher_text "same") is removed, in the
+launcher and the installer's first screen: first run starts in the disc's language (several: the game language
+setting); a saved "same" becomes the language it resolves to now; a saved language the disc doesn't offer goes
+to the disc's language. Installer's first screen (no disc read yet): full list, starts in English. Known other
+editions (user): German (Ein Quantum Trost, USK 18; dub not confirmed) and Japanese; both need the disc files.
+**Tonight (user, 4 Dec 07:59): the launcher/installer language work above is the FIRST thing to do.** Installer
+keeps every language (only place with all of them); launcher = disc's languages + English; "Game" button removed.
+**Translations ready, not applied (user: apply tonight):** project doc `007/translations_pending.py` (also the cloud
+repo's installer/translations_pending.py, uncommitted): `JA` = Japanese for all 389 launcher/installer strings in use
+(the TEXT keys found as literals in qos_launcher.py / qos_installer.py; the other 128 TEXT entries are Bourne
+leftovers), `JA_CONTEXT`, `JA_NATIVE_NAME`; `NEW` = 14 step-3 strings in de/fr/es/it/ja (language names incl.
+Japanese, "Disc: {edition} (media ID {id})", edition names, unknown-disc warning, the no-english-folder version of
+the folder message, single-language note). Placeholders and line breaks checked against the English. Applying:
+launcher_text gets a fifth column "ja" (LANGUAGE_CODES, NATIVE_NAMES, _COLUMN, system_language 0x11 -> ja,
+GAME_LANGUAGE_CODE "Japanese"), TEXT rows get the ja value (rows without one fall back to English), NEW rows added.
+Check the Tk fonts draw Japanese (Segoe UI falls back on Windows; Linux needs a CJK font) and that buttons sized to
+their text still fit. Installer's existing de/fr/es/it strings were already complete.
+Japanese's button in the language groups (installer and launcher) reads "日本語" (user, 4 Dec 08:34), not JA/JP;
+the others stay EN DE FR ES IT. Installer layout (user, 4 Dec 08:09-08:30): same style as the launcher, one screen
+divided into numbered steps (no Next buttons): (1) Language, (2) Game disc (shows which disc: "Disc: Italian disc
+(media ID 44C47D22)" or the unknown-disc warning), (3) Install location (space needed / free), (4) Install (status,
+progress bar, details). Launcher two-column grid, dividers, launcher buttons; a step gets a tick when valid, problems
+in the step's own note; Install lit only when 1-3 are valid; steps 1-3 locked while installing.
+Installer step 1 (user, 4 Dec 08:39): a full-width toggle button group with the languages' own names (English |
+Deutsch | Français | Español | Italiano | 日本語: launcher_text.NATIVE_NAMES). The launcher's header keeps the short
+group (EN, FR... and 日本語).
+Installer languages (user, 4 Dec 08:43): only the supported discs' languages: English | Français | Italiano to
+start; Deutsch, Español, 日本語 added when a German / Spanish / Japanese disc is supported (one list of the shown
+languages, e.g. from editions/: each edition's languages). Their translations stay in launcher_text.py /
+translations_pending.py, unused until then. Existing players with DE or ES picked: the launcher falls back to the
+disc's language (EN/FR disc: English, or French if the game language is French).
+**Language rules, final (user, 4 Dec 08:49-08:58; supersede the lines above where they differ):**
+- Installer step 1 = the installer's own language only (remembered for reinstalls). Before a disc is chosen it
+  offers English | Français | Italiano; once step 2 recognises the disc, only that disc's languages: EN/FR disc ->
+  English, Français (Italiano greyed); Italian disc -> Italiano only (English and Français greyed; a current choice
+  not offered switches to the disc's language, with a note). English is offered in the installer only for the
+  EN/FR disc.
+- The launcher's starting language comes from the disc (media ID): Italian -> Italian; EN/FR -> English, or French
+  if the installer was in French. Launcher buttons: the disc's languages + English as a backup for IT/ES/DE/JP discs
+  (EN/FR disc: EN, FR).
+- Installer step 2 asks first: "Disc image (.iso)" | "Extracted folder" (one Choose button that follows it).
+- Mockup: design canvas "QoS installer: one screen in steps" (https://claude.ai/artifact/5msdvgf83EJDGA85aoknmT).
+- Title per language (user, 4 Dec 09:04): the game's own title table (default.xex's XDBF, string 0x8000, the same
+  in the us and it executables): en/fr/es/it "Quantum of Solace", de "Ein Quantum Trost"; no ja table (a Japanese
+  build would carry its own; its release title is 007/慰めの報酬, Square Enix, 26 Mar 2009). Installer header in
+  capitals as now: QUANTUM OF SOLACE / EIN QUANTUM TROST / 007 慰めの報酬 (no slash, user 12:49). Mockups for all six languages on the
+  canvas (de/es/ja frames show the later state, media IDs unknown); frames 760x720 (window grows from 640).
+- Remembered language (user, 4 Dec 09:28-09:32): one saved language, updated when picked in the installer or the
+  launcher. A reinstall opens the installer in it, except that German, Spanish, Italian and Japanese discs always
+  open the installer in the disc's language (even if the launcher was switched to English). The launcher starts in
+  the disc's first language on a first install (or a different disc); French carries over from the installer on the
+  EN/FR disc. A reinstall of the same disc keeps the launcher's language as the player last set it.
+- General rule (user, 09:33): no French special case: installer/launcher offer the disc's languages (launcher +
+  English backup when the disc lacks it); one-language disc -> always that language; multi-language disc (today only
+  EN/FR) -> the player's last pick among its languages is remembered and carried over.
+- Install walkthrough (4 Dec 09:43-10:18), to build in:
+  - The installer recognises the disc by the executable's SHA-256 against editions/*/xex.sha256 (as the build), the
+    media ID only for display (read from default.xex's header in the ISO/folder, no extraction).
+  - **Unknown disc: BLOCKED (user, 10:18)**, not warned: a message with its media ID asking players to send it (and
+    the language folders). The "install anyway?" NEW string becomes a refusal text (retranslate).
+  - Keep the player's own language pick apart from a language forced by the disc, so switching discs back restores it.
+  - "Already extracted" and the folder hint: any language folder, not `english`.
+  - Reinstall with a different disc into the same folder: compare the xex hash (not only the title ID) and
+    re-extract; launcher language and game language reset to the new disc's. Suggest a save backup (saves and the
+    shader cache are shared by title ID; saves across editions untested).
+  - default_mp.xex from another edition than default.xex: warn, skip multiplayer.
+  - Step 3's checks (characters, inside another install, long path, space) live in the step's note; Install lit only
+    when steps 1-3 are fine.
+  - DECIDED (user, 4 Dec 12:09): on the EN/FR disc, an install done in French starts the launcher AND the game in
+    French (launcher settings "language" = French on that first install); English otherwise. A reinstall of the
+    same disc keeps what the player has set since.
+- Disc first (user, 4 Dec 10:23-10:26): steps swap: (1) Game disc, (2) Language, (3) Install location, (4) Install.
+  The installer opens in Windows' display language if it is one of the supported installer languages (today en, fr,
+  it), else English (launcher_text.system_language() maps de/es too: limit it to the supported list). Until a disc is
+  chosen, step 1's prompt is shown stacked in every supported language; once the disc is read the window switches to
+  its language (one-language disc: that one; EN/FR disc: Windows' language if en/fr, else English) and step 2 shows the
+  language ticked and locked on a one-language disc. Reinstall opens straight in the remembered/disc language.
+  One-language disc (user, 10:44): step 2 shows the language as plain text with the tick and the "only in" note, no
+  Replaced (user, 10:51): a one-language disc has NO language step: (1) Game disc (its note adds "Your disc has the
+  game in italiano only."), (2) Install location, (3) Install. Multi-language disc: (1) Game disc, (2) Language (the
+  disc's languages), (3) Install location, (4) Install. Mockup has a "First start" frame (stacked prompt).
+  First start (user, 10:53): only step 1 (Game disc: the stacked prompt, Disc image | Extracted folder, Choose); the
+  other steps appear once a disc is read (language step only for a multi-language disc). Install greyed until then.
+  Chosen layout (user, 11:17): option A (one screen in steps), not launcher-style tabs (option B, also on the canvas).
+  While installing, steps 1-3 fold into a short locked summary (disc, language, location + space) and step 4's log
+  ("- Installation details") fills the rest of the panel; back to the full steps when the install ends or stops.
+  **No language step at all (user, 11:32):** every disc has the same three steps: (1) Game disc, (2) Install
+  location, (3) Install. The disc's note names its languages ("Your disc has the game in English and French." /
+  "...in italiano only."). Installer language: first start Windows' language if supported (en/fr/it), else English;
+  once the disc is read: the disc's language for a one-language disc; on the EN/FR disc Windows' language if en/fr,
+  else English. Reinstall: the launcher's current language if the disc has it, else the disc's. The player switches
+  EN/FR in the launcher. (Supersedes the language-step and "remembered pick" lines above.)
+  **Accordion (user, 11:45):** the three sections are an accordion, one open at a time; a closed section is one row
+  (chevron, number, name, tick, its summary on the right: the disc's name and media ID / the install path). First
+  start: Game disc open, the others closed and greyed. Once a disc is read: Install opens (ready); clicking a closed
+  section opens it and closes the other. Installing: Install open with progress and the log filling the panel, the
+  others closed and locked. Option B (tabs) deleted from the canvas. The launcher keeps its top-right language
+  buttons (EN | FR, or the disc's language | EN).
+  Accordion panel takes its contents' height plus padding (not the window's); log box fixed ~270 px while installing.
+- **Supported discs = a whitelist of media IDs (user, 4 Dec 11:59):** editions/<name>/ gets the disc's media ID
+  (e.g. editions/<name>/disc.toml: media_id, region, languages, name) next to xex.sha256. The installer accepts only a
+  listed media ID AND a matching default.xex hash (a listed ID with an unknown hash = a modified or patched
+  executable: blocked too, same message). No Windows-language lock: any supported disc on any Windows (user agreed).
+  README "Supported discs" and editions/README.md list the same IDs.
+- **Order (user, 4 Dec 12:38): Italian first, polish after.** (1) disc whitelist + recognition and the `english`
+  folder fixes in the CURRENT installer; (2) language rules (logic, launcher side); (3) Italian shader refs; (4) user's
+  Italian test install; (5) Italian play test/fixes; then (6) the accordion layout and (7) the full translations.
+  Shader refs note: pipelines/415607FF.refs names sources like english/common and english/code_post_gfx; the Italian
+  disc has italian\ instead, so the Italian edition needs its own refs (e.g. editions/it/415607FF.refs, picked by
+  the build's edition and copied by qos_assets) made from the Italian fastfiles; ff_shader_refs.py index with the
+  current manifest (dumps\415607FF.manifest.bin) + --cover on qos-it-game's .ff; shaders only in the Italian files
+  appear after an Italian run's manifest. Not started 12:38: the PC was unreachable.
+- First start (user, 12:42): one language only, no stacked translations of the disc prompt: everything in the
+  installer's starting language (Windows' if en/fr/it, else English). Mockup updated.
+- **EN/FR disc = two single-language editions in one (user, 4 Dec 13:12-13:18):** the game language setting (English |
+  French) is the one choice; the launcher's language follows it. Game French -> launcher French with an EN backup
+  button in the header (as the Italian disc's IT | EN); game English -> launcher English, no other button. The EN
+  backup changes the launcher's text only, never the game language (remembered as the launcher's view, like on
+  the Italian disc). Supersedes "launcher buttons EN | FR" above. First install in French: game and launcher French.
+  Game in English (user, 13:21): no language buttons in the header at all (a lone EN would have nothing to switch to).
+- **Game language row removed (user, 13:24-13:30): option 2.** No game language setting in the launcher on any disc.
+  On the EN/FR disc only, the installer's Game disc section shows "English | Français" under the disc line
+  (preselected from the installer's language); clicking switches the installer to it at once, and it sets the game
+  and launcher language. Changing it later = reinstall from the launcher (same disc, the choice shows the current
+  one). Header: game French -> FR | EN (EN = launcher text only); game English -> no buttons.
+- Fan translations (user, 13:36; how Bourne's was made is unknown): don't design for them yet. As planned they keep
+  working if they only change .ff files in a language folder (only default.xex is hashed); a new language folder
+  would be ignored (languages come from the whitelist); a patched default.xex is blocked (and couldn't run with our
+  maps anyway). If a translator turns up: look at their files, then maybe read the disc's actual language folders.
+- Strict check confirmed (user, 13:45): QoS requires a whitelisted media ID AND a matching default.xex hash (and
+  default_mp.xex for multiplayer). Bourne (no media ID check today) is a separate discussion.
+- Saves across editions (4 Dec 13:50): the version strings the save header could be checked against are identical in
+  the us and it executables: "gamedate" Sep 16 2008, "Build %s %s" with JB / 1.0 / xenon. Same title ID, so the
+  same save folder. Likely compatible; to test in step 5 (back up, load a us save on it and the reverse).
+- **Step 3 logic + step 4 refs written (4 Dec 17:00, on the PC, not built; old installer layout):**
+  - installer/editions.py: LANGUAGES (name -> folder, launcher code, XLanguage id), Edition (editions/<id>/disc.json +
+    xex.sha256), media_id(xex), identify(editions, sp, mp) -> Disc(edition, media_id, mp), installer_codes().
+  - editions/us|it/disc.json (name, media_id, region, languages).
+  - qos_installer.py: read_file() on both readers; read_disc(path) (title ID, then edition by media ID + default.xex
+    hash, mp by its hash); unsupported_message (blocked); Installer(…, game_language): check_disc() first, extract
+    again when the install's default.xex isn't this disc's (hash), multiplayer skipped when default_mp.xex isn't the
+    disc's; "done" carries edition id + game language. InstallView: disc line under row 1 (Disc: … / only in …,
+    WARN colour for a blocked disc, Install disabled), on the EN/FR disc English | Français buttons (switch the
+    installer and set the game language), a one-language disc switches the installer to its language; no language
+    picker in the installer header. Folder message without "english".
+  - qos_launcher.py: no Game language row (Audio tab); game_language(s, info) = settings language if the disc has it,
+    else its first; header buttons only when the game isn't English: [game code, EN] (EN = launcher text only);
+    installer_start_language (one-language install: its language; reinstall: launcher's if offered; first: Windows'
+    if en/fr/it, else en); installed() saves edition + game language, resets launcher_language on a new disc or game
+    language; last_source remembered for reinstalls; user_language from game_language(). system_language knows ja.
+  - launcher_text.py: de/fr/es/it for the new strings (disc line, disc names, only-in, unsupported, the EN/FR note,
+    folder message).
+  - Shader refs (step 4): editions/it/415607FF.refs = pipelines' refs with 227 common/code_post_gfx shaders moved to
+    italian/ positions (all found, all rebuilt equal); the six level files that differ hold the 331 shaders at the
+    same offsets (rebuilt equal); 13 same-size files assumed unchanged. cmake/edition.cmake qos_edition_refs_command
+    copies it over pipelines/415607FF.refs (qos_assets, qosmp_assets) for a non-us edition.
+  - Tested in the cloud without Tk (stubbed): both discs identified (mp True), a mixed us sp + it mp -> mp False, a
+    changed xex blocked, the language functions for us/it installs, the CMake refs command. The Tk UI itself only on
+    the PC.
+- **Accordion installer written (4 Dec 17:13, user changed the order: style + logic before the Italian test; on the
+  PC, not built):** InstallView rewritten (qos_installer.py): toggle_group / flat_button (the launcher's look),
+  Section (header: chevron, number + name, tick, summary on the right while closed; body while open). Sections:
+  1 Game disc (prompt; Disc image (.iso) | Extracted folder; path + Choose ISO... / Choose folder...; disc line or
+  the block message in WARN; English | Français on the EN/FR disc), 2 Install location (path + Change...; live
+  checks: characters and free space block, inside an install / long path warn and are asked again at Install),
+  3 Install (build-tools note, status, bar, "+ Installation details" log, 16 lines, opened while installing). First
+  start: only 1 open, 2 and 3 greyed; a supported disc opens 3; a location problem opens 2; installing locks 1-2.
+  Title by language (GAME_TITLE: de EIN QUANTUM TROST, ja 007 慰めの報酬). Window 760x720 standalone. Install
+  button sized to its text, gold, greyed until ready. New strings translated de/fr/es/it (launcher_text.py).
+  Checked in the cloud with a stub Tk only (no real Tk there): first start, IT disc relabels to it, EN/FR disc in fr,
+  mode switch clears the path, location check (the cloud's 23 GB free -> section 2 opened).
+  After a disc is read, section 2 (Install location) opens next even when the location is fine (user, 4 Dec 17:2x:
+  "i should still go to step 2 and not skip over it").
+**Italian codegen fixed (4 Dec 17:30-18:20).** First install from the Italian ISO stopped in codegen: "UnresolvedCall
+0x8211FF40 from 0x82120C7C - target not in any function" (English still installs). Two causes, both in the
+this-adjust thunk tables (addi r3,r3,n; b target: class tables point at them, the linker reorders them per build):
+(1) the IT build has a thunk US lacks (0x8211FF40: addi +4; b 0x82108B88), which no map can produce: new
+editions/it/sp_functions.toml lists it, and cmake/edition.cmake adds editions/<ed>/<program>_functions.toml to the
+codegen includes as is; (2) tools/edition_map.py matched thunks by place/mapped target and got 3 MP ones wrong:
+thunk() now matches by adjustment + the target's code (up to its blr/b), ties broken by the class tables that point
+at it (mapped vtable slots), then mapped target, then nearest. Only MP changed: 8211DCC0->82120D20,
+82120CB8->82103798, 82120CC8->821037A8 (confirmed by the IT vtables). Checked with the real recompiler built in the
+cloud (SDK clone + submodules, clang with -D__cpp_concepts=202002L, stub x11-xcb/wayland pkg-config): IT sp and mp
+codegen both pass; every scan-list thunk's target code matches; data-ref entries agree with the IT vtables.
+**Italian first start crashed (4 Dec 18:04)**: "Call to invalid or unregistered function at guest address
+0x821C1CC8" (entry 1 of the asset-type size switch sub_821C1CB0: in IT the linker points entry 0 and others at
+far-away shared "return N" functions, so the analyzer dropped the table and the bctr became an indirect call). Then
+checked everything of that kind against us, with codegen of both run in the cloud (us outputs /tmp-only):
+- switches: sp 267 = 267 after a manual [[switch_tables]] for 0x821C1CC4 (editions/it/sp_functions.toml); mp 226 =
+  226 after two in editions/it/mp_functions.toml: the size switch 0x821E117C (the translated table was WRONG in IT:
+  entries 24-28 point at the other two of 0x821E11F8/0x821E1200) and sub_8226FFC0's table at exactly 0x82270000
+  (lis/addi 0: the analyzer missed it).
+- code pointers in data not registered: IT had 3 (sp) + 7 (mp) vtable targets with no us counterpart (thunks, one
+  getter): added as function starts. Left: data constants that look like code addresses (us has the same kind).
+The installer builds from installer\payload\project: rerun build_installer.bat after any change to editions/,
+cmake/ or the sources, or the install uses the old copy (it did once: same codegen error again).
+The IT build uses the same user data folder (Documents\qos: saves, shader cache) as the English install: back up
+saves before the play test.
+Then 0x821C1D30 (return 16 in that switch; class tables call it too: a label once the switch was recognised): added
+as a function start. **Italian runs (4 Dec 18:42): the user's existing (English) saves load and play.**
+**Italian title-screen prompts (4 Dec 18:42-19:00)**: hints/start_prompts_it.png, _ps_it, _kbm_it: "SELEZIONA" over
+"ESCI (TIENI)" (the disc's UI_SELECT, PLATFORM_QUIT "Esci", PLATFORM_HOLD "Tieni premuto" shortened: the user's
+choice), tools/make_quit_hint.py LANGUAGES (redraws the English ones identically). src/menu_quit.cpp: menu_hint_images
+has three per language, English then Italian; the Italian set when QOS_EDITION is it or user_language is 6.
+The full wording didn't fit the renderer's hint limit (13600 texels; French doesn't fit even SELECTIONNER): new
+native-plugin patch 0123 moves the hint image to a storage buffer of its own, up to 512x96 (shader checked with
+glslangValidator; not built or run yet). SDK_BUNDLE bumped to qos17: rebuild the SDK (tools\build_native.bat) before
+the next build_installer.bat, and upload the qos17 bundle to the "sdk" release before pushing (launcher.yml needs it).
+The Italian pictures (167-171 wide) fit the old limit too, so they work without the new SDK.
+Next: French prompts (the EN/FR disc's french\ strings), then step 5 (play test).
 
 ## Resume here
 
