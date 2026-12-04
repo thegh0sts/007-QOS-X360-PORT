@@ -32,7 +32,7 @@ import editions
 import launcher_text
 import xex_achievements
 from launcher_text import tr, tr_label
-from qos_installer import (ACCENT, APP_NAME, BG, IS_WINDOWS, SlimScrollbar, clean_env, data_home, desktop_dir, dropdown, DIM,
+from qos_installer import (ACCENT, ACCENT_HOVER, APP_NAME, BG, EDGE, KNOB, PANEL, TRACK_OFF, UNLIT, UNLIT_HOVER, IS_WINDOWS, SlimScrollbar, clean_env, data_home, desktop_dir, dropdown, DIM,
                            exe_name, FG, LAUNCHER_HOME, ON_ACCENT, open_path, plugin_glob, TITLE_FONT, TITLE_TEXT,
                            InstallView, install_info_path, make_root, start_game, supported_editions)
 
@@ -45,8 +45,6 @@ RELEASES_URL = "https://github.com/thegh0sts/007-QOS-X360-PORT/releases/latest"
 # QuantumOfSolace-linux-x86_64, one program like the .exe).
 UPDATE_ASSET = "QuantumOfSolace.exe" if IS_WINDOWS else "QuantumOfSolace-linux-x86_64"
 SETTINGS_PATH = LAUNCHER_HOME / "settings.json"
-PANEL = "#1a1d21"
-ACCENT_HOVER = "#e0bd6a"
 
 TABS = ("Game files", "Display", "Graphics", "Audio", "Controls", "Cheats", "Multiplayer", "Saves", "Achievements", "Credits")
 # The Credits tab: (name, what it gave the port, website or None). Names aren't translated; the texts are.
@@ -1577,7 +1575,7 @@ class SettingsView(tk.Frame):
         # Footer buttons sized to their text (user, 29 Nov: "Save settings" and "Defaults" were cut off in the
         # translations), not to a fixed width.
         tk.Button(foot, text=tr("Save settings"), padx=16, command=self.save, font=("Segoe UI", 12), bd=0, pady=8,
-                  fg=ACCENT_HOVER, bg="#23272d", activebackground="#2c3039", activeforeground=ACCENT_HOVER,
+                  fg=ACCENT_HOVER, bg=UNLIT, activebackground=UNLIT_HOVER, activeforeground=ACCENT_HOVER,
                   highlightthickness=1, highlightbackground=ACCENT).pack(side="left", padx=(10, 0))
         tk.Button(foot, text=tr("Quit"), padx=16, command=self.quit_launcher, font=("Segoe UI", 12),
                   bd=0, pady=8).pack(side="left", padx=10)
@@ -1748,13 +1746,13 @@ class SettingsView(tk.Frame):
     def _button(self, parent, bg, text, cmd):
         """A button in the toggle-button-group style (an unlit button of a group): dark, thin grey border, gold focus
         outline. Click, or Space/Return when it has focus."""
-        holder = tk.Frame(parent, bg="#4a505a", padx=1, pady=1, highlightthickness=1, highlightbackground=bg,
+        holder = tk.Frame(parent, bg=EDGE, padx=1, pady=1, highlightthickness=1, highlightbackground=bg,
                           highlightcolor=ACCENT_HOVER, takefocus=1)
-        face = tk.Label(holder, text=text, font=("Segoe UI", 9), bg="#2a2d35", fg=FG, width=1, pady=2,
+        face = tk.Label(holder, text=text, font=("Segoe UI", 9), bg=UNLIT, fg=FG, width=1, pady=2,
                         cursor="hand2")
         face.pack(fill="x")
-        face.bind("<Enter>", lambda _: face.config(bg="#353a43"))
-        face.bind("<Leave>", lambda _: face.config(bg="#2a2d35"))
+        face.bind("<Enter>", lambda _: face.config(bg=UNLIT_HOVER))
+        face.bind("<Leave>", lambda _: face.config(bg=UNLIT))
         face.bind("<ButtonRelease-1>", lambda _: (cmd(), "break")[1])
         for key in ("<space>", "<Return>"):
             holder.bind(key, lambda _: (cmd(), "break")[1])
@@ -1783,13 +1781,13 @@ class SettingsView(tk.Frame):
 
         def draw(*_):
             on_now = bool(v.get()) != invert
-            track = ACCENT if on_now else "#3a3f46"
+            track = ACCENT if on_now else TRACK_OFF
             switch.delete("all")
             switch.create_oval(1, 1, 21, 21, fill=track, outline=track)
             switch.create_oval(23, 1, 43, 21, fill=track, outline=track)
             switch.create_rectangle(11, 1, 33, 21, fill=track, outline=track)
             x = 25 if on_now else 4
-            switch.create_oval(x, 4, x + 15, 19, fill=FG, outline="")
+            switch.create_oval(x, 4, x + 15, 19, fill=KNOB, outline="")
             state.config(text=tr(on if on_now else off), fg=FG if on_now else DIM)
 
         def flip(_=None):
@@ -1808,7 +1806,7 @@ class SettingsView(tk.Frame):
         """A toggle button group: joined buttons, one per label, the current one lit (user, 27 Nov). current() gives
         the lit button's index, choose(i) picks one; redrawn whenever var changes. Click a button, or Left/Right when
         the group has focus (Space moves to the next one)."""
-        holder = tk.Frame(parent, bg="#4a505a", padx=1, pady=1, highlightthickness=1, highlightbackground=bg,
+        holder = tk.Frame(parent, bg=EDGE, padx=1, pady=1, highlightthickness=1, highlightbackground=bg,
                           highlightcolor=ACCENT_HOVER, takefocus=1)
         buttons = []
         for i, label in enumerate(labels):
@@ -1822,7 +1820,7 @@ class SettingsView(tk.Frame):
         def draw(*_):
             lit = current()
             for i, b in enumerate(buttons):
-                b.config(bg=ACCENT if i == lit else "#2a2d35", fg=ON_ACCENT if i == lit else DIM)
+                b.config(bg=ACCENT if i == lit else UNLIT, fg=ON_ACCENT if i == lit else DIM)
 
         def pick(i):
             choose(max(0, min(len(buttons) - 1, i)))
@@ -1831,7 +1829,7 @@ class SettingsView(tk.Frame):
 
         def hover(i, entering):
             if i != current():
-                buttons[i].config(bg="#353a43" if entering else "#2a2d35")
+                buttons[i].config(bg=UNLIT_HOVER if entering else UNLIT)
 
         for i, b in enumerate(buttons):
             b.bind("<Button-1>", lambda _, i=i: pick(i))
@@ -1891,7 +1889,7 @@ class SettingsView(tk.Frame):
         setting_name(box, row, text, pady=0)
         self.name_cells[key] = box.setting_cells[row]
         tk.Scale(box, variable=v, from_=lo, to=hi, resolution=step, orient="horizontal", length=120,
-                 bg=PANEL, fg=FG, troughcolor="#2a2d35", highlightthickness=0, bd=0, activebackground=ACCENT
+                 bg=PANEL, fg=FG, troughcolor=UNLIT, highlightthickness=0, bd=0, activebackground=ACCENT
                  ).grid(row=row, column=1, sticky="ew")  # as wide as the column, like the button groups
 
     def _launcher_language(self, choice):

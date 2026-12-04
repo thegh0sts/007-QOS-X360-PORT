@@ -1375,9 +1375,26 @@ class Installer:
 # the title in Bahnschrift (Windows' own condensed face), plain text: no logo. Text on the accent is dark.
 TITLE_TEXT = "QUANTUM OF SOLACE"
 TITLE_FONT = ("Bahnschrift SemiBold", 26)
-ON_ACCENT = "#121212"
-BG, FG, DIM, ACCENT, FIELD = "#101215", "#e8e4da", "#9b978d", "#c9a24a", "#ffffff"
-WARN = "#e0904a"
+# The launcher's and installer's colours (user, 4 Dec: a theme from the "Quantum of Solace 7 Recomp" poster): the
+# poster's parchment sky for the background, its copper title letters for the accent, the charcoal of "OF" and the
+# suit for text, the graphite of "RECOMP" for secondary text, the grunge of its stained corners for borders.
+BG = "#cbc8bd"            # window: parchment, a little darker than the panels
+PANEL = "#e0ded5"         # the panels on it: the poster's light sky
+FG = "#201f1a"            # text: charcoal
+DIM = "#4f4e49"           # secondary text: graphite (the poster's, a shade darker to read on parchment)
+ACCENT = "#825e3a"        # copper: titles, the lit button, progress (the title letters' #916840, deepened to read)
+ACCENT_HOVER = "#6b4826"  # deep copper: hover, focus outlines, links
+ON_ACCENT = "#f3f1ea"     # text on copper
+FIELD = "#f3f1ea"
+UNLIT = "#d0ccc0"         # an unlit button's face
+UNLIT_HOVER = "#c3bdae"
+EDGE = "#a69d8d"          # borders: the poster's grunge
+EDGE_HOVER = "#837a69"
+TRACK_OFF = "#b5ae9f"     # a switch turned off
+KNOB = "#f3f1ea"          # a switch's knob
+TROUGH = "#c3bdae"        # the progress bar's trough
+LOG_BG, LOG_FG = "#201f1a", "#ccc9be"  # the install log: charcoal, as the suit
+WARN = "#944026"          # rust: problems and warnings
 
 
 def language_word(name):
@@ -1398,7 +1415,7 @@ class SlimScrollbar(tk.Canvas):
     def __init__(self, parent, command, bg):
         super().__init__(parent, width=self.WIDTH, bg=bg, highlightthickness=0, bd=0)
         self.command, self.first, self.last = command, 0.0, 1.0
-        self.thumb_colour, self.hover, self.dragging = "#4a505a", False, None
+        self.thumb_colour, self.hover, self.dragging = EDGE, False, None
         self.thumb = self.create_rectangle(0, 0, 0, 0, width=0)
         self.bind("<Configure>", lambda e: self.draw())
         self.bind("<Enter>", lambda e: self._hover(True))
@@ -1415,7 +1432,7 @@ class SlimScrollbar(tk.Canvas):
         height = max(1, self.winfo_height())
         top = int(self.first * height)
         bottom = max(top + 24, int(self.last * height)) if self.last - self.first < 1 else height
-        colour = "#c9a24a" if self.dragging is not None else "#6a717c" if self.hover else "#4a505a"
+        colour = ACCENT if self.dragging is not None else EDGE_HOVER if self.hover else EDGE
         self.coords(self.thumb, 3, top + 2, self.WIDTH - 3, min(height, bottom) - 2)
         self.itemconfigure(self.thumb, fill=colour)
 
@@ -1446,9 +1463,9 @@ def dropdown(parent, bg, labels, current, choose, width=None):
     border, the chosen label and an arrow; a click opens the list. current() gives the chosen index, choose(i) picks
     one. Up/Down change it and Space/Return open the list when it has focus. width: in characters; without it the
     field takes the width its layout gives it. The returned frame's refresh() shows a change made elsewhere."""
-    field, hover, border = "#2a2d35", "#353a43", "#4a505a"
+    field, hover, border = UNLIT, UNLIT_HOVER, EDGE
     holder = tk.Frame(parent, bg=border, padx=1, pady=1, highlightthickness=1, highlightbackground=bg,
-                      highlightcolor="#e0bd6a", takefocus=1)
+                      highlightcolor=ACCENT_HOVER, takefocus=1)
     face = tk.Label(holder, font=("Segoe UI", 9), bg=field, fg=FG, anchor="w", padx=8, pady=2, cursor="hand2",
                     width=width or 1)
     arrow = tk.Label(holder, text="\u25be", font=("Segoe UI", 9), bg=field, fg=DIM, padx=8, pady=2, cursor="hand2")
@@ -1583,11 +1600,10 @@ def install_info_path() -> Path:
 def setup_style(widget):
     style = ttk.Style(widget)
     style.theme_use("clam")
-    style.configure("Bar.Horizontal.TProgressbar", troughcolor="#2a2f38", background=ACCENT,
+    style.configure("Bar.Horizontal.TProgressbar", troughcolor=TROUGH, background=ACCENT,
                     bordercolor=BG, lightcolor=ACCENT, darkcolor=ACCENT)
 
 
-PANEL, ACCENT_HOVER, UNLIT, UNLIT_HOVER, EDGE = "#1a1d21", "#e0bd6a", "#2a2d35", "#353a43", "#4a505a"
 # The game's own title in each language (default.xex's title table; Japanese from its release), in capitals.
 GAME_TITLE = {"de": "EIN QUANTUM TROST", "ja": "007 慰めの報酬"}
 
@@ -1817,7 +1833,7 @@ class InstallView(tk.Frame):
                                 bg=PANEL, cursor="hand2", anchor="w")
         self.det_btn.pack(fill="x", pady=(8, 0))
         self.det_btn.bind("<Button-1>", lambda _: self.toggle_details())
-        self.details = tk.Text(body, height=16, bg="#0b0d11", fg=DIM, font=("Consolas", 9), bd=0,
+        self.details = tk.Text(body, height=16, bg=LOG_BG, fg=LOG_FG, font=("Consolas", 9), bd=0,
                                wrap="none", state="disabled")
 
     def open_section(self, section):
