@@ -57,10 +57,10 @@ shown in Xbox 360 disc and ISO tools (it's in the disc's `default.xex`).
 | Disc | Media ID | Languages | Status |
 | --- | --- | --- | --- |
 | Region-free (English) | `06DD88A0` | English, French | Supported |
-| Italian (PAL) | `44C47D22` | Italian | In progress: the game builds for it, the installer doesn't accept it yet |
+| Italian (PAL) | `44C47D22` | Italian | Supported (from 0.2.8) |
 
-Another disc may install, but the game can crash or misbehave where the port's fixes hook it. Its media ID and the
-languages on it (the language folders on the disc) help us add it.
+The installer accepts only these discs: another one is refused with its media ID. That ID and the languages on the
+disc (its language folders) help us add it.
 
 ### Playing at 60 FPS
 
