@@ -1,0 +1,3 @@
+# The Spanish disc's executables hold the same code as the Italian disc's: only the disc header (media ID) differs
+# (compared decrypted, 4 Dec). So it's built with editions/it's maps and function lists (cmake/edition.cmake).
+it

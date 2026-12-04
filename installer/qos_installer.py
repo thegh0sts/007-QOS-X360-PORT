@@ -1754,7 +1754,8 @@ class InstallView(tk.Frame):
             self.back_btn.pack(side="left")
 
         self.iso_var.trace_add("write", lambda *_: self._disc_changed())
-        self.dir_var.trace_add("write", lambda *_: self.check_location())
+        self._dir_after = None
+        self.dir_var.trace_add("write", lambda *_: self._dir_changed())
         self.check_location()
         self.update_sections()
         self.after(100, self.poll)
@@ -1786,8 +1787,11 @@ class InstallView(tk.Frame):
     def _build_dir(self, body):
         row = tk.Frame(body, bg=PANEL)
         row.pack(fill="x")
-        self.dir_label = tk.Label(row, font=("Segoe UI", 10), fg=FG, bg=PANEL, anchor="w")
-        self.dir_label.pack(side="left", fill="x", expand=True)
+        # The path can be typed (user, 4 Dec: 0.2.9), or picked with Change...; checked as it's typed (check_location).
+        self.dir_entry = tk.Entry(row, textvariable=self.dir_var, font=("Segoe UI", 10), fg=FG, bg=UNLIT,
+                                  insertbackground=FG, disabledbackground=PANEL, disabledforeground=DIM, relief="flat",
+                                  bd=4, highlightthickness=1, highlightbackground=EDGE, highlightcolor=ACCENT_HOVER)
+        self.dir_entry.pack(side="left", fill="x", expand=True)
         flat_button(row, PANEL, tr("Change..."), self.pick_dir).pack(side="right", padx=(18, 0))
         self.checks_label = tk.Label(body, font=("Segoe UI", 9), fg=DIM, bg=PANEL, anchor="w", justify="left",
                                      wraplength=600)
@@ -1831,6 +1835,8 @@ class InstallView(tk.Frame):
         self.s_dir.set(enabled=disc_ok and not self.installing, done=disc_ok and dir_ok,
                        summary=short_path(self.dir_var.get(), 60))
         self.s_inst.set(enabled=disc_ok, done=False)
+        if hasattr(self, "dir_entry"):
+            self.dir_entry.config(state="disabled" if self.installing else "normal")
         if not disc_ok:
             self.open_section(self.s_disc)
         elif self.installing:
@@ -1951,12 +1957,28 @@ class InstallView(tk.Frame):
         self.update_sections(open_location=True)
 
     # the location ---------------------------------------------------------
+    def _dir_changed(self):
+        """The path changed (typed or picked): checked once typing pauses, so every key doesn't probe the drive."""
+        if self._dir_after:
+            self.after_cancel(self._dir_after)
+        self._dir_after = self.after(300, self.check_location)
+
     def check_location(self):
         """The install location's checks, shown in section 2: the characters the build tools can't take and too
         little free space stop the install; inside another install and a long path are warnings (asked again at
         Install)."""
-        root = Path(self.dir_var.get().strip('" '))
+        self._dir_after = None
+        text_path = self.dir_var.get().strip('" ')
+        root = Path(text_path)
         lines, problems = [], []
+        if not text_path or not root.is_absolute():
+            # A typed path that isn't a full one (empty, or no drive): nothing else can be checked yet.
+            text = tr("Type a full path, for example {example}", example=str(DEFAULT_DIR))
+            self.location_problems = [text]
+            self.checks_label.config(text="✗ " + text, fg=WARN)
+            if hasattr(self, "s_inst"):
+                self.update_sections()
+            return
         bad = sorted(set(str(root)) & set("[]*?;#$%!&^`~'"))
         if bad or not str(root).isascii():
             text = tr("The path has characters the build tools can't handle: {characters}",
@@ -1987,7 +2009,6 @@ class InstallView(tk.Frame):
             lines.append("✓ " + tr("Enough free space: about {needed} GB needed, {free} GB free", needed=MIN_FREE_GB,
                                     free=f"{free:.0f}"))
         self.location_problems = problems
-        self.dir_label.config(text=short_path(str(root)))
         self.checks_label.config(text="\n".join(lines), fg=WARN if problems or outer or long_path else DIM)
         if hasattr(self, "s_inst"):
             self.update_sections()
@@ -2028,6 +2049,9 @@ class InstallView(tk.Frame):
                 return self.on_installed(self.exe, self.game, self.root_dir, self.edition_id, self.installed_language)
             return start_game([self.exe, "--game_data_root", self.game, "--gpu_plugin", default_plugin(self.exe)],
                               Path(self.exe).parent)
+        if self._dir_after:  # a path typed just now: check it before installing there
+            self.after_cancel(self._dir_after)
+            self.check_location()
         if not (self.disc and self.disc.edition) or self.location_problems or self.busy():
             return
         iso = Path(self.iso_var.get().strip('" '))

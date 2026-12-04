@@ -170,6 +170,11 @@ LANGUAGES = [
     # French (user, 4 Dec: short, as the Italian): UI_SELECT "SÉLECTION", PLATFORM_QUIT "Quitter", PLATFORM_HOLD
     # "Maintenez &&1" without the button. 272 px wide: needs native patch 0123's bigger hint (up to 512x96).
     ("SÉLECTION", "QUITTER (MAINTENEZ)", "_fr"),
+    # German and Spanish (4 Dec, short as the others): UI_SELECT "WÄHLEN", PLATFORM_QUIT "Ende", PLATFORM_HOLD
+    # "Halten Sie &&1" -> HALTEN; UI_SELECT "SELECCIONAR", PLATFORM_QUIT "Salir", PLATFORM_HOLD "Mantén pulsado &&1"
+    # -> MANTÉN.
+    ("WÄHLEN", "ENDE (HALTEN)", "_de"),
+    ("SELECCIONAR", "SALIR (MANTÉN)", "_es"),
 ]
 
 

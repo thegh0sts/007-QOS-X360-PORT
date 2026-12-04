@@ -33,7 +33,8 @@
 // start_prompts.png / start_prompts_ps.png (172x77, two lines 45 px apart, so native patch 0096's bigger hint limit is
 // needed; 0123 allows up to 512x96 for other languages' wording) are our own art (tools/make_quit_hint.py), with an
 // Italian set (_it: "SELEZIONA" / "ESCI (TIENI)", from the Italian disc's UI_SELECT, PLATFORM_QUIT, PLATFORM_HOLD) and a
-// French one (_fr: "SÉLECTION" / "QUITTER (MAINTENEZ)", from the English/French disc's french strings); the
+// French one (_fr: "SÉLECTION" / "QUITTER (MAINTENEZ)", from the English/French disc's french strings), German (_de)
+// and Spanish (_es) ones from those discs (HintLanguage below); the
 // PlayStation one (cross, circle) shows with PlayStation prompts (pad_prompts.cpp). The Xenos renderer doesn't draw
 // hints; B still quits there.
 // --menu_b_quit=false turns all of it off.
@@ -59,7 +60,9 @@ REXCVAR_DEFINE_INT32(menu_hint, 0, "UI", "Menu hint the renderer draws: 0 none, 
 // Three per language (pad, PlayStation, keyboard), English first: see HintLanguage below.
 REXCVAR_DEFINE_STRING(menu_hint_images,
                       "start_prompts,start_prompts_ps,start_prompts_kbm,start_prompts_it,start_prompts_ps_it,start_prompts_kbm_it,"
-                      "start_prompts_fr,start_prompts_ps_fr,start_prompts_kbm_fr",
+                      "start_prompts_fr,start_prompts_ps_fr,start_prompts_kbm_fr,"
+                      "start_prompts_de,start_prompts_ps_de,start_prompts_kbm_de,"
+                      "start_prompts_es,start_prompts_ps_es,start_prompts_kbm_es",
                       "UI", "The menu hints' images, hints/<name>.png, comma-separated");
 REXCVAR_DEFINE_STRING(menu_hint_pos, "353,921", "UI", "Where the menu hint goes: top-left x,y in 1080p pixels of the picture");
 
@@ -83,15 +86,18 @@ constexpr auto kHold = std::chrono::milliseconds(1000);
 #define QOS_EDITION "us"  // cmake/edition.cmake
 #endif
 
-// Which of menu_hint_images' sets of three the prompts use: 0 English, 1 Italian, 2 French (tools/make_quit_hint.py
-// draws them, in the game's own words, short: "SELEZIONA" / "ESCI (TIENI)", "SÉLECTION" / "QUITTER (MAINTENEZ)", user
-// 4 Dec; the French one is 272 px wide, so it needs native patch 0123). The Italian disc is always Italian; otherwise
-// the game's language (--user_language, XLanguage: 4 French, 6 Italian), English for a language with no set yet.
+// Which of menu_hint_images' sets of three the prompts use: 0 English, 1 Italian, 2 French, 3 German, 4 Spanish
+// (tools/make_quit_hint.py draws them, in the game's own words, short, user 4 Dec: "SELEZIONA" / "ESCI (TIENI)",
+// "SÉLECTION" / "QUITTER (MAINTENEZ)", "WÄHLEN" / "ENDE (HALTEN)", "SELECCIONAR" / "SALIR (MANTÉN)"; most are wider
+// than 256 px, so they need native patch 0123). A single-language disc's edition (it, de, es) decides; otherwise the
+// game's language (--user_language, XLanguage: 3 German, 4 French, 5 Spanish, 6 Italian), else English.
 int32_t HintLanguage() {
   static const int32_t set = [] {
     const uint32_t language = rex::cvar::Query<uint32_t>("user_language");
-    const int32_t s = std::strcmp(QOS_EDITION, "it") == 0 || language == 6 ? 1 : language == 4 ? 2 : 0;
-    static const char* const kNames[] = {"English", "Italian", "French"};
+    const auto edition = [](const char* name) { return std::strcmp(QOS_EDITION, name) == 0; };
+    const int32_t s = edition("it") ? 1 : edition("de") ? 3 : edition("es") ? 4
+                      : language == 6 ? 1 : language == 4 ? 2 : language == 3 ? 3 : language == 5 ? 4 : 0;
+    static const char* const kNames[] = {"English", "Italian", "French", "German", "Spanish"};
     REXLOG_INFO("menu_b_quit: prompts in {}", kNames[s]);
     return s;
   }();

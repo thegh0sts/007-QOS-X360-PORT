@@ -1,0 +1,3 @@
+# The German disc's executables hold the same code as the region-free English disc's: only the disc header (media ID)
+# differs (compared decrypted, 4 Dec). So it's built as that disc is, with no address changes (cmake/edition.cmake).
+us

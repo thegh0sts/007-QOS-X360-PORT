@@ -1,6 +1,8 @@
 # Game files - never commit these (copyrighted, and huge)
 game/
 qos-it-game/
+qos-de-game/
+qos-es-game/
 *.xex
 *.xexp
 *.iso

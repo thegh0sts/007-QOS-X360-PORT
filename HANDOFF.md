@@ -1573,6 +1573,21 @@ Italian play test (user, 4 Dec 19:20): existing saves load and play as in Englis
 the Italian, user's choice). 272-276 px wide: needs native patch 0123 (qos17 SDK); an older SDK refuses it ("too
 big") and shows no hint. menu_quit.cpp: set 2, with user_language 4.
 Next: Japanese installer text (translations_pending.py), then more editions as discs turn up.
+**0.2.8 released (4 Dec 19:5x)**: Italian, the installer, French as its own install, Italian/French prompts. Japanese
+shelved (no disc; translations_pending.py stays). For 0.2.9: the install location is a text box (typed paths checked
+after a 0.3 s pause; not a full path -> "Type a full path ..."; locked while installing).
+**German and Spanish discs (4 Dec 20:0x, for 0.2.9)**: qos-de-game / qos-es-game in the repo folder (ignored).
+German media 21551C6C, Spanish 76ECEE40, both PAL 00FF0000, one language each. Decrypted: the German executables
+(sp and mp) are byte for byte the region-free disc's, the Spanish ones the Italian disc's; only the header differs.
+So editions/de and es carry code.txt (us / it): cmake/edition.cmake builds an edition with the maps and function
+lists of the edition its code.txt names (QOS_EDITION_CODE), keeping its own name (QOS_EDITION, the log, the
+prompts) and shader refs. Codegen in the cloud: de = us exactly, es = it (same function bodies). Shader refs:
+ff_shader_refs.py relocate (new): the 227 language-folder shaders found in german/ and spanish/ (9 in place, 218
+moved), all rebuilt equal to us's; level files the same as the reference disc's (sizes; MontenegroTrain.ff de = us,
+siena.ff es = it byte for byte). Prompts: "WÄHLEN" / "ENDE (HALTEN)", "SELECCIONAR" / "SALIR (MANTÉN)" (the discs'
+UI_SELECT, PLATFORM_QUIT, PLATFORM_HOLD shortened); menu_quit.cpp: edition it/de/es decides, else user_language.
+Launcher: German/Spanish installs get de/es with English as the launcher's second language (no code change).
+Next: the user test-installs both.
 
 ## Resume here
 

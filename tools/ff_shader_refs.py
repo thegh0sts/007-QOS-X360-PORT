@@ -2,6 +2,7 @@
 
     python tools/ff_shader_refs.py index MANIFEST OUT.refs --game game [--keep OLD.refs] [--cover]
     python tools/ff_shader_refs.py check IN.refs --game game
+    python tools/ff_shader_refs.py relocate IN.refs OUT.refs --from game --to other_game --lang german
 
 MANIFEST is the native renderer's pipeline manifest (Documents/qos/cache/native/415607FF.manifest.bin, or a master
 merged from several). OUT.refs names each of its shaders by where the game's own files hold it, so the file carries no
@@ -257,6 +258,61 @@ def check(args):
         sys.exit(1)
 
 
+def relocate(args):
+    """Another disc's refs from these: the shaders in the always-loaded language files (english/common.ff and such)
+    are found again in the other disc's language folder (--lang), whose files hold them at other places; the level
+    files' refs stay as they are (a disc's level fastfiles hold their shaders at the same places: checked for the
+    Italian disc, 4 Dec). Each shader is looked for by its stored bytes, at its old offset first, then anywhere in the
+    file (the nearest copy if several)."""
+    header, refs, pipelines = read_refs(args.refs)
+    src_game, dst_game = Path(args.src), Path(args.dst)
+    zones, moved, same, missing, out = {}, 0, 0, [], []
+
+    def zone_of(game, name):
+        key = (str(game), name)
+        if key not in zones:
+            zones[key] = zone(game / name)
+        return zones[key]
+
+    for h, type_, dwords, name, offset, patches in refs:
+        if "/" not in name:
+            out.append((h, type_, dwords, name, offset, patches))
+            continue
+        new_name = f"{args.lang}/{name.split('/', 1)[1]}"
+        stored = zone_of(src_game, name)[offset:offset + dwords * 4]
+        data = zone_of(dst_game, new_name)
+        if data[offset:offset + len(stored)] == stored:
+            at = offset
+            same += 1
+        else:
+            hits, i = [], data.find(stored)
+            while i >= 0:
+                hits.append(i)
+                i = data.find(stored, i + 1)
+            hits = [i for i in hits if i % 4 == 0] or hits
+            if not hits:
+                missing.append(f"{h:016X}")
+                continue
+            at = min(hits, key=lambda i: abs(i - offset))
+            moved += 1
+        out.append((h, type_, dwords, new_name, at, patches))
+    with open(args.out, "wb") as f:
+        f.write(MAGIC + header)
+        for h, type_, dwords, name, offset, patches in out:
+            src = name.encode()
+            f.write(b"R" + struct.pack("<QIIH", h, type_, dwords, len(src)) + src)
+            f.write(struct.pack("<IH", offset, len(patches)))
+            for j, dword in patches:
+                f.write(struct.pack("<H", j) + dword)
+        for record in pipelines:
+            f.write(record)
+    print(f"{args.out}: {len(out)}/{len(refs)} shaders, {same + moved} in {args.lang}/ ({same} at the same place, "
+          f"{moved} moved), {len(pipelines)} pipelines")
+    if missing:
+        print(f"not found in {args.lang}/ ({len(missing)}, left out):", " ".join(missing))
+        sys.exit(1)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -272,8 +328,14 @@ def main():
     c.add_argument("refs")
     c.add_argument("--game", default="game")
     c.add_argument("--manifest")
+    r = sub.add_parser("relocate")
+    r.add_argument("refs")
+    r.add_argument("out")
+    r.add_argument("--from", dest="src", default="game", help="the game folder the refs were made from")
+    r.add_argument("--to", dest="dst", required=True, help="the other disc's game folder")
+    r.add_argument("--lang", required=True, help="the other disc's language folder, e.g. german")
     args = p.parse_args()
-    {"index": index, "check": check}[args.cmd](args)
+    {"index": index, "check": check, "relocate": relocate}[args.cmd](args)
 
 
 if __name__ == "__main__":

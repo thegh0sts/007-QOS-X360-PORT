@@ -9,6 +9,8 @@ port was made with); for any other the build compiles copies of them with that e
 | --- | --- | --- | --- | --- | --- |
 | `us` | Region-free English disc | 06DD88A0 | FFFFFFFF (all) | English, French | The addresses in the sources |
 | `it` | Italian PAL disc | 44C47D22 | 00FF0000 (PAL) | Italian | |
+| `de` | German PAL disc | 21551C6C | 00FF0000 (PAL) | German | The same code as `us` (`code.txt`) |
+| `es` | Spanish PAL disc | 76ECEE40 | 00FF0000 (PAL) | Spanish | The same code as `it` (`code.txt`) |
 
 Keep this table and the one in the main README ("Supported discs") in step when adding an edition.
 
@@ -17,7 +19,15 @@ Each folder holds:
 - `xex.sha256`: the SHA-256 of the edition's `default.xex` and `default_mp.xex`. The build picks the edition from
   these.
 - `disc.json`: the disc's name, media ID, region and languages (the installer shows these and accepts only listed discs).
-- `415607FF.refs` (optional): the edition's own shader refs, where its fastfiles hold shaders at other places than the original's; the build copies it over `pipelines/415607FF.refs`.
+- `code.txt` (optional): another edition whose executables hold the same code (only the disc header differs), named
+  on its last line. The edition is then built with that one's maps and function lists, and needs none of its own.
+  Check by decrypting both executables and comparing the images (the German disc's are the region-free disc's, the
+  Spanish disc's the Italian disc's).
+- `415607FF.refs` (optional): the edition's own shader refs, where its fastfiles hold shaders at other places than
+  the original's; the build copies it over `pipelines/415607FF.refs`. Each disc has its own language folder
+  (`german/common.ff` and such), whose files hold the same shaders elsewhere: `tools/ff_shader_refs.py relocate
+  pipelines/415607FF.refs editions/<name>/415607FF.refs --from game --to <disc folder> --lang <folder>` makes them
+  (from `it`'s refs for `es`). The level fastfiles have been the same on every disc so far.
 - `sp.map`, `mp.map` (not in `us`): every address the code uses (single player, multiplayer), old and new, one pair a
   line, made by `tools/edition_map.py`.
 - `sp_functions.toml`, `mp_functions.toml` (optional): codegen settings only that edition needs, added to codegen's
@@ -57,7 +67,9 @@ last built. Switching editions reruns codegen.
 After adding a hook or any new address, the maps of every edition other than `us` need it too:
 
 1. Decrypt each executable to its PE image (based at 0x82000000): `default.xex` and `default_mp.xex` of `us` and
-   of the edition. Any XEX tool will do; keep the images and the tool's keys out of the repository.
+   of the edition. Any XEX tool will do; keep the images and the tool's keys out of the repository. If both images
+   equal another edition's, the new one only needs `code.txt` naming it (skip to 5; editions with `code.txt` need no
+   maps after a source change either).
 2. `python3 tools/edition_map.py --sp us/default.img it/default.img --mp us/default_mp.img it/default_mp.img
    --out-dir editions/it`
 3. Read what it prints: every address should be mapped, and the ones it lists "to check by hand" (addresses.tsv,
@@ -66,4 +78,6 @@ After adding a hook or any new address, the maps of every edition other than `us
    targets). This-adjust thunks are matched by their adjustment, their target's code and the class tables that
    point to them, since the linker reorders them; a thunk that only the edition has goes in `sp_functions.toml` /
    `mp_functions.toml`.
-5. A new edition also needs its `xex.sha256` (`sha256sum default.xex default_mp.xex`) and a line in the table above.
+5. A new edition also needs its `xex.sha256` (`sha256sum default.xex default_mp.xex`), `disc.json`, its shader refs
+   (`ff_shader_refs.py relocate`, above), its title-screen prompts (`tools/make_quit_hint.py` LANGUAGES and
+   `src/menu_quit.cpp`) and a line in the table above.

@@ -2706,6 +2706,12 @@ TEXT = {
         'La ruta tiene caracteres que las herramientas de compilación no admiten: {characters}',
         'Il percorso contiene caratteri che gli strumenti di compilazione non gestiscono: {characters}',
     ),
+    'Type a full path, for example {example}': (
+        'Gib einen vollständigen Pfad ein, zum Beispiel {example}',
+        'Saisissez un chemin complet, par exemple {example}',
+        'Escribe una ruta completa, por ejemplo {example}',
+        'Inserisci un percorso completo, ad esempio {example}',
+    ),
     'No special characters in the path': (
         'Keine Sonderzeichen im Pfad',
         'Aucun caractère spécial dans le chemin',
