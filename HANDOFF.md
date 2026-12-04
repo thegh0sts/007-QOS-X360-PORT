@@ -1567,7 +1567,12 @@ native-plugin patch 0123 moves the hint image to a storage buffer of its own, up
 glslangValidator; not built or run yet). SDK_BUNDLE bumped to qos17: rebuild the SDK (tools\build_native.bat) before
 the next build_installer.bat, and upload the qos17 bundle to the "sdk" release before pushing (launcher.yml needs it).
 The Italian pictures (167-171 wide) fit the old limit too, so they work without the new SDK.
-Next: French prompts (the EN/FR disc's french\ strings), then step 5 (play test).
+Italian play test (user, 4 Dec 19:20): existing saves load and play as in English.
+**French title-screen prompts (4 Dec 19:30)**: hints/start_prompts_fr, _ps_fr, _kbm_fr: "SÉLECTION" over "QUITTER
+(MAINTENEZ)" (the EN/FR disc's french\ UI_SELECT, PLATFORM_QUIT "Quitter", PLATFORM_HOLD "Maintenez &&1": short, as
+the Italian, user's choice). 272-276 px wide: needs native patch 0123 (qos17 SDK); an older SDK refuses it ("too
+big") and shows no hint. menu_quit.cpp: set 2, with user_language 4.
+Next: Japanese installer text (translations_pending.py), then more editions as discs turn up.
 
 ## Resume here
 

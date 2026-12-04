@@ -162,11 +162,14 @@ def hint(symbol, text, out):
 
 
 # The title screen's two prompts per language: (select label, quit label, file suffix). The words are the game's own,
-# from each disc's strings (src/menu_quit.cpp picks the set). Italian (user, 4 Dec): UI_SELECT "SELEZIONA",
+# from each disc's strings (src/menu_quit.cpp picks the set, in this order). Italian (user, 4 Dec): UI_SELECT "SELEZIONA",
 # PLATFORM_QUIT "Esci", and "(TIENI)" from PLATFORM_HOLD "Tieni premuto" shortened, by the user's choice.
 LANGUAGES = [
     ("SELECT", "QUIT (HOLD)", ""),
     ("SELEZIONA", "ESCI (TIENI)", "_it"),
+    # French (user, 4 Dec: short, as the Italian): UI_SELECT "SÉLECTION", PLATFORM_QUIT "Quitter", PLATFORM_HOLD
+    # "Maintenez &&1" without the button. 272 px wide: needs native patch 0123's bigger hint (up to 512x96).
+    ("SÉLECTION", "QUITTER (MAINTENEZ)", "_fr"),
 ]
 
 
