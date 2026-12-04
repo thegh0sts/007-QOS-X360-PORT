@@ -152,6 +152,8 @@ Useful options: `--frame_rate=60`, `--fov=90`, `--vsync=false`, `--present_effec
 - AMD FidelityFX — FSR 1 and CAS in the presenter.
 - The launcher is adapted from this author's *Eat Lead* and *The Bourne Conspiracy* ports.
 - Xenia Canary's game patch notes (by Sowa_95) pointed to the frame limiter.
+- The app icon is by [Gector(lint)Nathan](https://www.steamgriddb.com/profile/76561198319864298) on
+  [SteamGridDB](https://cdn2.steamgriddb.com/icon/a7a6f365a5a569a14a4c76ddc6ec6f60.png), with its frame trimmed.
 
 *007: Quantum of Solace* is a trademark of its owners. This project is not affiliated with or endorsed by
 Activision, Treyarch, MGM, Danjaq or Microsoft.
