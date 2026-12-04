@@ -1587,7 +1587,9 @@ moved), all rebuilt equal to us's; level files the same as the reference disc's 
 siena.ff es = it byte for byte). Prompts: "WÄHLEN" / "ENDE (HALTEN)", "SELECCIONAR" / "SALIR (MANTÉN)" (the discs'
 UI_SELECT, PLATFORM_QUIT, PLATFORM_HOLD shortened); menu_quit.cpp: edition it/de/es decides, else user_language.
 Launcher: German/Spanish installs get de/es with English as the launcher's second language (no code change).
-Next: the user test-installs both.
+Tested by the user (4 Dec 20:25 German, 20:37 Spanish): both install, play and show their prompts.
+README lists both as "Coming soon" (pushed, 709b941). Next: commit the German/Spanish work and the typed install
+path for 0.2.9.
 
 ## Resume here
 
