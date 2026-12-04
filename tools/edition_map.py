@@ -139,6 +139,7 @@ class Image:
 class Mapper:
     def __init__(self, ref, new):
         self.ref, self.new = ref, new
+        self._thunks = None
         sig = lambda img, b, n: hash(tuple(img.masked(b, n)))
         a = [sig(ref, b, n) for b, n in ref.funcs]
         b = [sig(new, x, n) for x, n in new.funcs]
@@ -167,9 +168,79 @@ class Mapper:
         i = bisect.bisect_right(self.deltas, (a, 1 << 40)) - 1
         return self.deltas[i][1] if i >= 0 else None
 
-    def map(self, a):
+    def branch(self, img, a):
+        """The target of an unconditional b/bl at a, or None."""
+        w = img.word(a)
+        if w >> 26 != 18:
+            return None
+        d = w & 0x3FFFFFC
+        return a + (d - 0x4000000 if d & 0x2000000 else d)
+
+    def body(self, img, a, limit=16):
+        """The masked code of a function from a up to its first blr, bctr or b (a few words at most)."""
+        out = []
+        for k in range(limit):
+            w = img.word(a + 4 * k)
+            out += img.masked(a + 4 * k, 1)
+            if w in (0x4E800020, 0x4E800420) or (w >> 26 == 18 and not w & 1):
+                break
+        return out
+
+    def pointers(self, img, value):
+        """Addresses outside .text holding value (vtable slots and other tables of code pointers)."""
+        pat, out = struct.pack(">I", value), []
+        s, n = img.sections[".text"]
+        i = img.data.find(pat)
+        while i >= 0:
+            x = BASE + i
+            if i % 4 == 0 and not s <= x < s + n:
+                out.append(x)
+            i = img.data.find(pat, i + 1)
+        return out
+
+    def thunk(self, a, depth=0):
+        """A this-adjust thunk (addi r3,r3,n; b target), as the class tables of them hold. These tables are
+        reordered between builds, and the thunks with them, so the thunk is matched by what it is, not by place:
+        the same adjustment, and a target with the same code. Several such thunks: the one the edition's tables
+        point to where ours do, else the one whose target is ours mapped, else the nearest."""
+        ref, new = self.ref, self.new
+        w0, target = ref.word(a), self.branch(ref, a + 4)
+        if w0 >> 26 != 14 or (w0 >> 16) & 31 != 3 or (w0 >> 21) & 31 != 3 or target is None or ref.word(a + 4) & 1:
+            return None
+        if self._thunks is None:
+            s, n = new.sections[".text"]
+            self._thunks = collections.defaultdict(list)
+            for x in range(s, s + n - 4, 4):
+                w = new.word(x)
+                if w >> 26 == 14 and (w >> 16) & 31 == 3 and (w >> 21) & 31 == 3 and new.function_of(x) is None:
+                    t = self.branch(new, x + 4)
+                    if t is not None and not new.word(x + 4) & 1:
+                        self._thunks[w].append((x, t))
+        code = self.body(ref, target)
+        hits = [x for x, t in self._thunks.get(w0, []) if self.body(new, t) == code]
+        if len(hits) > 1:
+            votes = collections.Counter()
+            for p in self.pointers(ref, a):
+                q = self.map(p, depth + 1)[0] if depth < 3 else None
+                if q is not None and new.word(q) in hits:
+                    votes[new.word(q)] += 1
+            if votes:
+                return votes.most_common(1)[0][0]
+            mapped = self.map(target, depth + 1)[0] if depth < 3 else None
+            same = [x for x in hits if self.branch(new, x + 4) == mapped]
+            hits = same or hits
+        if not hits:
+            return None
+        guess = a + (self.code_delta_near(a) or 0)
+        return min(hits, key=lambda x: abs(x - guess))
+
+    def map(self, a, depth=0):
         """(new address or None, how, check)"""
         ref, new = self.ref, self.new
+        if ref.in_text(a) and ref.function_of(a) is None:
+            t = self.thunk(a, depth)
+            if t is not None:
+                return t, "thunk (adjustment and target code)", ""
         if ref.in_text(a):
             f = ref.function_of(a)
             if f is not None and f in self.func:

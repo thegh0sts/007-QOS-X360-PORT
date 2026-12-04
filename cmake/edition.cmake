@@ -203,6 +203,15 @@ function(qos_edition_setup program manifest_name)
             string(REPLACE "\"${inc}\"" "\"${inc_name}\"" new_text "${new_text}")
         endforeach()
     endif()
+    # Function starts only the edition has (code with no counterpart in us, e.g. an extra thunk), from
+    # editions/<name>/<program>_functions.toml: added to the includes as they are.
+    set(extra "${QOS_EDITIONS_DIR}/${edition}/${program}_functions.toml")
+    if(EXISTS "${extra}" AND new_text MATCHES "includes[ \t]*=[ \t]*\\[")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${extra}")
+        configure_file("${extra}" "${gen}/edition_${program}_functions.toml" COPYONLY)
+        string(REGEX REPLACE "(includes[ \t]*=[ \t]*\\[[^]]*)\\]" "\\1, \"edition_${program}_functions.toml\"]"
+            new_text "${new_text}")
+    endif()
     foreach(key game_root file_path out_directory_path)
         _qos_toml_string("${mtext}" "${key}" value)
         if(key STREQUAL "game_root" AND QOS_GAME_DIR)
@@ -272,4 +281,15 @@ function(qos_edition_include_dirs target)
         target_include_directories(${target} BEFORE PRIVATE ${QOS_EDITION_INCLUDE_DIRS})
     endif()
     target_compile_definitions(${target} PRIVATE QOS_EDITION="${QOS_EDITION_NAME}")
+endfunction()
+
+# The command (for an add_custom_target's COMMAND list) that puts this edition's shader refs over the original
+# edition's in <dir>: editions/<name>/415607FF.refs, when the edition has one. Empty for us or an edition without.
+function(qos_edition_refs_command out_var dir)
+    set(refs "${QOS_EDITIONS_DIR}/${QOS_EDITION_NAME}/415607FF.refs")
+    if(NOT QOS_EDITION_NAME STREQUAL "us" AND EXISTS "${refs}")
+        set(${out_var} COMMAND ${CMAKE_COMMAND} -E copy_if_different "${refs}" "${dir}/415607FF.refs" PARENT_SCOPE)
+    else()
+        set(${out_var} "" PARENT_SCOPE)
+    endif()
 endfunction()

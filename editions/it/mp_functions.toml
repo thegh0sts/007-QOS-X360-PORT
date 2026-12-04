@@ -1,0 +1,46 @@
+# Function starts and switch tables only the Italian default_mp.xex has, or has differently (cmake/edition.cmake adds
+# this file to codegen's includes, after mp_functions.toml: a [[switch_tables]] entry here replaces the translated one).
+
+# The asset-type size switch (sub_821E1168; us: mp_functions.toml): the translated table is wrong here. The Italian
+# linker points entries 24, 26 and 28 at 0x821E1200 and 25 at 0x821E11F8 (us: the other way round), and entry 16 at
+# its own far "return 4" (0x822F4438). These are the Italian table's entries (0x82547D80), read from default_mp.xex.
+[[switch_tables]]
+address = 0x821E117C
+register = 3
+labels = [
+  0x821E1180, 0x821E1188, 0x821E1190, 0x821E1198, 0x821E11A0, 0x821E11A8, 0x821E11B0, 0x821E1198,
+  0x821E11B8, 0x821E11C0, 0x821E1180, 0x821E11C8, 0x821E11D0, 0x821E11D0, 0x821E11D8, 0x821E11C0,
+  0x822F4438, 0x821E1180, 0x821E11E0, 0x821E1198, 0x0, 0x821E11E8, 0x821E1180, 0x821E11F0,
+  0x821E1200, 0x821E11F8, 0x821E1200, 0x821E1208, 0x821E1200, 0x0, 0x0, 0x0,
+  0x0, 0x821E1180, 0x821E1198, 0x821E1180, 0x821E1198, 0x821E1208, 0x821E1180,
+]
+
+# sub_8226FFC0 (us sub_82270538, the same code): its jump table sits exactly at 0x82270000, so the code builds the
+# address as lis r12,0x8227 / addi r12,r12,0, which the analyzer doesn't take for a table (us: addi 0x578), and the
+# bctr became an indirect call. 59 entries (cmplwi r10,0x3A), indexed by r10 (r11 - 17), all inside the function.
+[[switch_tables]]
+address = 0x8226FFFC
+register = 10
+labels = [
+  0x82270160, 0x82270278, 0x82270104, 0x822703D0, 0x822703D0, 0x822703D0, 0x822703D0, 0x822703D0,
+  0x822703D0, 0x822703D0, 0x822703D0, 0x822703D0, 0x822703D0, 0x822703D0, 0x822703D0, 0x82270178,
+  0x822703D0, 0x822701A4, 0x822701D0, 0x822701FC, 0x822703D0, 0x822703D0, 0x822703D0, 0x822703D0,
+  0x822703D0, 0x822703D0, 0x822703D0, 0x822703D0, 0x822703D0, 0x822700EC, 0x822703D0, 0x822703D0,
+  0x822703D0, 0x822703D0, 0x822703D0, 0x82270228, 0x822703D0, 0x822703D0, 0x822703D0, 0x822703D0,
+  0x822703D0, 0x822703D0, 0x822703D0, 0x822703D0, 0x822703D0, 0x822703D0, 0x822703D0, 0x822703D0,
+  0x822703D0, 0x822702B4, 0x822702E0, 0x822703D0, 0x822703D0, 0x822703D0, 0x822703D0, 0x822703D0,
+  0x822703D0, 0x8227036C, 0x822703B4,
+]
+
+# Code the class tables (vtables) point to that has no registered counterpart in us (found by comparing, for us and
+# it, the pointers in data to code that codegen didn't register; the linker lays these out differently per build):
+# this-adjusting thunks (addi r3,r3,n; b target). Each would stop the game with "Call to invalid or unregistered
+# function" when called.
+[functions]
+0x82109298 = { name = "sub_82109298" }  # data ref
+0x8211DE08 = { name = "sub_8211DE08" }  # data ref
+0x82120C90 = { name = "sub_82120C90" }  # data ref
+0x82120CC0 = { name = "sub_82120CC0" }  # data ref
+0x82120CD0 = { name = "sub_82120CD0" }  # data ref
+0x82120CE0 = { name = "sub_82120CE0" }  # data ref
+0x82120D10 = { name = "sub_82120D10" }  # data ref

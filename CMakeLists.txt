@@ -88,10 +88,14 @@ target_compile_definitions(qos PRIVATE QOS_VERSION="${QOS_RELEASE}")
 # when qos.exe is relinked: on 20 Nov a changed playstation.txt didn't reach the build folder). pipelines/: shader refs
 # (tools/ff_shader_refs.py, native patch 0027): every shader and pipeline the native renderer has seen, named by where
 # the game's fastfiles hold it (no game data), built at startup so levels don't pop in on their first visit.
+# Another edition's own shader refs (its fastfiles hold some shaders at other places: editions/<name>/415607FF.refs)
+# replace the original edition's in the build folder.
+qos_edition_refs_command(QOS_EDITION_REFS_COMMAND $<TARGET_FILE_DIR:qos>/pipelines)
 add_custom_target(qos_assets ALL
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/hints $<TARGET_FILE_DIR:qos>/hints
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/prompts $<TARGET_FILE_DIR:qos>/prompts
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/pipelines $<TARGET_FILE_DIR:qos>/pipelines
+    ${QOS_EDITION_REFS_COMMAND}
     COMMENT "Copying menu hints, PlayStation button pictures and shader refs")
 add_dependencies(qos_assets qos)
 

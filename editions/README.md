@@ -16,8 +16,18 @@ Each folder holds:
 
 - `xex.sha256`: the SHA-256 of the edition's `default.xex` and `default_mp.xex`. The build picks the edition from
   these.
+- `disc.json`: the disc's name, media ID, region and languages (the installer shows these and accepts only listed discs).
+- `415607FF.refs` (optional): the edition's own shader refs, where its fastfiles hold shaders at other places than the original's; the build copies it over `pipelines/415607FF.refs`.
 - `sp.map`, `mp.map` (not in `us`): every address the code uses (single player, multiplayer), old and new, one pair a
   line, made by `tools/edition_map.py`.
+- `sp_functions.toml`, `mp_functions.toml` (optional): codegen settings only that edition needs, added to codegen's
+  includes as they are, after ours: function starts with no counterpart in `us` (extra this-adjust thunks, code the
+  class tables point to), and `[[switch_tables]]` the analyzer misses there or that differ (an entry for the same
+  bctr replaces the translated one). Needed when codegen stops with "target not in any function", or the game with
+  "Call to invalid or unregistered function". The linker lays out small shared code (thunks, "return N" functions)
+  differently per build, so check after a new edition's first codegen: the number of `switch (` in the generated
+  code should equal `us`'s, and no pointer in the game's data should point at code codegen didn't register that
+  `us` has registered (the Italian edition: 3 + 7 such starts, 1 + 2 tables).
 - `addresses.tsv` (not in `us`): the mapping's report, one line per place an address is written, with how it was
   found and anything to check by hand.
 
@@ -52,4 +62,8 @@ After adding a hook or any new address, the maps of every edition other than `us
    --out-dir editions/it`
 3. Read what it prints: every address should be mapped, and the ones it lists "to check by hand" (addresses.tsv,
    column `check`) looked at: usually functions whose code differs in that edition.
-4. A new edition also needs its `xex.sha256` (`sha256sum default.xex default_mp.xex`) and a line in the table above.
+4. Run codegen for the edition (a configure with `-DQOS_EDITION=<name>`, then the `qos_codegen` and `qosmp_codegen`
+   targets). This-adjust thunks are matched by their adjustment, their target's code and the class tables that
+   point to them, since the linker reorders them; a thunk that only the edition has goes in `sp_functions.toml` /
+   `mp_functions.toml`.
+5. A new edition also needs its `xex.sha256` (`sha256sum default.xex default_mp.xex`) and a line in the table above.

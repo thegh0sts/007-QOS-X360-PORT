@@ -1,0 +1,32 @@
+# Function starts only the Italian default.xex has (cmake/edition.cmake adds this file to codegen's includes).
+
+[functions]
+# A this-adjusting thunk (addi r3,r3,4; b 0x82108B88) with no counterpart in us, reached from the thunk at
+# 0x82120C78. Codegen: "b 0x8211FF40 from 0x82120C7C - target not in any function".
+0x8211FF40 = { name = "sub_8211FF40" }
+# Code the class tables (vtables) point to that has no registered counterpart in us (found by comparing, for us and
+# it, the pointers in data to code that codegen didn't register; the linker lays these out differently per build).
+# Each would stop the game with "Call to invalid or unregistered function" when called.
+0x8211DBF0 = { name = "sub_8211DBF0" }  # data ref (8): addi r3,r3,-4; b 0x821078A8
+0x82120C90 = { name = "sub_82120C90" }  # data ref: addi r3,r3,-16; b 0x8211FC18
+0x824A29A0 = { name = "sub_824A29A0" }  # data ref (2): lwz r3,0xDC(r3); blr
+0x821C1D30 = { name = "sub_821C1D30" }  # data ref (2): li r3,16; blr, a case of the size switch below that class
+#   tables also point to (us: 0x821C1C28, in default_functions.toml). Second start crashed here once the switch was
+#   recognised (the switch made it a label, no longer a function of its own).
+
+# The asset-type size switch (sub_821C1CB0, us sub_821C1B90 / multiplayer sub_821E1168): "li r3,N; blr" per asset
+# type, jump table 0x825E81B8 indexed by r3, 39 entries. In us every entry is local, so the analyzer finds the table;
+# here the linker pointed entry 0 (and others) at far-away shared "return N" functions (0x824A1D78 return 12,
+# 0x823B93B0 return 4, 0x825213F0 return 24, 0x82529FE0 return 8), so the analyzer dropped the table and the bctr
+# became an indirect call: the first start crashed with "Call to invalid or unregistered function at guest address
+# 0x821C1CC8" (entry 1). Entries outside the switch are known functions and become tail calls; 0 = unused type.
+[[switch_tables]]
+address = 0x821C1CC4
+register = 3
+labels = [
+  0x824A1D78, 0x821C1CC8, 0x821C1CD0, 0x821C1D30, 0x821C1CD8, 0x821C1CE0, 0x821C1CE8, 0x821C1D30,
+  0x821C1CF0, 0x821C1D10, 0x824A1D78, 0x821C1CF8, 0x821C1D00, 0x821C1D00, 0x821C1D08, 0x821C1D10,
+  0x823B93B0, 0x824A1D78, 0x821C1D18, 0x821C1D30, 0x0, 0x825213F0, 0x824A1D78, 0x821C1D20,
+  0x82529FE0, 0x821C1D28, 0x82529FE0, 0x821C1D38, 0x82529FE0, 0x0, 0x0, 0x0,
+  0x0, 0x824A1D78, 0x821C1D30, 0x824A1D78, 0x821C1D30, 0x821C1D38, 0x824A1D78,
+]

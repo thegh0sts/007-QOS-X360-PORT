@@ -57,9 +57,11 @@ target_include_directories(qosmp PRIVATE ${QOS_SP_DIR}/src)
 qos_edition_include_dirs(qosmp)
 
 # Single player's renderer assets (shader refs, button pictures), so the native renderer behaves the same.
+qos_edition_refs_command(QOS_EDITION_REFS_COMMAND $<TARGET_FILE_DIR:qosmp>/pipelines)
 add_custom_target(qosmp_assets ALL
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${QOS_SP_DIR}/prompts $<TARGET_FILE_DIR:qosmp>/prompts
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${QOS_SP_DIR}/pipelines $<TARGET_FILE_DIR:qosmp>/pipelines
+    ${QOS_EDITION_REFS_COMMAND}
     COMMENT "Copying button pictures and shader refs")
 add_dependencies(qosmp_assets qosmp)
 
