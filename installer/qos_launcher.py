@@ -15,6 +15,7 @@ import json
 import mmap
 import os
 import re
+import shutil
 import subprocess
 import threading
 import time
@@ -496,21 +497,81 @@ def user_data_dir(info) -> Path:
     return docs / "qos"
 
 
-def backup_saves(info) -> Path:
+def install_summary(s, info) -> str:
+    """The Game files tab's line under the install's folder: which disc it was installed from and the game's language
+    (user, 4 Dec: helps with bug reports now that there are several discs). Empty for an unknown disc."""
+    edition = install_edition(info)
+    if not edition:
+        return ""
+    return "\n" + tr("Disc: {edition} (media ID {id})", edition=tr(edition.name), id=edition.media_id) + "\n" + \
+        tr("Game language: {language}", language=tr(game_language(s, info)))
+
+
+# Folders in the user data that aren't saves: a backup leaves them out and a restore leaves them alone.
+NOT_SAVES = ("cache", "backups")
+
+
+def backup_saves(info, suffix="") -> Path:
     """Zips the game's user data, leaving out caches and older backups, to <user data>\\backups."""
     root = user_data_dir(info)
     if not root.is_dir():
         raise OSError(f"{root} doesn't exist yet: start the game once first")
-    out = root / "backups" / time.strftime("saves-%Y%m%d-%H%M%S.zip")
+    out = root / "backups" / time.strftime(f"saves-%Y%m%d-%H%M%S{suffix}.zip")
     out.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for path in root.rglob("*"):
             rel = path.relative_to(root)
-            if rel.parts and rel.parts[0] in ("cache", "backups"):
+            if rel.parts and rel.parts[0] in NOT_SAVES:
                 continue
             if path.is_file():
                 z.write(path, rel)
     return out
+
+
+def saves_backup_entries(path: Path):
+    """A backup's files, checked before anything is replaced: relative paths only, none under cache/ or backups/.
+    Raises ValueError for a zip that isn't a saves backup."""
+    with zipfile.ZipFile(path) as z:
+        names = [n for n in z.namelist() if not n.endswith("/")]
+    if not names:
+        raise ValueError("empty")
+    for n in names:
+        parts = Path(n.replace("\\", "/")).parts
+        if n.startswith(("/", "\\")) or ":" in n or ".." in parts or (parts and parts[0] in NOT_SAVES):
+            raise ValueError(n)
+    return names
+
+
+def restore_saves(info, backup: Path) -> Path:
+    """Puts a backup made by backup_saves back: the current saves are backed up first (..._before-restore.zip, the
+    returned path), then everything in the user data but cache/ and backups/ is replaced by the backup's files."""
+    root = user_data_dir(info)
+    saves_backup_entries(backup)
+    before = backup_saves(info, "_before-restore") if root.is_dir() else None
+    for child in list(root.iterdir()) if root.is_dir() else []:
+        if child.name in NOT_SAVES:
+            continue
+        if child.is_dir():
+            shutil.rmtree(child)
+        else:
+            child.unlink()
+    with zipfile.ZipFile(backup) as z:
+        z.extractall(root)
+    return before
+
+
+def game_running(info) -> bool:
+    """qos.exe or qosmp.exe of any install is running (a restore under a running game would be overwritten by it)."""
+    names = ("qos.exe", "qosmp.exe") if IS_WINDOWS else ("qos", "qosmp")
+    try:
+        if IS_WINDOWS:
+            out = subprocess.run(["tasklist", "/fo", "csv", "/nh"], capture_output=True, text=True, errors="replace",
+                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), timeout=10).stdout.lower()
+            return any(f'"{n}"' in out for n in names)
+        out = subprocess.run(["ps", "-eo", "comm="], capture_output=True, text=True, timeout=10).stdout.split()
+        return any(n in out for n in names)
+    except (OSError, subprocess.SubprocessError):
+        return False
 
 
 def save_display_name(header: Path):
@@ -1229,7 +1290,7 @@ class SettingsView(tk.Frame):
         # The same two columns as the settings tabs: what each thing is on the left, its buttons on the right
         # (user, 27 Nov).
         setting_name(box, 0, "Install location")
-        note(box, 1, str(info['game']))
+        note(box, 1, str(info['game']) + install_summary(self.s, info))
         self._button_stack(box, 0, [(tr("Reinstall from a disc image..."), on_reinstall),
                                     (tr("Use a different install..."), on_locate)], pady=(2, 18))
         setting_name(box, 2, "Help")
@@ -1461,6 +1522,7 @@ class SettingsView(tk.Frame):
         self.saves_label.pack(fill="x", pady=(1, 0))
         self._button_stack(box, 0, [(tr("Open saves folder"), self.open_saves),
                                     (tr("Back up saves"), self.backup_saves),
+                                    (tr("Restore saves..."), self.restore_saves),
                                     (tr("Refresh"), self.refresh_saves)], pady=(2, 10))
         style = ttk.Style(self)
         style.configure("Saves.Treeview", background=BG, fieldbackground=BG, foreground=FG, rowheight=24,
@@ -2058,14 +2120,44 @@ class SettingsView(tk.Frame):
         except (OSError, zipfile.BadZipFile) as e:
             messagebox.showerror(tr("Back up saves"), tr("Couldn't back up the saves: {error}", error=e))
             return
-        messagebox.showinfo(tr("Back up saves"), tr("Saved {file} to {folder}.\n\nTo restore it, close the game and "
-                                                    "unzip it into {saves folder}, replacing the files there.")
-                            .replace("{file}", out.name).replace("{folder}", str(out.parent))
-                            .replace("{saves folder}", str(out.parent.parent)))
+        messagebox.showinfo(tr("Back up saves"), tr("Saved {file} to {folder}.\n\nTo put it back, use Restore saves... "
+                                                    "on this tab.", file=out.name, folder=out.parent))
         try:
             open_path(out.parent)
         except OSError:
             pass
+
+    def restore_saves(self):
+        """Restore saves... (user, 4 Dec): pick a backup, confirm, and it replaces the saves; the current ones are
+        backed up first, so a restore can itself be undone."""
+        title = tr("Restore saves")
+        if game_running(self.info):
+            messagebox.showerror(title, tr("Close the game first: it's still running."))
+            return
+        folder = user_data_dir(self.info) / "backups"
+        path = filedialog.askopenfilename(title=tr("Choose a saves backup"),
+                                          initialdir=str(folder) if folder.is_dir() else None,
+                                          filetypes=[(tr("Saves backups"), "*.zip"), (tr("All files"), "*.*")])
+        if not path:
+            return
+        backup = Path(path)
+        try:
+            saves_backup_entries(backup)
+        except (OSError, ValueError, zipfile.BadZipFile):
+            messagebox.showerror(title, tr("{file} isn't a saves backup made by the launcher.", file=backup.name))
+            return
+        if not messagebox.askyesno(title, tr("Replace your saves with the backup {file}?\n\nYour current saves are "
+                                             "backed up first, so you can go back to them.", file=backup.name)):
+            return
+        try:
+            before = restore_saves(self.info, backup)
+        except (OSError, ValueError, zipfile.BadZipFile) as e:
+            messagebox.showerror(title, tr("Couldn't restore the saves: {error}", error=e))
+            self.refresh_saves()
+            return
+        self.refresh_saves()
+        messagebox.showinfo(title, tr("Restored {file}.", file=backup.name) + (
+            "\n\n" + tr("Your saves from before are in {backup}.", backup=before) if before else ""))
 
     def refresh_saves(self):
         root = user_data_dir(self.info)
