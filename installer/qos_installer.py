@@ -2140,10 +2140,29 @@ class InstallView(tk.Frame):
         self.after(100, self.poll)
 
 
+def style_title_bar(window):
+    """Windows 11: the title bar in the theme's colours (user, 4 Dec): parchment caption, charcoal title, copper border,
+    through DwmSetWindowAttribute (DWMWA_BORDER_COLOR 34, DWMWA_CAPTION_COLOR 35, DWMWA_TEXT_COLOR 36). Windows 10
+    has no such attributes and ignores them; elsewhere the desktop draws the title bar."""
+    if not IS_WINDOWS:
+        return
+    try:
+        window.update_idletasks()  # the window's frame (the title bar's owner) exists once it's been made
+        hwnd = ctypes.windll.user32.GetParent(window.winfo_id())
+        for attribute, colour in ((34, ACCENT), (35, BG), (36, FG)):
+            rgb = int(colour[1:], 16)
+            colorref = ctypes.c_uint32(((rgb & 0xFF) << 16) | (rgb & 0xFF00) | (rgb >> 16))  # 0x00BBGGRR
+            ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, attribute, ctypes.byref(colorref),
+                                                       ctypes.sizeof(colorref))
+    except (AttributeError, OSError, tk.TclError):
+        pass
+
+
 def make_root(title):
     root = tk.Tk()
     root.title(title)
     root.configure(bg=BG)
+    style_title_bar(root)
     icon = resource_dir() / "icon.ico"
     png = resource_dir() / "icon.png"  # Linux: Tk takes window icons as pictures, not .ico files
     try:
