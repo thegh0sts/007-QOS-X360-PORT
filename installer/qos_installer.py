@@ -1371,9 +1371,9 @@ class Installer:
 # UI
 # --------------------------------------------------------------------------
 
-# The launcher's look (the design canvas "007 Quantum of Solace launcher mockup"): graphite with a sand-gold accent,
-# the title in Bahnschrift (Windows' own condensed face), plain text: no logo. Text on the accent is dark.
-TITLE_TEXT = "QUANTUM OF SOLACE"
+# The title at the top left of the launcher and installer, in Bahnschrift (Windows' own condensed face), plain text:
+# no logo. The game's full name in capitals (user, 5 Dec).
+TITLE_TEXT = "007: QUANTUM OF SOLACE"
 TITLE_FONT = ("Bahnschrift SemiBold", 26)
 # The launcher's and installer's colours (user, 4 Dec: a theme from the "Quantum of Solace 7 Recomp" poster): the
 # poster's parchment sky for the background, its copper title letters for the accent, the charcoal of "OF" and the
@@ -1605,7 +1605,7 @@ def setup_style(widget):
 
 
 # The game's own title in each language (default.xex's title table; Japanese from its release), in capitals.
-GAME_TITLE = {"de": "EIN QUANTUM TROST", "ja": "007 慰めの報酬"}
+GAME_TITLE = {"de": "007: EIN QUANTUM TROST", "ja": "007 慰めの報酬"}
 
 
 def toggle_group(parent, bg, labels, current, choose):
@@ -2143,19 +2143,34 @@ class InstallView(tk.Frame):
 def style_title_bar(window):
     """Windows 11: the title bar in the theme's colours (user, 4 Dec): parchment caption, charcoal title, copper border,
     through DwmSetWindowAttribute (DWMWA_BORDER_COLOR 34, DWMWA_CAPTION_COLOR 35, DWMWA_TEXT_COLOR 36). Windows 10
-    has no such attributes and ignores them; elsewhere the desktop draws the title bar."""
+    has no such attributes and ignores them; elsewhere the desktop draws the title bar.
+    Tk makes a window's frame (which owns the title bar) only when the window is first shown, so this waits for that
+    (<Map>); wm_frame() then gives the frame's handle."""
     if not IS_WINDOWS:
         return
-    try:
-        window.update_idletasks()  # the window's frame (the title bar's owner) exists once it's been made
-        hwnd = ctypes.windll.user32.GetParent(window.winfo_id())
-        for attribute, colour in ((34, ACCENT), (35, BG), (36, FG)):
-            rgb = int(colour[1:], 16)
-            colorref = ctypes.c_uint32(((rgb & 0xFF) << 16) | (rgb & 0xFF00) | (rgb >> 16))  # 0x00BBGGRR
-            ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, attribute, ctypes.byref(colorref),
-                                                       ctypes.sizeof(colorref))
-    except (AttributeError, OSError, tk.TclError):
-        pass
+
+    def apply(_event=None):
+        try:
+            hwnd = int(window.wm_frame(), 16)
+            if not hwnd:
+                return
+            for attribute, colour in ((34, ACCENT), (35, BG), (36, FG)):
+                rgb = int(colour[1:], 16)
+                colorref = ctypes.c_uint32(((rgb & 0xFF) << 16) | (rgb & 0xFF00) | (rgb >> 16))  # 0x00BBGGRR
+                ctypes.windll.dwmapi.DwmSetWindowAttribute(ctypes.c_void_p(hwnd), attribute, ctypes.byref(colorref),
+                                                           ctypes.sizeof(colorref))
+        except (AttributeError, OSError, ValueError, tk.TclError):
+            pass
+
+    if window.winfo_ismapped():
+        apply()
+    else:
+        # Once: <Map> also fires for every child widget shown later, so keep only the window's own first one.
+        def first_map(event):
+            if event.widget is window:
+                window.unbind("<Map>", binding)
+                apply()
+        binding = window.bind("<Map>", first_map, add="+")
 
 
 def make_root(title):

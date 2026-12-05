@@ -33,7 +33,7 @@ import launcher_text
 import xex_achievements
 from launcher_text import tr, tr_label
 from qos_installer import (ACCENT, ACCENT_HOVER, APP_NAME, BG, EDGE, KNOB, PANEL, TRACK_OFF, UNLIT, UNLIT_HOVER, IS_WINDOWS, SlimScrollbar, clean_env, data_home, desktop_dir, dropdown, DIM,
-                           exe_name, FG, LAUNCHER_HOME, ON_ACCENT, open_path, plugin_glob, TITLE_FONT, TITLE_TEXT,
+                           exe_name, FG, GAME_TITLE, LAUNCHER_HOME, ON_ACCENT, open_path, plugin_glob, TITLE_FONT, TITLE_TEXT,
                            InstallView, install_info_path, make_root, start_game, supported_editions)
 
 VERSION = "0.2.8"
@@ -1236,7 +1236,8 @@ class SettingsView(tk.Frame):
 
         head = tk.Frame(self, bg=BG)
         head.pack(fill="x", padx=28, pady=(20, 4))
-        tk.Label(head, text=TITLE_TEXT, font=TITLE_FONT, fg=ACCENT, bg=BG).pack(side="left")
+        tk.Label(head, text=GAME_TITLE.get(launcher_text.language(), TITLE_TEXT), font=TITLE_FONT, fg=ACCENT,
+                 bg=BG).pack(side="left")
         tk.Label(head, text="PC PORT", font=("Segoe UI", 9), fg=DIM, bg=BG
                  ).pack(side="left", anchor="s", padx=(12, 0), pady=(0, 8))
         # The game's language decides the launcher's; when it isn't English, English is offered as a backup for the
