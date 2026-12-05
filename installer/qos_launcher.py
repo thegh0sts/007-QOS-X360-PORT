@@ -395,16 +395,12 @@ def built_version(info):
 
 
 def installer_start_language(s, info):
-    """The installer's language when it opens: a reinstall in the launcher's, a first install in Windows' language,
-    each only if the installer offers it (the supported discs' languages), else English."""
+    """The installer's language: Windows', if the installer offers it (the supported discs' languages), else English;
+    for a first install and a reinstall alike (user, 5 Dec: Windows decides the installer's language, the disc the
+    game's and the launcher's)."""
     codes = editions.installer_codes(supported_editions())
-    edition = install_edition(info) if info else None
-    if edition and len(edition.languages) == 1:
-        return edition.codes[0]  # a one-language disc: always its language, whatever the launcher shows (user, 4 Dec)
-    for code in ((launcher_language(s, info),) if info else ()) + (launcher_text.system_language(),):
-        if code in codes and code in launcher_text.LANGUAGE_CODES:
-            return code
-    return "en"
+    code = launcher_text.system_language()
+    return code if code in codes and code in launcher_text.LANGUAGE_CODES else "en"
 
 
 def install_edition(info):
@@ -2431,37 +2427,35 @@ class Launcher:
         launcher_text.set_language(launcher_language(s, info))
         self.show_settings(info, settings=s, saved=saved)
 
-    def show_install(self, first_time=False, iso="", folder=None, language=None, game_language=None):
+    def show_install(self, first_time=False):
         info = load_install()
         default = Path(info["root"]) if info and info.get("root") else None
-        back = None if first_time else (lambda: self.show_settings(load_install()))
-        language = language or installer_start_language(load_settings(), info)
-        iso = iso or (load_settings().get("last_source", "") if info else "")  # a reinstall: the disc used last
+        back = None if first_time else self._back_from_install
+        language = installer_start_language(load_settings(), info)
+        iso = load_settings().get("last_source", "") if info else ""  # a reinstall: the disc used last
         launcher_text.set_language(language)
         view = InstallView(self.root, on_installed=self.installed, on_back=back, default_dir=default,
-                           on_language=lambda code, iso, folder, game: self.show_install(
-                               first_time, iso=iso, folder=folder, language=code, game_language=game),
-                           language_choice=language, iso=iso, game_language=game_language)
-        if folder:
-            view.dir_var.set(folder)
+                           language_choice=language, iso=iso)
         if first_time:
             link_button(view, tr("Already installed? Locate qos.exe..."), self.locate
                         ).pack(anchor="w", padx=28, pady=(8, 0))
         self._swap(view)
 
+    def _back_from_install(self):
+        """Back from the installer (which is in Windows' language): the launcher in its own language again."""
+        info = load_install()
+        launcher_text.set_language(launcher_language(load_settings(), info))
+        self.show_settings(info)
+
     def installed(self, exe, game, root, edition_id=None, game_language_=None):
-        """After an install: the game's language is the one chosen (or the disc's), and the launcher starts in it,
-        unless the same disc and language were installed before (a reinstall keeps the launcher's language)."""
-        before = load_install()
-        same = before and before.get("edition") == edition_id
+        """After an install: the game's language is the disc's (the English/French disc: the installer's), and the
+        launcher starts in it (user, 5 Dec: the game decides the launcher's language after an install)."""
         source = self.view.iso_var.get() if isinstance(self.view, InstallView) else ""
         info = save_install(exe, game, root, edition_id)
         s = load_settings()
         if game_language_:
-            same = same and s.get("language") == game_language_
             s["language"] = game_language_
-        if not same:
-            s["launcher_language"] = editions.language_code(game_language(s, info))
+        s["launcher_language"] = editions.language_code(game_language(s, info))
         if source:
             s["last_source"] = source
         try:

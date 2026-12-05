@@ -1714,15 +1714,14 @@ class InstallView(tk.Frame):
     Install stays open with its log, the others locked. on_installed(exe, game, root, edition, game_language) is
     called after a successful install."""
 
-    def __init__(self, master, on_installed=None, on_back=None, default_dir=None, on_language=None,
-                 language_choice="en", iso="", game_language=None):
-        """on_language(code, iso, folder, game_language): the installer's language changed because of the disc (the
-        launcher draws the screen again in it, keeping what was chosen). No language picker: the installer opens in
-        Windows' language (if a supported disc has it, else English) and follows the disc; on the English/French disc
-        the English | Français choice in section 1 picks the game's language, and the installer's with it."""
+    def __init__(self, master, on_installed=None, on_back=None, default_dir=None, language_choice="en", iso="",
+                 game_language=None):
+        """No language picker (user, 5 Dec): the installer is in Windows' language (language_choice: if a supported
+        disc has it, else English) and stays in it; the disc decides the game's language (read_disc), and with it
+        the launcher's after the install."""
         super().__init__(master, bg=BG)
         import launcher_text
-        self.on_installed, self.on_back, self.on_language = on_installed, on_back, on_language
+        self.on_installed, self.on_back = on_installed, on_back
         self.language, self.game_language = language_choice, game_language
         self.q = queue.Queue()
         self.worker = None
@@ -1796,8 +1795,6 @@ class InstallView(tk.Frame):
         self.disc_label.pack(fill="x", pady=(2, 0))
         self.choose_btn = flat_button(row, PANEL, "", self.pick_source)
         self.choose_btn.pack(side="right", anchor="n", padx=(18, 0))
-        self.choice_row = tk.Frame(body, bg=PANEL)
-        self.choice_row.pack(fill="x", pady=(8, 0))
         self._draw_disc()
 
     def _build_dir(self, body):
@@ -1898,15 +1895,9 @@ class InstallView(tk.Frame):
         if p:
             self.iso_var.set(str(Path(p)))
 
-    def _relabel(self, code, game_language=None):
-        if self.on_language:
-            self.on_language(code, self.iso_var.get(), self.dir_var.get(), game_language or self.game_language)
-
     def _disc_changed(self):
         self.disc = None
         self.disc_label.config(text="", fg=DIM)
-        for w in self.choice_row.winfo_children():
-            w.destroy()
         self._draw_disc()
         self.update_sections()
         if self._check_after:
@@ -1948,27 +1939,15 @@ class InstallView(tk.Frame):
             return
         e = disc.edition
         codes = e.codes
-        if self.language not in codes:
-            # One language: the installer goes to it. Several: Windows' language if the disc has it, else its first.
-            import launcher_text
-            sys_code = launcher_text.system_language()
-            code = codes[0] if len(codes) == 1 else (sys_code if sys_code in codes else codes[0])
-            if self.on_language:
-                return self._relabel(code, e.languages[codes.index(code)])
-            self.game_language = e.languages[codes.index(code)]  # nothing to rebuild the window: keep its language
-        else:
-            self.game_language = e.languages[codes.index(self.language)]
+        # The installer stays in Windows' language; the disc decides the game's, and so the launcher's (user, 5 Dec).
+        # A one-language disc: its language. The English/French disc, the one exception: the installer's language if
+        # it's one of the disc's (French), else its first (English). No choice to make.
+        self.game_language = e.languages[codes.index(self.language)] if self.language in codes else e.languages[0]
         self.disc = disc
         lines = [tr("Disc: {edition} (media ID {id})", edition=tr(e.name), id=e.media_id)]
         if len(e.languages) == 1:
             lines.append(tr("Your disc has the game in {language} only.", language=language_word(e.languages[0])))
-        else:
-            import launcher_text
-            lines.append(tr("The game and the launcher will be in the language you pick here."))
-            names = [launcher_text.NATIVE_NAMES.get(editions.language_code(n), n) for n in e.languages]
-            toggle_group(self.choice_row, PANEL, names, lambda: e.languages.index(self.game_language),
-                         lambda i: not self.installing and self._relabel(codes[i], e.languages[i])
-                         ).pack(fill="x")
+        lines.append(tr("The game and the launcher will be in {language}.", language=language_word(self.game_language)))
         self.disc_label.config(fg=DIM, text="\n".join(lines))
         self.update_sections(open_location=True)
 
@@ -2196,18 +2175,7 @@ if __name__ == "__main__":
     r.geometry("760x720")
     import launcher_text
 
-    def show(language=None, iso="", folder=None, game_language=None):
-        """The install view, rebuilt in the disc's language when the disc changes it (as the launcher does)."""
-        for w in r.winfo_children():
-            w.destroy()
-        if language:
-            launcher_text.set_language(language)
-        v = InstallView(r, on_language=lambda code, iso_, folder_, game: show(code, iso_, folder_, game),
-                        language_choice=launcher_text.language(), iso=iso, game_language=game_language)
-        if folder:
-            v.dir_var.set(folder)
-        v.pack(fill="both", expand=True)
-
     start = launcher_text.system_language()  # Windows' language if a supported disc has it, else English
-    show(start if start in editions.installer_codes(supported_editions()) else "en")
+    launcher_text.set_language(start if start in editions.installer_codes(supported_editions()) else "en")
+    InstallView(r, language_choice=launcher_text.language()).pack(fill="both", expand=True)
     r.mainloop()

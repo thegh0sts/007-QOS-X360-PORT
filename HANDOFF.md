@@ -1590,6 +1590,15 @@ Launcher: German/Spanish installs get de/es with English as the launcher's secon
 Tested by the user (4 Dec 20:25 German, 20:37 Spanish): both install, play and show their prompts.
 README lists both as "Coming soon" (pushed, 709b941). Next: commit the German/Spanish work and the typed install
 path for 0.2.9.
+**Language rules changed (user, 5 Dec 21:2x, for 0.2.9)**: the installer is in Windows' language (a supported
+disc's language, else English) for first installs and reinstalls alike, and never switches. The disc decides the
+game's language: a one-language disc its own; the English/French disc (the one exception) French when the installer
+is French, else English: the English | Français choice is gone. After an install the launcher starts in the game's
+language (always, also on a reinstall). Launcher header: English as a second launcher language for non-English
+installs, none for English (unchanged). Back from the installer puts the launcher's language back.
+Parked or dropped (user, 5 Dec): balance beam hint button (needs 5 languages' hint text and new glyph slots), auto
+30 FPS for scripted moments (the whole game plays at 60 now), an installs list, English/French switching without a
+reinstall.
 
 ## Resume here
 

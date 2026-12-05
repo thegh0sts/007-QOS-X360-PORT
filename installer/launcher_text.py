@@ -2646,6 +2646,12 @@ TEXT = {
         'Esta carpeta no tiene default.xex. Elige la carpeta en la que extrajiste el disco del juego (tiene default.xex) o tu archivo .iso.',
         'Questa cartella non contiene default.xex. Scegli la cartella in cui hai estratto il disco del gioco (contiene default.xex) oppure il tuo file .iso.',
     ),
+    'The game and the launcher will be in {language}.': (
+        'Das Spiel und der Launcher sind auf {language}.',
+        'Le jeu et le lanceur seront en {language}.',
+        'El juego y el lanzador estarán en {language}.',
+        'Il gioco e il launcher saranno in {language}.',
+    ),
     'The game and the launcher will be in the language you pick here.': (
         'Das Spiel und der Launcher sind in der Sprache, die du hier wählst.',
         'Le jeu et le lanceur seront dans la langue que vous choisissez ici.',
