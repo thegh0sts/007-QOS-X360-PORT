@@ -522,6 +522,37 @@ def backup_saves(info, suffix="") -> Path:
     return out
 
 
+# Automatic backups (user, 6 Dec): on the first Play after a new build of the game (a reinstall or an update rebuilds
+# qos.exe), the saves are zipped first, as Back up saves does, before the new build first reads them. The last
+# AUTO_BACKUPS are kept; backups made with the button are never removed.
+AUTO_SUFFIX = "_new-build"
+AUTO_BACKUPS = 3
+
+
+def build_stamp(exe: Path) -> str:
+    """Which build qos.exe is: its size and time, which a rebuild changes."""
+    st = exe.stat()
+    return f"{st.st_size}:{int(st.st_mtime)}"
+
+
+def has_saves(info) -> bool:
+    """The user data holds something to back up (anything but cache/ and backups/)."""
+    root = user_data_dir(info)
+    return root.is_dir() and any(child.name not in NOT_SAVES for child in root.iterdir())
+
+
+def auto_backup_saves(info) -> Path:
+    """An automatic backup (..._new-build.zip); the older automatic ones beyond AUTO_BACKUPS are removed."""
+    out = backup_saves(info, AUTO_SUFFIX)
+    autos = sorted(out.parent.glob(f"saves-*{AUTO_SUFFIX}.zip"))
+    for old in autos[:-AUTO_BACKUPS]:
+        try:
+            old.unlink()
+        except OSError:
+            pass
+    return out
+
+
 def saves_backup_entries(path: Path):
     """A backup's files, checked before anything is replaced: relative paths only, none under cache/ or backups/.
     Raises ValueError for a zip that isn't a saves backup."""
@@ -2122,6 +2153,32 @@ class SettingsView(tk.Frame):
         except OSError:
             pass
 
+    def _backup_before_new_build(self, s):
+        """The first Play after a new build: the saves are backed up first (auto_backup_saves). Returns the backup's
+        path, None when there was nothing to do, or False when the player chose not to play after a failed backup."""
+        try:
+            stamp = build_stamp(Path(self.info["exe"]))
+        except OSError:
+            return None
+        if s.get("backup_build") == stamp:
+            return None
+        out = None
+        try:
+            if has_saves(self.info):
+                out = auto_backup_saves(self.info)
+        except OSError as e:
+            if not messagebox.askyesno(tr("Play"), tr("This is a new build of the game, and your saves couldn't be "
+                                                      "backed up first: {error}\n\nPlay anyway?", error=e)):
+                return False
+        s["backup_build"] = stamp
+        try:
+            save_settings(s)
+        except OSError:
+            pass
+        if out:
+            self.refresh_saves()
+        return out
+
     def restore_saves(self):
         """Restore saves... (user, 4 Dec): pick a backup, confirm, and it replaces the saves; the current ones are
         backed up first, so a restore can itself be undone."""
@@ -2350,6 +2407,9 @@ class SettingsView(tk.Frame):
             messagebox.showerror(tr("Play"), tr("The native renderer (rexgpu-native) isn't next to qos.exe. "
                                                 "Reinstall to rebuild the game."))
             return
+        backed_up = self._backup_before_new_build(s)
+        if backed_up is False:
+            return
         log = logs_dir(self.info) / "game.log"
         screen = (self.winfo_screenwidth(), self.winfo_screenheight())
         if multiplayer:
@@ -2357,6 +2417,8 @@ class SettingsView(tk.Frame):
         rotate_game_log(log)
         # The settings go into both programs' tomls (each starts the other: src/title_switch.h).
         summary = tr("Game started.")
+        if backed_up:
+            summary += " " + tr("This is a new build, so your saves were backed up first ({file}).", file=backed_up.name)
         written = s.get("toml_written") or {}
         cvars = game_cvars(s, screen)
         force = set(cvars) if FORCE_ALL["on"] else touched_cvars(TOUCHED)

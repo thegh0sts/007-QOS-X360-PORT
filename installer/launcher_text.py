@@ -2724,6 +2724,18 @@ TEXT = {
         'Idioma del juego: {language}',
         'Lingua del gioco: {language}',
     ),
+    'This is a new build, so your saves were backed up first ({file}).': (
+        'Das ist ein neuer Build, deshalb wurden deine Spielstände vorher gesichert ({file}).',
+        "Ceci est une nouvelle version, vos sauvegardes ont donc d'abord été copiées ({file}).",
+        'Es una compilación nueva, así que antes se hizo una copia de tus partidas ({file}).',
+        'È una nuova build, quindi prima è stato fatto un backup dei salvataggi ({file}).',
+    ),
+    "This is a new build of the game, and your saves couldn't be backed up first: {error}\n\nPlay anyway?": (
+        'Das ist ein neuer Build des Spiels, und deine Spielstände konnten nicht vorher gesichert werden: {error}\n\nTrotzdem spielen?',
+        "Ceci est une nouvelle version du jeu, et vos sauvegardes n'ont pas pu être copiées avant : {error}\n\nJouer quand même ?",
+        'Es una compilación nueva del juego y no se pudo hacer antes una copia de tus partidas: {error}\n\n¿Jugar de todos modos?',
+        'È una nuova build del gioco e non è stato possibile fare prima un backup dei salvataggi: {error}\n\nGiocare comunque?',
+    ),
     'Restore saves...': (
         'Spielstände wiederherstellen...',
         'Restaurer les sauvegardes...',

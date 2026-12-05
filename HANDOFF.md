@@ -1599,6 +1599,11 @@ installs, none for English (unchanged). Back from the installer puts the launche
 Parked or dropped (user, 5 Dec): balance beam hint button (needs 5 languages' hint text and new glyph slots), auto
 30 FPS for scripted moments (the whole game plays at 60 now), an installs list, English/French switching without a
 reinstall.
+**Automatic save backup (user, 6 Dec, for 0.2.9)**: on the first Play after a new build (qos.exe's size and time,
+launcher.json "backup_build"), the saves are zipped first (saves-..._new-build.zip in <user data>\\backups, the last
+3 kept; ones made with the button never removed). No saves yet: nothing made, the build recorded. A failed backup
+asks before playing. Chosen over backing up at install/update start, since those never write to the saves: the
+new build's first run is the risk.
 
 ## Resume here
 
