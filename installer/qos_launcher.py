@@ -37,9 +37,9 @@ from qos_installer import (ACCENT, ACCENT_HOVER, APP_NAME, BG, EDGE, KNOB, PANEL
                            exe_name, FG, GAME_TITLE, LAUNCHER_HOME, ON_ACCENT, open_path, plugin_glob, TITLE_FONT, TITLE_TEXT,
                            InstallView, install_info_path, make_root, start_game, supported_editions)
 
-VERSION = "0.2.9"
+VERSION = "0.3.0"
 # The last launcher version that changed the game itself: installs built before it are asked to rebuild.
-GAME_VERSION = "0.2.9"
+GAME_VERSION = "0.3.0"
 RELEASES_API = "https://api.github.com/repos/thegh0sts/007-QOS-X360-PORT/releases/latest"
 RELEASES_URL = "https://github.com/thegh0sts/007-QOS-X360-PORT/releases/latest"
 # The release file "Download and update" fetches: the Windows launcher, or the Linux one (the GitHub workflow's

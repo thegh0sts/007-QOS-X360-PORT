@@ -1706,6 +1706,11 @@ Arrows stop at the ends; a click on the label, Space or the wheel steps on; Left
 few px taller than with the button groups. The installer's two toggle_groups (disc image / folder, game language)
 are unchanged.
 
+**Release 0.3.0 prepared (user, 6 Dec 22:56):** QOS_RELEASE, VERSION and GAME_VERSION 0.3.0 (installs rebuild), SDK
+bundle qos18 (SDK patches 0038 audio stereo output, 0039 Xbox LIVE sign-in), notes docs/releases/0.3.0.md (no Overview
+tab: dropped before release). Steps: build_native.bat, build_installer.bat, upload payload\sdk\...qos18-win-amd64.zip
+to the "sdk" release, push the tag v0.3.0, wait for launcher.yml and linux.yml, check the draft, publish.
+
 ## Resume here
 
 - **Last thing done (20 Nov):** PlayStation menu buttons (A/B -> cross/circle) written: native patch 0021, src/
