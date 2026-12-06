@@ -1604,6 +1604,19 @@ launcher.json "backup_build"), the saves are zipped first (saves-..._new-build.z
 3 kept; ones made with the button never removed). No saves yet: nothing made, the build recorded. A failed backup
 asks before playing. Chosen over backing up at install/update start, since those never write to the saves: the
 new build's first run is the risk.
+<<<<<<< Updated upstream
+=======
+
+**Audio options (user, 6 Dec, for 0.3.0; not built or run yet)**: src/audio_options.cpp (SP and MP), all in the
+SDK's output stage (rex/audio/downmix.h, in v0.10.1), so no edition addresses. --speakers auto|stereo|headphones:
+stereo/headphones set the SDK's audio_stereo_output (new tools/sdk-patches/0038, OWN_PATCHES own38: the fold even on
+a surround device; set by name, so an SDK without it only logs a warning) and headphones folds rears at -6 dB, centre
+0.85. --dialogue_boost: fold centre 1.41 / rears 0.5 (scale 1/(1+centre)); on 5.1 centre 1.41, rears and LFE 0.71,
+output gain 0.71 (centre unchanged, fronts -3 dB, rears -6). --background_mute (default on): OnWindowFocusChanged
+sets the SDK's audio_mute (an --audio_mute given at start stays). Launcher Audio tab: Speaker setup (Auto / Stereo /
+Headphones), Dialogue boost, Mute in the background, translated. "5.1" left out as a choice: Auto already plays 5.1 on
+a surround device and a stereo device can't. Needs an SDK rebuild (build_sdk.bat) and a new bundle at release.
+>>>>>>> Stashed changes
 
 ## Resume here
 

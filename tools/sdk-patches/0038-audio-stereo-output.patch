@@ -1,0 +1,33 @@
+From: thegh0sts
+Subject: audio_stereo_output: the stereo fold on a surround device too
+
+The SDL driver plays the 5.1 mix as it is when the device has more than two channels, and folds it
+to stereo only for a stereo or mono device. A player with headphones on a receiver, or a headset
+whose driver reports 7.1, had no way to get the stereo fold (and its weights, SetStereoFold).
+--audio_stereo_output takes the fold whatever the device reports; SDL plays it on the front pair.
+
+diff --git a/src/audio/sdl/sdl_audio_driver.cpp b/src/audio/sdl/sdl_audio_driver.cpp
+index 5be7868..a08f04b 100644
+--- a/src/audio/sdl/sdl_audio_driver.cpp
++++ b/src/audio/sdl/sdl_audio_driver.cpp
+@@ -29,6 +29,8 @@
+ #include <SDL3/SDL.h>
+ 
+ REXCVAR_DEFINE_BOOL(audio_mute, false, "Audio", "Mute audio output");
++REXCVAR_DEFINE_BOOL(audio_stereo_output, false, "Audio",
++                    "Fold the 5.1 mix to stereo even when the device has more channels");
+ 
+ namespace rex::audio::sdl {
+ 
+@@ -108,7 +110,10 @@ bool SDLAudioDriver::Initialize() {
+ 
+   // A 1-channel device gets the stereo fold too, then SDL collapses to mono.
+   // Handing it a 6ch stream instead would use SDL's own downmix.
+-  if (obtained_spec.channels <= 2) {
++  // audio_stereo_output takes the fold on a surround device too (headphones on
++  // a receiver, a headset whose driver reports 7.1): SDL then plays the stereo
++  // on the front pair.
++  if (obtained_spec.channels <= 2 || REXCVAR_GET(audio_stereo_output)) {
+     SDL_DestroyAudioStream(sdl_stream_);
+     sdl_stream_ = nullptr;
+     desired_spec.channels = 2;

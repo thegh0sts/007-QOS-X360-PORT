@@ -12,6 +12,7 @@
 #include <rex/rex_app.h>
 #include <rex/system/gpu_plugin.h>
 
+#include "audio_options.h"
 #include "crash_win.h"
 
 // Read by the native renderer by name (as in single player's qos_app.h), and passed by the launcher.
@@ -43,6 +44,8 @@ class QosMpApp : public rex::ReXApp {
 
   void OnPostInitLogging() override { qos::crash::Install(); }
 
+  void OnWindowFocusChanged(bool focused) override { qos::audio::FocusChanged(focused); }
+
   // The runtime loads game:\default.xex (single player) unless told otherwise: the first run started single
   // player's entry point (0x82425F18), which isn't in this recompilation ("No function registered at 82425F18").
   void OnLoadXexImage(std::string& xex_image) override { xex_image = "game:\\default_mp.xex"; }
@@ -55,6 +58,7 @@ class QosMpApp : public rex::ReXApp {
 
   void OnPreSetup(rex::RuntimeConfig& config) override {
     qos::kbm_binds::SetDefaults();
+    qos::audio::Setup();  // as single player (src/audio_options.cpp)
     if (config.gpu_plugin.empty()) config.gpu_plugin = "native";  // the SDK has no Xenos plugin (sdk-patches/0035)
     if (config.gpu_plugin == "xenos-vulkan") config.graphics = rex::system::LoadGpuPlugin("xenos", "vulkan");
     if (config.gpu_plugin == "native" && !std::getenv("BOTS_GFX_NESTED_DRAWS")) {

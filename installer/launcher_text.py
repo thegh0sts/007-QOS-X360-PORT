@@ -2844,4 +2844,52 @@ TEXT = {
         'Espacio libre suficiente: se necesitan unos {needed} GB, hay {free} GB libres',
         'Spazio libero sufficiente: servono circa {needed} GB, {free} GB liberi',
     ),
+    'Speaker setup': (
+        'Lautsprecher',
+        'Configuration des haut-parleurs',
+        'Configuración de altavoces',
+        'Configurazione altoparlanti',
+    ),
+    'Stereo': (
+        'Stereo',
+        'Stéréo',
+        'Estéreo',
+        'Stereo',
+    ),
+    'Headphones': (
+        'Kopfhörer',
+        'Casque',
+        'Auriculares',
+        'Cuffie',
+    ),
+    'Auto follows Windows: 5.1 when your sound device is set up for surround, otherwise stereo. Stereo always mixes down to two speakers. Headphones does the same with the sounds from behind you quieter.': (
+        'Auto folgt Windows: 5.1, wenn dein Audiogerät für Surround eingerichtet ist, sonst Stereo. Stereo mischt immer auf zwei Lautsprecher herunter. Kopfhörer macht dasselbe, mit leiseren Geräuschen von hinten.',
+        "Auto suit Windows : 5.1 si votre périphérique audio est configuré en surround, sinon stéréo. Stéréo mixe toujours sur deux haut-parleurs. Casque fait de même, avec les sons venant de derrière vous moins forts.",
+        'Auto sigue a Windows: 5.1 si tu dispositivo de sonido está configurado para sonido envolvente; si no, estéreo. Estéreo siempre mezcla a dos altavoces. Auriculares hace lo mismo, con los sonidos de detrás más bajos.',
+        "Auto segue Windows: 5.1 se il dispositivo audio è configurato per il surround, altrimenti stereo. Stereo mixa sempre su due altoparlanti. Cuffie fa lo stesso, con i suoni alle tue spalle più bassi.",
+    ),
+    'Dialogue boost': (
+        'Dialoge hervorheben',
+        'Dialogues renforcés',
+        'Realce de diálogos',
+        'Dialoghi in risalto',
+    ),
+    'Speech clearer over gunfire and music: voices stay as loud, everything else goes a little quieter.': (
+        'Sprache klarer über Schüssen und Musik: Stimmen bleiben gleich laut, alles andere wird etwas leiser.',
+        "Paroles plus claires par-dessus les tirs et la musique : les voix gardent leur volume, tout le reste baisse un peu.",
+        'Voces más claras sobre los disparos y la música: las voces mantienen su volumen y todo lo demás baja un poco.',
+        "Parlato più chiaro sopra spari e musica: le voci restano allo stesso volume, tutto il resto si abbassa un po'.",
+    ),
+    'Mute in the background': (
+        'Im Hintergrund stumm',
+        'Muet en arrière-plan',
+        'Silenciar en segundo plano',
+        'Muto in background',
+    ),
+    "No sound while you're in another window (Alt+Tab); it comes back when you return to the game.": (
+        'Kein Ton, solange du in einem anderen Fenster bist (Alt+Tab); er kommt zurück, sobald du zum Spiel zurückkehrst.',
+        "Pas de son quand vous êtes dans une autre fenêtre (Alt+Tab) ; il revient quand vous retournez au jeu.",
+        'Sin sonido mientras estás en otra ventana (Alt+Tab); vuelve cuando regresas al juego.',
+        "Nessun suono mentre sei in un'altra finestra (Alt+Tab); torna quando rientri nel gioco.",
+    ),
 }

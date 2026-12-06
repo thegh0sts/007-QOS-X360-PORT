@@ -14,6 +14,7 @@
 #include <rex/system/gpu_plugin.h>
 #include <rex/ui/overlay/achievement_notification.h>
 
+#include "audio_options.h"
 #include "crash_win.h"
 
 // The achievement popup was off by default while runs crashed with heap corruption (0xC0000374)
@@ -91,6 +92,7 @@ class QosApp : public rex::ReXApp {
   void OnPreSetup(rex::RuntimeConfig& config) override {
     if (REXCVAR_GET(tracy)) rex::perf::Profiler::Startup();
     qos::kbm_binds::SetDefaults();  // keyboard/mouse binds for 007 (src/kbm_binds.cpp)
+    qos::audio::Setup();  // speaker setup and dialogue boost, before the sound device opens (src/audio_options.cpp)
     // The native renderer by default: the SDK is built without its Xenos plugin (tools/sdk-patches/0035), so
     // xenos / xenos-vulkan work only with an SDK built with REXGLUE_BUILD_XENOS on.
     if (config.gpu_plugin.empty()) {
@@ -110,6 +112,9 @@ class QosApp : public rex::ReXApp {
 #endif
     }
   }
+
+  // Alt-tab mutes when --background_mute is on (src/audio_options.cpp).
+  void OnWindowFocusChanged(bool focused) override { qos::audio::FocusChanged(focused); }
 
  private:
   bool native_renderer_ = false;

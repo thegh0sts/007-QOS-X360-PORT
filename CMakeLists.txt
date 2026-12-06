@@ -41,6 +41,7 @@ set(QOS_SOURCES
     src/lod.cpp
     src/shadows.cpp
     src/menu_quit.cpp
+    src/audio_options.cpp
     src/pad_prompts.cpp
     src/mouse_look.cpp
     src/kbm_binds.cpp

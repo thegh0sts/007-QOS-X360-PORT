@@ -33,6 +33,7 @@ set(QOS_MP_SOURCES
     ${QOS_SP_DIR}/src/effects.cpp
     ${QOS_SP_DIR}/src/lod.cpp
     ${QOS_SP_DIR}/src/shadows.cpp
+    ${QOS_SP_DIR}/src/audio_options.cpp
     src/mouse_look.cpp
     src/menu_keys.cpp
     src/hit_markers.cpp

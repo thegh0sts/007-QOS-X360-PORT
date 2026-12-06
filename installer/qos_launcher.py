@@ -148,6 +148,10 @@ RENDER_THREADS = ["Auto", "1 (original)", "2", "3", "4"]
 # dry (crackling, gaps: "SDLCallback: no frames queued" in the log), at the cost of a little delay. (From Bourne.)
 AUDIO_BUFFER = ["Normal", "Large", "Largest"]
 AUDIO_FRAMES = {"Normal": 8, "Large": 16, "Largest": 32}
+# Speaker setup (0.3.0, src/audio_options.cpp, --speakers): Auto as Windows' speaker setup (5.1 on a surround
+# device, else stereo), or the stereo fold whatever the device: Headphones with the rear channels quieter.
+SPEAKERS = ["Auto", "Stereo", "Headphones"]
+SPEAKERS_CVAR = {"Auto": "auto", "Stereo": "stereo", "Headphones": "headphones"}
 
 
 def auto_render_threads():
@@ -185,6 +189,9 @@ DEFAULTS = {
     # Draw recording, texture and upload workers (native 0093, 0099, 0103), as many as the PC has room for.
     "render_threads": "Auto",
     "audio_buffer": "Normal",
+    "speakers": "Auto",
+    "dialogue_boost": False,
+    "background_mute": True,
     "brightness": 100,
     "fps": "60",
     "vsync": False,  # off: smoother at 60 FPS in heavy scenes (user, 24 Nov)
@@ -324,7 +331,7 @@ def load_settings():
                         ("texture_filtering", TEXTURE_FILTERING), ("fps", FPS), ("fps_counter", FPS_COUNTER),
                         ("input_device", INPUT_DEVICES), ("render_threads", RENDER_THREADS),
                         ("slow_motion", SLOW_MOTION),
-                        ("audio_buffer", AUDIO_BUFFER)):
+                        ("audio_buffer", AUDIO_BUFFER), ("speakers", SPEAKERS)):
         if s.get(key) not in values:
             s[key] = DEFAULTS[key]
     for key, lo, hi in (("brightness", 50, 200), ("deadzone", 0, 40), ("fov", 65, 110)):
@@ -796,6 +803,9 @@ def game_cvars(s, screen=None) -> dict:
     c["present_effect"] = UPSCALING_EFFECT.get(s.get("upscaling"), "bilinear") if IS_WINDOWS else "bilinear"
     c["user_language"] = LANGUAGES.get(game_language(s, load_install()), 1)  # the disc's / the one chosen at install
     c["audio_maxqframes"] = AUDIO_FRAMES.get(s.get("audio_buffer"), 8)
+    c["speakers"] = SPEAKERS_CVAR.get(s.get("speakers"), "auto")
+    c["dialogue_boost"] = bool(s.get("dialogue_boost"))
+    c["background_mute"] = bool(s.get("background_mute", True))
     # Host addresses (Multiplayer tab).
     c["netplay_peers"] = clean_host_addresses(s.get("host_addresses")) or ""
     # Controls: an extra dead zone on both sticks (the SDK's, as a fraction; 0 leaves the game's own), rumble (the
@@ -949,6 +959,9 @@ LAUNCHER_CVARS = {
     "upscaling": ("present_effect",),
     "language": ("user_language",),
     "audio_buffer": ("audio_maxqframes",),
+    "speakers": ("speakers",),
+    "dialogue_boost": ("dialogue_boost",),
+    "background_mute": ("background_mute",),
     "host_addresses": ("netplay_peers",),
     "deadzone": ("left_stick_deadzone_percentage", "right_stick_deadzone_percentage"),
     "vibration": ("vibration",),
@@ -1403,6 +1416,15 @@ class SettingsView(tk.Frame):
         self._choice(box, 0, "audio_buffer", "Audio buffer", AUDIO_BUFFER)
         note(box, 1, "Raise if the sound crackles or cuts out: the game gets more time to prepare its sound. Each "
                      "step adds a little delay (Normal about 40 ms, Large 85 ms, Largest 170 ms).")
+        self._choice(box, 2, "speakers", "Speaker setup", SPEAKERS)
+        note(box, 3, "Auto follows Windows: 5.1 when your sound device is set up for surround, otherwise stereo. "
+                     "Stereo always mixes down to two speakers. Headphones does the same with the sounds from "
+                     "behind you quieter.")
+        self._toggle(box, 4, "dialogue_boost", "Dialogue boost")
+        note(box, 5, "Speech clearer over gunfire and music: voices stay as loud, everything else goes a little "
+                     "quieter.")
+        self._toggle(box, 6, "background_mute", "Mute in the background")
+        note(box, 7, "No sound while you're in another window (Alt+Tab); it comes back when you return to the game.")
 
         box = self._page("Controls")
         self._choice(box, 0, "input_device", "Input device", INPUT_DEVICES, ["Auto", "KBM", "XBOX", "PS"])
