@@ -58,8 +58,8 @@ shown in Xbox 360 disc and ISO tools (it's in the disc's `default.xex`).
 | --- | --- | --- | --- |
 | Region-free (English) | `06DD88A0` | English, French | Supported |
 | Italian (PAL) | `44C47D22` | Italian | Supported (from 0.2.8) |
-| German (PAL) | `21551C6C` | German | Coming soon |
-| Spanish (PAL) | `76ECEE40` | Spanish | Coming soon |
+| German (PAL) | `21551C6C` | German | Supported (from 0.2.9) |
+| Spanish (PAL) | `76ECEE40` | Spanish | Supported (from 0.2.9) |
 
 The installer accepts only these discs: another one is refused with its media ID. That ID and the languages on the
 disc (its language folders) help us add it.
