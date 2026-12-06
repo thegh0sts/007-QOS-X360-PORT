@@ -31,7 +31,6 @@
 REXCVAR_DEFINE_DOUBLE(lod_scale, 1.0, "Game",
                       "Detail distance: 1 the game's, 0.5 detailed models twice as far, 0 always detailed");
 
-REXCVAR_DECLARE(double, fov);  // fov.cpp / mp/src/frame_rate_fov.cpp
 
 namespace qos::lod {
 
@@ -42,14 +41,13 @@ void StoreBE32(uint8_t* p, uint32_t v) {
 }
 }  // namespace
 
-void OnFrame(uint8_t* base, uint32_t dvar_pointer) {
+void OnFrame(uint8_t* base, uint32_t dvar_pointer, double fov) {
   const uint32_t dvar = LoadBE32(base + dvar_pointer);
   if (!dvar) return;
   double setting = REXCVAR_GET(lod_scale);
   setting = setting < 0.0 ? 0.0 : setting > 1.0 ? 1.0 : setting;
   // As at the original field of view (see the top).
   constexpr double kPi = 3.14159265358979323846, kOriginalFov = 65.0;
-  const double fov = REXCVAR_GET(fov);
   if (fov > kOriginalFov && fov < 170.0) {
     setting *= std::tan(kOriginalFov * kPi / 360.0) / std::tan(fov * kPi / 360.0);
   }

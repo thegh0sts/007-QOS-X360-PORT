@@ -32,6 +32,8 @@
 #include <rex/cvar.h>
 #include <rex/logging.h>
 
+REXCVAR_DECLARE(double, fov);  // fov.cpp: the field of view, for lod.cpp
+
 REXCVAR_DEFINE_INT32(frame_rate, 30, "Game",
                      "Frame rate cap (com_maxfps), 20 to 1000, 0 = no cap: 30 is the original, 60 is smoother (some "
                      "missions may softlock above 30; above 60 is experimental)")
@@ -60,7 +62,7 @@ namespace qos::effects {
 void OnFrame(uint8_t* base, uint32_t hurt, uint32_t very_hurt);  // effects.cpp: damage blur on or off (--damage_blur)
 }  // namespace qos::effects
 namespace qos::lod {
-void OnFrame(uint8_t* base, uint32_t dvar_pointer);  // lod.cpp: detail distance (--lod_scale)
+void OnFrame(uint8_t* base, uint32_t dvar_pointer, double fov);  // lod.cpp: detail distance (--lod_scale)
 }  // namespace qos::lod
 namespace qos::shadows {
 void OnFrame(uint8_t* base, uint32_t sample_size_pointer, uint32_t fast_pointer);  // shadows.cpp: sun shadow range
@@ -141,7 +143,7 @@ extern "C" REX_FUNC(sub_8229B7C0) {
   qos::dof::OnFrame(base, 0x84055E40);  // r_dof_enable
   qos::motion_blur::OnFrame(base, 0x84055FC0);  // r_motionblur_enable
   qos::effects::OnFrame(base, 0x8266F534, 0x827700EC);  // cg_showHurtBlur, cg_showVeryHurtBlur
-  qos::lod::OnFrame(base, 0x84055C78);  // r_lodScale
+  qos::lod::OnFrame(base, 0x84055C78, REXCVAR_GET(fov));  // r_lodScale
   qos::shadows::OnFrame(base, 0x84055E5C, 0x84055D98);  // sm_sunSampleSizeNear, sm_fastSunShadow
   qos::takedown_keys::OnFrame();
   qos::menu_keys::OnFrame(base);
