@@ -1673,6 +1673,9 @@ the header's right under the language buttons, with a small UPDATE AVAILABLE not
 Version row then has Download and update + What's new (_show_update). The ground is one row (62 px): Save settings,
 Quit, status, Close launcher switch, Defaults. The "Last save" line above the ground is gone (AI note keeps a line).
 
+**No English backup language (user, 6 Dec 20:58)**: launcher_choices() gives the game's language alone (English only for
+a language without launcher text), so the header has no language buttons; a stored launcher_language "en" falls back.
+
 ## Resume here
 
 - **Last thing done (20 Nov):** PlayStation menu buttons (A/B -> cross/circle) written: native patch 0021, src/

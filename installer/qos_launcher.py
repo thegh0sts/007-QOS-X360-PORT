@@ -214,8 +214,8 @@ DEFAULTS = {
     "close_on_play": True,
     # Renderer status lines every 10 s instead of every minute (BOTS_GFX_STATS_FRAMES, native 0122).
     "detailed_logs": False,
-    # The launcher's own language (launcher_text.py): the game's, or English as a backup when the game isn't in
-    # English (launcher_language()). Older settings' "same" or another code fall back to the game's.
+    # The launcher's own language (launcher_text.py): the game's (launcher_language(); English was a backup choice
+    # until 6 Dec). A stored "en" for a game in another language now falls back to the game's.
     "launcher_language": "",
     # Multiplayer (qosmp.exe, mp/): the profile's name in System Link games (the SDK's --user_gamertag, 15
     # characters at most) and its XUID, made once per install (load_settings): every player in a game needs their own.
@@ -467,10 +467,10 @@ def game_language(s, info):
 
 
 def launcher_choices(s, info):
-    """The launcher's languages in its header: the game's language, with English as a backup when the game isn't in
-    English. A game in English: English alone (no buttons)."""
+    """The launcher's languages: the game's alone (user, 6 Dec: no English backup any more, so no language buttons in
+    the header); English for a game in a language the launcher has no text for."""
     code = editions.language_code(game_language(s, info))
-    return [c for c in (code, "en") if c in launcher_text.LANGUAGE_CODES] if code != "en" else ["en"]
+    return [code] if code in launcher_text.LANGUAGE_CODES else ["en"]
 
 
 def launcher_language(s, info):
@@ -1375,8 +1375,8 @@ class SettingsView(tk.Frame):
         # the update banner in the space at the right, where the poster has its figure.
         head = self.head = PosterHeader(self, "L")
         head.pack(fill="x")
-        # The game's language decides the launcher's; when it isn't English, English is offered as a backup for the
-        # launcher's text only (never the game's). A game in English shows no buttons (user, 4 Dec).
+        # The game's language decides the launcher's (user, 6 Dec: no English backup, so launcher_choices() gives one
+        # language and no buttons are shown; the code stays for a game with more than one).
         choices = launcher_choices(self.s, info)
         self.s["language"] = game_language(self.s, info)
         self.vars["launcher_language"] = tk.StringVar(value=launcher_language(self.s, info))
