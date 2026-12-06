@@ -1659,7 +1659,12 @@ across both. Credits: two columns of copper names, no hint bar (hints=False). Ga
 (mp/src/frame_rate_fov.cpp; MP no longer reads fov), launcher "mp_fov" (load_settings starts it from "fov" once).
 New strings translated (de/fr/es/it), plus the missing "Extra stick dead zone (%)".
 
-**Overview tab and Play in the header (user, 6 Dec, for 0.3.0; not built or run yet)**: canvas rows "Overview" and
+**Saves tab (user, 20:13)**: copper heading, the summary with the four buttons beside it, a borderless striped
+Treeview with copper headings. **For the 0.3.0 notes**: a079145's Release-note mentions an Overview tab that was
+dropped again; leave that part out.
+
+**Overview tab (dropped again, user 20:05: update details went to Game files' Updates section, self.update_row; the
+Last save line is back above the ground) and Play in the header (user, 6 Dec, for 0.3.0)**: canvas rows "Overview" and
 "Where Play SP / Play MP could go" (option 1). TABS starts with Overview, the launcher opens on it
 (_build_overview, after the other tabs: Your game = disc + Change disc, last save, newest backup (_backup_summary),
 version / update; Progress = achievements count, bar, latest; Multiplayer = gamertag, System Link or Xbox LIVE

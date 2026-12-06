@@ -47,7 +47,7 @@ RELEASES_URL = "https://github.com/thegh0sts/007-QOS-X360-PORT/releases/latest"
 UPDATE_ASSET = "QuantumOfSolace.exe" if IS_WINDOWS else "QuantumOfSolace-linux-x86_64"
 SETTINGS_PATH = LAUNCHER_HOME / "settings.json"
 
-TABS = ("Overview", "Game files", "Display", "Graphics", "Audio", "Controls", "Cheats", "Multiplayer", "Saves", "Achievements", "Credits")
+TABS = ("Game files", "Display", "Graphics", "Audio", "Controls", "Cheats", "Multiplayer", "Saves", "Achievements", "Credits")
 # The Credits tab: (name, what it gave the port, website or None). Names aren't translated; the texts are.
 CREDITS = [
     ("ReXGlue SDK", "The recompiler and runtime that turn the Xbox 360 game into a PC program, built from the Xenia "
@@ -1215,14 +1215,10 @@ def link_button(parent, text, cmd):
 
 
 def text_link(parent, text, cmd, bg=PANEL, font=("Segoe UI", 9, "underline")):
-    """A link in the text (Overview, user 6 Dec): deep copper, underlined, the hand cursor."""
+    """A link in the text (user, 6 Dec): deep copper, underlined, the hand cursor."""
     label = tk.Label(parent, text=text, font=font, fg=ACCENT_HOVER, bg=bg, cursor="hand2")
     label.bind("<Button-1>", lambda _e: cmd())
     return label
-
-
-CHEAT_NAMES = (("cheat_no_death", "No death"), ("cheat_god_mode", "God mode"), ("cheat_infinite_ammo", "Infinite ammo"),
-               ("cheat_notarget", "Enemies ignore you"), ("cheat_noclip", "No-clip"))
 
 
 class RoundedTab(tk.Canvas):
@@ -1368,7 +1364,7 @@ class SettingsView(tk.Frame):
         self.on_language = on_language
         self.vars, self.combos, self.combo_values, self.combo_labels = {}, {}, {}, {}
         self.name_cells = {}  # each setting's name cell, for the "set in qos.toml" notes under it
-        self.last_save = tk.StringVar(value="")  # the Overview tab's Last save
+        self.last_save = tk.StringVar(value="")  # the line above the ground
         self.override_labels = {}
         # The window has a fixed size, so each tab scrolls when its settings don't fit (user, 25 Nov). The wheel
         # scrolls the tab that's showing, wherever the pointer is in it.
@@ -1396,10 +1392,10 @@ class SettingsView(tk.Frame):
                             text=tr("Launcher language"), font=("Segoe UI", 9), fill=DIM, anchor="e")
             self.head_top = 24 + group.winfo_reqheight() + 14
         # Play SP and Play MP in the poster's empty space at the right (user, 6 Dec; on the ground until then), the
-        # update notice just above them (its details on the Overview tab), the launcher's version under them.
+        # update notice just above them (its details on the Game files tab), the launcher's version under them.
         self.update_item = head.text_right(36, self.head_top, text="", font=("Segoe UI", 8, "bold"),
                                            fill=ACCENT_HOVER)
-        head.tag_bind(self.update_item, "<Button-1>", lambda _e: self.show_tab("Overview"))
+        head.tag_bind(self.update_item, "<Button-1>", lambda _e: self.show_tab("Game files"))
         head.tag_bind(self.update_item, "<Enter>", lambda _e: head.configure(cursor="hand2"))
         head.tag_bind(self.update_item, "<Leave>", lambda _e: head.configure(cursor=""))
         play = tk.Frame(head, bg=BG)
@@ -1493,6 +1489,10 @@ class SettingsView(tk.Frame):
         tk.Label(right, text=tr("Launcher {version}", version=VERSION).upper(), font=("Segoe UI", 8, "bold"), fg=FG,
                  bg=PANEL).grid(row=10, column=0, sticky="e", padx=(0, 14), pady=4)
         self._button_stack(right, 10, [(tr("Check for updates"), lambda: self.check_updates(manual=True))])
+        # An update's details (user, 6 Dec): the new version, Download and update, What's new; the header's notice
+        # opens this tab.
+        self.update_row = tk.Frame(right, bg=PANEL)
+        self.update_row.grid(row=11, column=1, sticky="ew", pady=(2, 0))
 
         box = self._page("Display")
         right = box.right
@@ -1754,29 +1754,43 @@ class SettingsView(tk.Frame):
         self._button_stack(right, 13, [(tr("Choose folder..."), self.choose_dlc_folder), (tr("Clear"), lambda: v.set(""))])
 
         # The same two columns as Game files: what's there on the left, the buttons on the right (user, 27 Nov).
+        # Laid out as the mockup (user, 6 Dec): a copper heading, the summary on the left with the four buttons
+        # beside it on the right, then the saves as a plain striped table with copper column headings.
         box = self._page("Saves", scroll=False)
-        two_columns(box)
-        setting_name(box, 0, "Saves")
-        self.saves_label = wrapping(tk.Label(box.setting_cells[0], text="", font=("Segoe UI", 8), fg=DIM, bg=PANEL))
-        self.saves_label.pack(fill="x", pady=(1, 0))
-        self._button_stack(box, 0, [(tr("Open saves folder"), self.open_saves),
-                                    (tr("Back up saves"), self.backup_saves),
-                                    (tr("Restore saves..."), self.restore_saves),
-                                    (tr("Refresh"), self.refresh_saves)], pady=(2, 10))
+        box.columnconfigure(0, weight=1)
+        tk.Label(box, text=tr("Saves"), font=("Segoe UI Semibold", 14), fg=ACCENT, bg=PANEL).grid(
+            row=0, column=0, columnspan=2, sticky="w", pady=(0, 6))
+        self.saves_label = wrapping(tk.Label(box, text="", font=("Segoe UI", 9), fg=DIM, bg=PANEL))
+        self.saves_label.grid(row=1, column=0, sticky="ew", padx=(0, 16))
+        row = tk.Frame(box, bg=PANEL)
+        row.grid(row=1, column=1, sticky="e")
+        for i, (text, cmd) in enumerate(((tr("Open saves folder"), self.open_saves),
+                                         (tr("Back up saves"), self.backup_saves),
+                                         (tr("Restore saves..."), self.restore_saves),
+                                         (tr("Refresh"), self.refresh_saves))):
+            button = self._button(row, PANEL, text, cmd)
+            button.winfo_children()[0].config(width=0, padx=12, pady=3)
+            button.pack(side="left", padx=(0 if i == 0 else 8, 0))
         style = ttk.Style(self)
-        style.configure("Saves.Treeview", background=BG, fieldbackground=BG, foreground=FG, rowheight=24,
-                        borderwidth=0)
-        style.configure("Saves.Treeview.Heading", font=("Segoe UI", 9, "bold"))
+        style.configure("Saves.Treeview", background=PANEL, fieldbackground=PANEL, foreground=FG, rowheight=30,
+                        borderwidth=0, relief="flat", font=("Segoe UI", 9))
+        style.layout("Saves.Treeview", [("Treeview.treearea", {"sticky": "nswe"})])  # no border
+        style.configure("Saves.Treeview.Heading", font=("Segoe UI", 8, "bold"), background=PANEL,
+                        foreground=ACCENT_HOVER, relief="flat", borderwidth=0, padding=(6, 6))
+        style.map("Saves.Treeview.Heading", background=[("active", PANEL)], relief=[("active", "flat")])
+        style.map("Saves.Treeview", background=[("selected", UNLIT_HOVER)], foreground=[("selected", FG)])
         tree_box = tk.Frame(self.pages["Saves"], bg=PANEL)
-        tree_box.pack(fill="both", expand=True, pady=(4, 0))
+        tree_box.pack(fill="both", expand=True, pady=(12, 0))
         self.saves_tree = ttk.Treeview(tree_box, style="Saves.Treeview", show="headings",
                                        columns=("name", "difficulty", "modified", "size"))
+        self.saves_tree.tag_configure("odd", background="#ebe5d6")  # every other row a shade darker
         # The mission and difficulty from the save's header (user, 29 Nov): every save has the same name and folder
         # ("James Bond Save Game", savegame.svg), so those columns told saves apart by nothing.
         for col, text, width in (("name", "Mission", 220), ("difficulty", "Difficulty", 130),
                                  ("modified", "Last saved", 150), ("size", "Size", 70)):
-            self.saves_tree.heading(col, text=tr(text, "column"), anchor="w")
-            self.saves_tree.column(col, width=width, anchor="w", stretch=col == "name")
+            anchor = "e" if col == "size" else "w"
+            self.saves_tree.heading(col, text=tr(text, "column").upper(), anchor=anchor)
+            self.saves_tree.column(col, width=width, anchor=anchor, stretch=col != "size")
         bar = SlimScrollbar(tree_box, self.saves_tree.yview, PANEL)
         self.saves_tree.configure(yscrollcommand=bar.set)
         self.saves_tree.pack(side="left", fill="both", expand=True)
@@ -1804,8 +1818,7 @@ class SettingsView(tk.Frame):
                                               "affiliated with or endorsed by Activision, Treyarch, MGM, Danjaq or "
                                               "Microsoft."), font=("Segoe UI", 8), fg=DIM, bg=PANEL)).grid(
             row=1, column=0, columnspan=2, sticky="ew", pady=(16, 0))
-        self._build_overview(info, on_reinstall)
-        self.show_tab("Overview")  # always opens here, whichever tab was open last time (user, 6 Dec)
+        self.show_tab("Game files")  # always opens here, whichever tab was open last time
 
         # The ground (user, 6 Dec): one row since Play moved to the header. Save settings and Quit on the left, the
         # status line, then "Close launcher when the game starts" and Defaults on the right.
@@ -1842,10 +1855,12 @@ class SettingsView(tk.Frame):
         foot.bind("<Configure>", fit_status, add="+")
         # Where single player carries on (user, 29 Nov): above the status line, from the newest save's header.
         # The AI translation note shares its line, at the right (user, 29 Nov; was under the header).
-        # The last save is on the Overview tab since 6 Dec (user); the AI translation note keeps its line.
+        # Where single player carries on, above the ground; the AI translation note at the right of the same line.
+        line = tk.Frame(self, bg=BG)
+        line.pack(side="bottom", fill="x", padx=(40, 36), pady=(0, 6))
+        tk.Label(line, textvariable=self.last_save, font=("Segoe UI", 9, "bold"), fg=FG, bg=BG,
+                 justify="left").pack(side="left")
         if launcher_text.language() != "en":
-            line = tk.Frame(self, bg=BG)
-            line.pack(side="bottom", fill="x", padx=(40, 36), pady=(0, 4))
             tk.Label(line, text=tr("Translated by AI, not yet checked by native speakers."), font=("Segoe UI", 8),
                      fg=DIM, bg=BG).pack(side="right")
         self.refresh_last_save()
@@ -1862,155 +1877,6 @@ class SettingsView(tk.Frame):
         self._override_pending = False
         self.refresh_overrides()
         self.saved = saved if saved is not None else self._snapshot()
-
-    def _build_overview(self, info, on_reinstall):
-        """The Overview tab (user, 6 Dec; the one the launcher opens on): the game and its saves on the left,
-        progress and multiplayer on the right, a warning while a cheat is on, and the setup at a glance under it.
-        Built after the other tabs, whose settings it shows."""
-        box = self._page("Overview", hints=False)
-        right, inner = box.right, box.master
-        box.grid_configure(row=1)
-        right.grid_configure(row=1)
-
-        def value(col, row, name, text=None, var=None, link=None, cmd=None):
-            setting_name(col, row, name)
-            cell = tk.Frame(col, bg=PANEL)
-            cell.grid(row=row, column=1, sticky="ew", pady=4)
-            # Narrow enough that a link beside it still fits ("Saves tab" was cut to "es").
-            label = tk.Label(cell, text=text or "", textvariable=var, font=("Segoe UI", 9), fg=FG, bg=PANEL,
-                             justify="left", anchor="w", wraplength=200 if link else 280)
-            label.pack(side="left")
-            if link:
-                text_link(cell, link, cmd).pack(side="left", padx=(8, 0))
-            return cell
-
-        # While a cheat is on (user, 6 Dec): easy to forget, and it stops achievements.
-        warning = tk.Frame(inner, bg="#f3e4dc", highlightthickness=1, highlightbackground="#c9a090", padx=12, pady=6)
-        warning_text = tk.Label(warning, font=("Segoe UI", 9), fg=FG, bg="#f3e4dc", anchor="w", justify="left")
-        tk.Label(warning, text=tr("Cheats on").upper(), font=("Segoe UI", 8, "bold"), fg=WARN, bg="#f3e4dc"
-                 ).pack(side="left", padx=(0, 10))
-        warning_text.pack(side="left", fill="x", expand=True)
-        text_link(warning, tr("Cheats tab"), lambda: self.show_tab("Cheats"), bg="#f3e4dc").pack(side="right")
-
-        def cheats_changed(*_):
-            on = [tr(name) for key, name in CHEAT_NAMES if self.vars.get(key) is not None and self.vars[key].get()]
-            if self.vars.get("slow_motion") is not None and self.vars["slow_motion"].get() != "Off":
-                on.append(tr("Slow motion"))
-            if on:
-                warning_text.configure(text=tr("{cheats}: achievements can't be earned while a cheat is on.",
-                                               cheats=", ".join(on)))
-                warning.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 12))
-            else:
-                warning.grid_remove()
-        for key, _ in CHEAT_NAMES + (("slow_motion", ""),):
-            if key in self.vars:
-                self.vars[key].trace_add("write", cheats_changed)
-        cheats_changed()
-
-        # Your game
-        self._subheading(box, 0, "Your game")
-        edition = install_edition(info)
-        disc = f"{tr(edition.name)} · {tr(game_language(self.s, info))}" if edition else str(info["game"])
-        value(box, 1, "Disc", disc, link=tr("Change disc"), cmd=on_reinstall)
-        value(box, 2, "Last save", var=self.last_save)
-        value(box, 3, "Saves", self._backup_summary(info), link=tr("Saves tab"), cmd=lambda: self.show_tab("Saves"))
-        self.overview_version_text = tk.StringVar(value=tr("Launcher {version}", version=VERSION))
-        self.overview_version = value(box, 4, "Version", var=self.overview_version_text)
-
-        # Progress and multiplayer
-        self._subheading(right, 0, "Progress")
-        progress = tk.Frame(right, bg=PANEL)
-        setting_name(right, 1, "Achievements")
-        progress.grid(row=1, column=1, sticky="ew", pady=4)
-        try:
-            items = load_achievements(info, LANGUAGES.get(game_language(self.s, info), 1))
-        except (OSError, ValueError, KeyError):
-            items = []
-        if items:
-            got = [a for a in items if a["unlocked"]]
-            score = sum(int(a["gamerscore"]) for a in got)
-            total = sum(int(a["gamerscore"]) for a in items)
-            tk.Label(progress, text=tr("{got} of {total} unlocked · {score} of {max} G", got=len(got),
-                                       total=len(items), score=score, max=total),
-                     font=("Segoe UI", 9), fg=FG, bg=PANEL, anchor="w").pack(fill="x")
-            bar = tk.Canvas(progress, height=6, width=230, bg=TROUGH, highlightthickness=0, bd=0)
-            bar.pack(anchor="w", pady=(4, 6))
-            share = len(got) / len(items)
-            bar.bind("<Configure>", lambda e: (bar.delete("all"), bar.create_rectangle(
-                0, 0, int(e.width * share), 6, fill=ACCENT, outline="")))
-            if got:
-                latest = max(got, key=lambda a: time.mktime(a["unlocked"]))
-                tk.Label(progress, text=tr("Latest: {name}", name=latest.get("name", "")) + "  ·  " +
-                         self._date(latest["unlocked"]), font=("Segoe UI", 9), fg=DIM, bg=PANEL, anchor="w",
-                         wraplength=260, justify="left").pack(fill="x")
-        else:
-            tk.Label(progress, text=tr("Start the game once (to the title screen) and its achievements appear here."),
-                     font=("Segoe UI", 9), fg=DIM, bg=PANEL, anchor="w", wraplength=260, justify="left").pack(fill="x")
-        self._subheading(right, 2, "Multiplayer")
-        value(right, 3, "Gamertag", var=self.vars["gamertag"])
-        network = tk.StringVar()
-
-        def network_changed(*_):
-            server = clean_live_server(self.vars["live_server"].get())
-            network.set(tr("Xbox LIVE: {server}", server=server) if server else tr("System Link"))
-        self.vars["live_server"].trace_add("write", network_changed)
-        network_changed()
-        value(right, 4, "Network", var=network, link=tr("Multiplayer tab"), cmd=lambda: self.show_tab("Multiplayer"))
-        dlc = tk.StringVar()
-
-        def dlc_changed(*_):
-            folder = self.vars["dlc_folder"].get()
-            removed = set(self.s.get("dlc_removed") or [])
-            packs = [f for f, _ in set(dlc_package_files(folder))] if folder else []
-            n = len([f for f in packs if f not in removed])
-            dlc.set(tr("{n} map packs", n=n) if n else tr("None"))
-        self.vars["dlc_folder"].trace_add("write", dlc_changed)
-        dlc_changed()
-        value(right, 5, "DLC", var=dlc)
-
-        # Your setup at a glance (user, 6 Dec): each part opens the tab it's set on.
-        # At the page's bottom (user, 6 Dec), as the other tabs' description line: as much room under the text as
-        # between the line and the text.
-        setup = tk.Frame(self.pages["Overview"], bg=PANEL, padx=22)
-        setup.pack(side="bottom", fill="x", pady=(0, 10), before=self.scrollers["Overview"])
-        tk.Frame(setup, bg=EDGE, height=1).pack(fill="x", pady=(0, 10))
-        parts = tk.Frame(setup, bg=PANEL)
-        parts.pack(fill="x")
-
-        def setup_changed(*_):
-            for child in parts.winfo_children():
-                child.destroy()
-            tk.Label(parts, text=tr("Your setup").upper(), font=("Segoe UI", 8, "bold"), fg=ACCENT_HOVER, bg=PANEL
-                     ).pack(side="left", padx=(0, 10))
-            res = self.vars["resolution"].get()
-            items = [("Display", "720p" if res == RESOLUTIONS[0] else res),
-                     ("Display", tr("{fps} FPS", fps=self.vars["fps"].get())),
-                     ("Display", tr_label(self.vars["aa"].get()))]
-            if "upscaling" in self.vars:
-                items.append(("Display", tr_label(self.vars["upscaling"].get()).split(" (")[0]))
-            items += [("Display", tr("FOV {fov}°", fov=self.vars["fov"].get())),
-                      ("Audio", tr_label(self.vars["speakers"].get()))]
-            for i, (tab, text) in enumerate(items):
-                if i:
-                    tk.Label(parts, text="·", font=("Segoe UI", 9), fg=DIM, bg=PANEL).pack(side="left", padx=4)
-                text_link(parts, text, lambda t=tab: self.show_tab(t), font=("Segoe UI", 9)).pack(side="left")
-        for key in ("resolution", "fps", "aa", "upscaling", "fov", "speakers"):
-            if key in self.vars:
-                self.vars[key].trace_add("write", setup_changed)
-        setup_changed()
-
-    def _backup_summary(self, info):
-        """The Overview's Saves line: when the newest backup was made (automatic or by hand)."""
-        folder = user_data_dir(info) / "backups"
-        try:
-            newest = max(folder.glob("saves-*.zip"), key=lambda p: p.stat().st_mtime)
-        except (OSError, ValueError):
-            return tr("No backup yet")
-        when = time.localtime(newest.stat().st_mtime)
-        stamp = self._date(when) + time.strftime("  %H:%M", when)
-        if newest.stem.endswith(AUTO_SUFFIX):
-            return tr("Backed up automatically: {date}", date=stamp)
-        return tr("Last backup: {date}", date=stamp)
 
     def _banner(self, text, button=None, cmd=None):
         """A red box under the header for something the player should fix (rebuild, the wrong qos.exe)."""
@@ -2447,11 +2313,9 @@ class SettingsView(tk.Frame):
             if found and version_key(found[0]) > version_key(VERSION):
                 self._show_update(*found)
                 if manual:
-                    self.status.set(tr("Version {version} is out: \"Download and update\" on the Overview tab.",
+                    self.status.set(tr("Version {version} is out: \"Download and update\" on the Game files tab.",
                                        version=found[0].lstrip('vV')))
             else:
-                if found and not self._update_shown:
-                    self.overview_version_text.set(tr("Launcher {version} · up to date", version=VERSION))
                 if manual:
                     self.status.set(tr("You have the latest version ({version}).", version=VERSION) if found
                                     else tr("Couldn't reach GitHub to check for updates."))
@@ -2459,14 +2323,14 @@ class SettingsView(tk.Frame):
             pass
 
     def _show_update(self, tag, url, exe_url=None):
-        """An update (user, 6 Dec): a small notice in the header above Play, which opens the Overview tab; there the
-        Version row has the new version, Download and update and What's new."""
+        """An update (user, 6 Dec): a small notice in the header above Play, which opens the Game files tab; there,
+        under Check for updates, the new version, Download and update and What's new."""
         if self._update_shown:
             return
         self._update_shown = True
         version = tag.lstrip("vV")
         self.head.itemconfigure(self.update_item, text=tr("Update available").upper() + f": {version}")
-        row = self.overview_version
+        row = self.update_row
         for child in row.winfo_children():
             child.destroy()
         tk.Label(row, text=tr("{version} available (you have {current})", version=version, current=VERSION),
@@ -2641,7 +2505,7 @@ class SettingsView(tk.Frame):
             iid = str(i)
             self.save_paths[iid] = save["path"]
             header = save["header"] or {}
-            self.saves_tree.insert("", "end", iid=iid, values=(
+            self.saves_tree.insert("", "end", iid=iid, tags=("odd",) if i % 2 else (), values=(
                 self._mission(save), tr(header["difficulty"]) if header.get("difficulty") else "",
                 self._saved_at(save), tr("{n} KB", n=f"{save['size'] / 1024:.0f}")))
         where = tr("Saves folder: {folder}", folder=root)
@@ -2667,12 +2531,13 @@ class SettingsView(tk.Frame):
             saves = list_saves(user_data_dir(self.info))
         save = next((x for x in saves if x["header"]), None)
         if not save:
-            self.last_save.set(tr("No saves yet"))
+            self.last_save.set("")
             return
         parts = [self._mission(save)]
         if save["header"].get("difficulty"):
             parts.append(tr(save["header"]["difficulty"]))
-        self.last_save.set(" · ".join(parts) + "\n" + self._saved_at(save))
+        parts.append(self._saved_at(save))
+        self.last_save.set(tr("Last save: {mission}", mission=" · ".join(parts)))
 
     @staticmethod
     def _date(t):

@@ -3236,4 +3236,10 @@ TEXT = {
         '{version} disponible (tienes la {current})',
         '{version} disponibile (hai la {current})',
     ),
+    'Version {version} is out: "Download and update" on the Game files tab.': (
+        'Version {version} ist da: „Herunterladen und aktualisieren“ im Tab Spieldateien.',
+        "La version {version} est sortie : « Télécharger et mettre à jour » dans l'onglet Fichiers du jeu.",
+        'Ya está la versión {version}: «Descargar y actualizar» en la pestaña Archivos del juego.',
+        'È uscita la versione {version}: «Scarica e aggiorna» nella scheda File di gioco.',
+    ),
 }
