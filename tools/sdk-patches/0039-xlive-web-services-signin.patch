@@ -1,0 +1,497 @@
+From: thegh0sts
+Subject: Xbox LIVE through Xenia Web Services, step 1: connect and sign in
+
+With --live_server (a Xenia Web Services address: AdrianCassar's server for Xenia Canary Netplay,
+self-hosted or public) the profile connects at its first sign-in check: GET whoami, POST players
+(XUID, gamertag, machine ID, address, MAC: the protocol of xenia-canary's XLiveAPI.cpp, BSD). Once
+registered it reports itself signed in to Xbox LIVE (signin state 2). HTTP through WinHTTP
+(rex/net_http.h); other platforms get a stub that fails, so they stay on System Link.
+XLIVEBASE 0x00058035 (XStorageBuildServerPath) now builds the console-format path instead of
+failing: Quantum of Solace's multiplayer asks for it as soon as it is signed in to Live, and quit
+at start without it. Sessions still go over System Link (later steps).
+
+diff --git a/include/rex/net_http.h b/include/rex/net_http.h
+new file mode 100644
+index 0000000..383469c
+--- /dev/null
++++ b/include/rex/net_http.h
+@@ -0,0 +1,28 @@
++/**
++ * @file        net_http.h
++ * @brief       A small blocking HTTP client for the Xenia Web Services API (xlive_api)
++ *
++ * Windows only for now (WinHTTP, part of Windows: no new library). Other platforms get a
++ * stub that fails every request, so Xbox LIVE stays off there and System Link is unchanged.
++ */
++#pragma once
++
++#include <cstdint>
++#include <string>
++#include <string_view>
++
++namespace rex::net {
++
++struct HttpResponse {
++  int status = 0;       // HTTP status; 0 when the request never got an answer
++  std::string body;
++  std::string error;    // why there was no answer (host unreachable, timeout...)
++  bool ok() const { return status >= 200 && status < 300; }
++};
++
++// method "GET" / "POST" / "DELETE"; url http:// or https://, with a port if not the default.
++// A non-empty body is sent as application/json. Blocks until the answer or the timeout.
++HttpResponse HttpRequest(std::string_view method, std::string_view url, std::string_view body = {},
++                         uint32_t timeout_ms = 5000);
++
++}  // namespace rex::net
+diff --git a/include/rex/system/xam/xlive_api.h b/include/rex/system/xam/xlive_api.h
+new file mode 100644
+index 0000000..245629a
+--- /dev/null
++++ b/include/rex/system/xam/xlive_api.h
+@@ -0,0 +1,32 @@
++/**
++ * @file        xam/xlive_api.h
++ * @brief       Xbox LIVE through Xenia Web Services (AdrianCassar's server for Xenia Canary Netplay)
++ *
++ * Step 1: with --live_server set (the server's address, e.g. http://192.168.1.20:36000/), the
++ * profile connects at its first sign-in check: GET whoami (this PC's address as the server sees
++ * it), then POST players (registers the XUID, gamertag, machine ID and that address). Once that
++ * worked the profile reports itself signed in to Xbox LIVE. Sessions (create, search, join)
++ * still go over System Link until the next steps.
++ */
++#pragma once
++
++#include <cstdint>
++#include <string>
++
++namespace rex::system::xlive {
++
++enum class State { kOff, kConnecting, kOnline, kFailed };
++
++// --live_server is set.
++bool Enabled();
++// Starts connecting once (later calls do nothing): a thread of its own, so the caller isn't held.
++void Start(uint64_t xuid, const std::string& gamertag);
++// Waits up to timeout_ms for the connection to finish; true when online.
++bool WaitOnline(uint32_t timeout_ms);
++State GetState();
++// This PC's address as the server sees it (dotted), once online.
++std::string OnlineAddress();
++// The server's base address, ending in '/'.
++std::string ServerAddress();
++
++}  // namespace rex::system::xlive
+diff --git a/src/kernel/xam/apps/xlivebase_app.cpp b/src/kernel/xam/apps/xlivebase_app.cpp
+index 3593403..3909cc4 100644
+--- a/src/kernel/xam/apps/xlivebase_app.cpp
++++ b/src/kernel/xam/apps/xlivebase_app.cpp
+@@ -11,6 +11,11 @@
+ 
+ #include <rex/kernel/xam/apps/xlivebase_app.h>
+ #include <rex/logging.h>
++#include <rex/system/xam/user_profile.h>
++
++#include <fmt/format.h>
++
++#include <string>
+ #include <rex/thread.h>
+ 
+ namespace rex {
+@@ -73,6 +78,67 @@ X_HRESULT XLiveBaseApp::DispatchMessageSync(uint32_t message, uint32_t buffer_pt
+       REXKRNL_DEBUG("XLiveBaseUnk58046({:08X}, {:08X}) unimplemented", buffer_ptr, buffer_length);
+       return X_E_SUCCESS;
+     }
++    case 0x00058035: {
++      // XStorageBuildServerPath (Xbox LIVE storage): Quantum of Solace's multiplayer asks for it as
++      // soon as the profile is signed in to Live, and quit at start when it failed. Builds the path
++      // in the console's format, as Xenia Canary Netplay does (xlivebase_app.cc); nothing is stored
++      // on the server yet. Args (0x28 bytes, big-endian): user index, XUID, facility (1 game clip,
++      // 2 per title, 3 per user and title), facility info ptr / size, file name ptr (UTF-16),
++      // server path ptr, server path length ptr (in characters, with the terminator).
++      if (!buffer_ptr) return X_E_INVALIDARG;
++      auto ld32 = [&](uint32_t off) { return memory::load_and_swap<uint32_t>(buffer + off); };
++      const uint32_t user_index = ld32(0);
++      uint64_t xuid = memory::load_and_swap<uint64_t>(buffer + 8);
++      const uint32_t facility = ld32(16);
++      const uint32_t info_ptr = ld32(20);
++      const uint32_t name_ptr = ld32(28);
++      const uint32_t path_ptr = ld32(32);
++      const uint32_t length_ptr = ld32(36);
++      auto* profile = kernel_state_->user_profile();
++      if (!profile || profile->signin_state() != 2) return 0x80151802;  // X_ONLINE_E_LOGON_NOT_LOGGED_ON
++      if (user_index != 0xFE) xuid = profile->xuid();
++      if (!xuid || !length_ptr) return X_E_INVALIDARG;
++      std::string name;
++      if (name_ptr) {
++        for (auto* c = memory_->TranslateVirtual<uint8_t*>(name_ptr); c[0] || c[1]; c += 2) {
++          const uint16_t ch = uint16_t(c[0] << 8 | c[1]);
++          name += ch < 0x80 ? char(ch) : '_';
++        }
++      }
++      const uint32_t title = kernel_state_->title_id();
++      std::string path;
++      switch (facility) {
++        case 1:  // game clip: info is the leaderboard ID
++          if (!info_ptr) return X_E_INVALIDARG;
++          path = fmt::format("//xestats/u:{:016x}/{:08x}/{:08x}", xuid, title,
++                             memory::load_and_swap<uint32_t>(memory_->TranslateVirtual(info_ptr)));
++          break;
++        case 2:
++          if (name.empty()) return X_E_INVALIDARG;
++          path = fmt::format("//title.{:08x}/t:{:08x}/{}", title, title, name);
++          break;
++        case 3:
++          if (name.empty()) return X_E_INVALIDARG;
++          path = fmt::format("//tuser.{:08x}/u:{:016x}/{:08x}/{}", title, xuid, title, name);
++          break;
++        default:
++          return 0x8015C009;  // X_ONLINE_E_STORAGE_INVALID_FACILITY
++      }
++      auto* length = memory_->TranslateVirtual(length_ptr);
++      const uint32_t needed = uint32_t(path.size() + 1);
++      if (path_ptr) {
++        if (memory::load_and_swap<uint32_t>(length) < needed) return X_E_INVALIDARG;
++        auto* out = memory_->TranslateVirtual<uint8_t*>(path_ptr);
++        for (size_t i = 0; i <= path.size(); ++i) {
++          const uint8_t ch = i < path.size() ? uint8_t(path[i]) : 0;
++          out[i * 2] = 0;
++          out[i * 2 + 1] = ch;
++        }
++      }
++      memory::store_and_swap<uint32_t>(length, needed);
++      REXKRNL_DEBUG("XStorageBuildServerPath: {}", path);
++      return X_E_SUCCESS;
++    }
+     case 0x00058037: {
+       REXKRNL_DEBUG("XPresenceInitialize({:08X}, {:08X})", buffer_ptr, buffer_length);
+       return X_E_SUCCESS;
+diff --git a/src/system/CMakeLists.txt b/src/system/CMakeLists.txt
+index 9b0604b..c959446 100644
+--- a/src/system/CMakeLists.txt
++++ b/src/system/CMakeLists.txt
+@@ -32,6 +32,8 @@ set(REXSYSTEM_SOURCES
+     xam/app_manager.cpp
+     xam/content_manager.cpp
+     xam/user_profile.cpp
++    xam/xlive_api.cpp
++    net_http.cpp
+ 
+     ppc_types.cpp
+     elf_module.cpp
+@@ -126,7 +128,7 @@ if(REXGLUE_ENABLE_PERF_COUNTERS)
+ endif()
+ 
+ if(WIN32)
+-    target_link_libraries(rexruntime PRIVATE ws2_32)
++    target_link_libraries(rexruntime PRIVATE ws2_32 winhttp)
+     target_link_libraries(rexruntime PUBLIC dxgi dxguid)
+     target_compile_definitions(rexruntime PUBLIC NOMINMAX WIN32_LEAN_AND_MEAN)
+ endif()
+diff --git a/src/system/net_http.cpp b/src/system/net_http.cpp
+new file mode 100644
+index 0000000..9d33e5e
+--- /dev/null
++++ b/src/system/net_http.cpp
+@@ -0,0 +1,117 @@
++/**
++ * @file        net_http.cpp
++ * @brief       HttpRequest over WinHTTP (Windows); a failing stub elsewhere
++ */
++#include <rex/net_http.h>
++
++#ifdef _WIN32
++#include <windows.h>
++#include <winhttp.h>
++
++#include <vector>
++
++namespace rex::net {
++namespace {
++
++std::wstring Widen(std::string_view s) {
++  if (s.empty()) return {};
++  const int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), int(s.size()), nullptr, 0);
++  std::wstring w(size_t(n), L'\0');
++  MultiByteToWideChar(CP_UTF8, 0, s.data(), int(s.size()), w.data(), n);
++  return w;
++}
++
++std::string ErrorText(const char* step) {
++  return std::string(step) + " failed, error " + std::to_string(GetLastError());
++}
++
++struct Handle {
++  HINTERNET h = nullptr;
++  ~Handle() {
++    if (h) WinHttpCloseHandle(h);
++  }
++};
++
++}  // namespace
++
++HttpResponse HttpRequest(std::string_view method, std::string_view url, std::string_view body,
++                         uint32_t timeout_ms) {
++  HttpResponse r;
++  const std::wstring wurl = Widen(url);
++  URL_COMPONENTS parts = {};
++  parts.dwStructSize = sizeof(parts);
++  parts.dwHostNameLength = DWORD(-1);
++  parts.dwUrlPathLength = DWORD(-1);
++  parts.dwExtraInfoLength = DWORD(-1);
++  if (!WinHttpCrackUrl(wurl.c_str(), DWORD(wurl.size()), 0, &parts)) {
++    r.error = ErrorText("WinHttpCrackUrl");
++    return r;
++  }
++  const std::wstring host(parts.lpszHostName, parts.dwHostNameLength);
++  std::wstring path(parts.lpszUrlPath, parts.dwUrlPathLength);
++  if (parts.dwExtraInfoLength) path.append(parts.lpszExtraInfo, parts.dwExtraInfoLength);
++  if (path.empty()) path = L"/";
++  const bool https = parts.nScheme == INTERNET_SCHEME_HTTPS;
++
++  Handle session{WinHttpOpen(L"xenia", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME,
++                             WINHTTP_NO_PROXY_BYPASS, 0)};
++  if (!session.h) {
++    r.error = ErrorText("WinHttpOpen");
++    return r;
++  }
++  const int t = int(timeout_ms);
++  WinHttpSetTimeouts(session.h, t, t, t, t);
++  Handle connect{WinHttpConnect(session.h, host.c_str(), parts.nPort, 0)};
++  if (!connect.h) {
++    r.error = ErrorText("WinHttpConnect");
++    return r;
++  }
++  const std::wstring wmethod = Widen(method);
++  Handle request{WinHttpOpenRequest(connect.h, wmethod.c_str(), path.c_str(), nullptr,
++                                    WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES,
++                                    https ? WINHTTP_FLAG_SECURE : 0)};
++  if (!request.h) {
++    r.error = ErrorText("WinHttpOpenRequest");
++    return r;
++  }
++  const wchar_t* headers = L"Content-Type: application/json\r\nAccept: application/json\r\n";
++  if (!WinHttpSendRequest(request.h, headers, DWORD(-1L), const_cast<char*>(body.data()),
++                          DWORD(body.size()), DWORD(body.size()), 0) ||
++      !WinHttpReceiveResponse(request.h, nullptr)) {
++    r.error = ErrorText("sending the request");
++    return r;
++  }
++  DWORD status = 0, size = sizeof(status);
++  WinHttpQueryHeaders(request.h, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
++                      WINHTTP_HEADER_NAME_BY_INDEX, &status, &size, WINHTTP_NO_HEADER_INDEX);
++  r.status = int(status);
++  for (;;) {
++    DWORD available = 0;
++    if (!WinHttpQueryDataAvailable(request.h, &available) || available == 0) break;
++    const size_t at = r.body.size();
++    r.body.resize(at + available);
++    DWORD read = 0;
++    if (!WinHttpReadData(request.h, r.body.data() + at, available, &read)) {
++      r.body.resize(at);
++      break;
++    }
++    r.body.resize(at + read);
++  }
++  return r;
++}
++
++}  // namespace rex::net
++
++#else
++
++namespace rex::net {
++
++HttpResponse HttpRequest(std::string_view, std::string_view, std::string_view, uint32_t) {
++  HttpResponse r;
++  r.error = "Xbox LIVE (Xenia Web Services) is Windows-only for now";
++  return r;
++}
++
++}  // namespace rex::net
++
++#endif
+diff --git a/src/system/xam/user_profile.cpp b/src/system/xam/user_profile.cpp
+index 1d99636..8c13a58 100644
+--- a/src/system/xam/user_profile.cpp
++++ b/src/system/xam/user_profile.cpp
+@@ -19,6 +19,7 @@
+ #include <rex/logging.h>
+ #include <rex/system/kernel_state.h>
+ #include <rex/system/xam/user_profile.h>
++#include <rex/system/xam/xlive_api.h>
+ 
+ REXCVAR_DEFINE_STRING(user_xuid, "", "Profile",
+                       "Profile XUID in hex (empty: default). Give a second co-op instance its own");
+@@ -30,7 +31,16 @@ namespace rex {
+ namespace system {
+ namespace xam {
+ 
+-uint32_t UserProfile::signin_state() const { return REXCVAR_GET(user_signin_live) ? 2 : 1; }
++uint32_t UserProfile::signin_state() const {
++  // Xbox LIVE through Xenia Web Services (--live_server): signed in to Live once the server has
++  // registered the player. The first check starts the connection and waits for it (a few seconds at
++  // most, at start-up); if it fails, as before.
++  if (rex::system::xlive::Enabled()) {
++    rex::system::xlive::Start(xuid_, name_);
++    if (rex::system::xlive::WaitOnline(5000)) return 2;
++  }
++  return REXCVAR_GET(user_signin_live) ? 2 : 1;
++}
+ 
+ UserProfile::UserProfile(uint64_t xuid, std::string name) : UserProfile() {
+   xuid_ = xuid;
+diff --git a/src/system/xam/xlive_api.cpp b/src/system/xam/xlive_api.cpp
+new file mode 100644
+index 0000000..3b80281
+--- /dev/null
++++ b/src/system/xam/xlive_api.cpp
+@@ -0,0 +1,148 @@
++/**
++ * @file        xam/xlive_api.cpp
++ * @brief       Xbox LIVE through Xenia Web Services: connect and register the player (step 1)
++ *
++ * The protocol is the one Xenia Canary Netplay speaks (AdrianCassar/xenia-canary, src/xenia/kernel/
++ * XLiveAPI.cpp, BSD): GET <server>whoami -> {"address": "<ip>"}; POST <server>players with
++ * {xuid, gamertag, machineId, hostAddress, macAddress} -> 201. The server knows a player by
++ * XUID + address + MAC.
++ */
++#include <condition_variable>
++#include <cstdio>
++#include <mutex>
++#include <thread>
++
++#include <fmt/format.h>
++
++#include <rex/cvar.h>
++#include <rex/logging.h>
++#include <rex/net_http.h>
++#include <rex/system/xam/xlive_api.h>
++
++REXCVAR_DEFINE_STRING(live_server, "", "Network",
++                      "Xenia Web Services address for Xbox LIVE (e.g. http://192.168.1.20:36000/); "
++                      "empty: System Link only");
++
++namespace rex::system::xlive {
++namespace {
++
++std::mutex g_mutex;
++std::condition_variable g_changed;
++State g_state = State::kOff;
++bool g_started = false;
++std::string g_address;
++
++void SetState(State state) {
++  {
++    std::lock_guard<std::mutex> lock(g_mutex);
++    g_state = state;
++  }
++  g_changed.notify_all();
++}
++
++// A MAC address for this player that stays the same between runs: from the XUID, marked locally
++// administered (0x02) so it can't clash with a real adapter's.
++uint64_t PlayerMac(uint64_t xuid) {
++  uint64_t h = 1469598103934665603ull;  // FNV-1a
++  for (int i = 0; i < 8; ++i) {
++    h ^= (xuid >> (i * 8)) & 0xFF;
++    h *= 1099511628211ull;
++  }
++  return 0x020000000000ull | (h & 0xFFFFFFFFFFull);
++}
++
++std::string JsonString(const std::string& s) {
++  std::string out = "\"";
++  for (char c : s) {
++    if (c == '"' || c == '\\') out += '\\';
++    if (static_cast<unsigned char>(c) >= 0x20) out += c;
++  }
++  return out + "\"";
++}
++
++// The "address" value of whoami's answer.
++std::string ParseAddress(const std::string& body) {
++  const size_t key = body.find("\"address\"");
++  if (key == std::string::npos) return {};
++  const size_t open = body.find('"', body.find(':', key) + 1);
++  if (open == std::string::npos) return {};
++  const size_t close = body.find('"', open + 1);
++  if (close == std::string::npos) return {};
++  return body.substr(open + 1, close - open - 1);
++}
++
++void Connect(uint64_t xuid, std::string gamertag) {
++  const std::string server = ServerAddress();
++  REXLOG_INFO("xlive: connecting to {}", server);
++  const auto whoami = net::HttpRequest("GET", server + "whoami");
++  if (!whoami.ok()) {
++    REXLOG_WARN("xlive: {}whoami: {} {}; staying on System Link", server, whoami.status,
++                whoami.error);
++    SetState(State::kFailed);
++    return;
++  }
++  const std::string address = ParseAddress(whoami.body);
++  if (address.empty()) {
++    REXLOG_WARN("xlive: whoami gave no address ({}); staying on System Link", whoami.body);
++    SetState(State::kFailed);
++    return;
++  }
++  const uint64_t mac = PlayerMac(xuid);
++  const std::string player = fmt::format(
++      "{{\"xuid\":\"{:016X}\",\"gamertag\":{},\"machineId\":\"{:016X}\",\"hostAddress\":\"{}\","
++      "\"macAddress\":\"{:012X}\"}}",
++      xuid, JsonString(gamertag), 0xFA00000000000000ull | mac, address, mac);
++  const auto registered = net::HttpRequest("POST", server + "players", player);
++  if (!registered.ok()) {
++    REXLOG_WARN("xlive: registering the player failed: {} {} {}; staying on System Link",
++                registered.status, registered.error, registered.body);
++    SetState(State::kFailed);
++    return;
++  }
++  {
++    std::lock_guard<std::mutex> lock(g_mutex);
++    g_address = address;
++  }
++  REXLOG_INFO("xlive: online as {} ({:016X}) from {}", gamertag, xuid, address);
++  SetState(State::kOnline);
++}
++
++}  // namespace
++
++bool Enabled() { return !REXCVAR_GET(live_server).empty(); }
++
++std::string ServerAddress() {
++  std::string s = REXCVAR_GET(live_server);
++  if (!s.empty() && s.find("://") == std::string::npos) s = "http://" + s;
++  if (!s.empty() && s.back() != '/') s += '/';
++  return s;
++}
++
++void Start(uint64_t xuid, const std::string& gamertag) {
++  {
++    std::lock_guard<std::mutex> lock(g_mutex);
++    if (g_started || !Enabled()) return;
++    g_started = true;
++    g_state = State::kConnecting;
++  }
++  std::thread(Connect, xuid, gamertag).detach();
++}
++
++bool WaitOnline(uint32_t timeout_ms) {
++  std::unique_lock<std::mutex> lock(g_mutex);
++  g_changed.wait_for(lock, std::chrono::milliseconds(timeout_ms),
++                     [] { return g_state != State::kConnecting; });
++  return g_state == State::kOnline;
++}
++
++State GetState() {
++  std::lock_guard<std::mutex> lock(g_mutex);
++  return g_state;
++}
++
++std::string OnlineAddress() {
++  std::lock_guard<std::mutex> lock(g_mutex);
++  return g_address;
++}
++
++}  // namespace rex::system::xlive

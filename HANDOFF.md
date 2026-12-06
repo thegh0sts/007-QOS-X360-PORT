@@ -1604,8 +1604,6 @@ launcher.json "backup_build"), the saves are zipped first (saves-..._new-build.z
 3 kept; ones made with the button never removed). No saves yet: nothing made, the build recorded. A failed backup
 asks before playing. Chosen over backing up at install/update start, since those never write to the saves: the
 new build's first run is the risk.
-<<<<<<< Updated upstream
-=======
 
 **Audio options (user, 6 Dec, for 0.3.0; not built or run yet)**: src/audio_options.cpp (SP and MP), all in the
 SDK's output stage (rex/audio/downmix.h, in v0.10.1), so no edition addresses. --speakers auto|stereo|headphones:
@@ -1616,7 +1614,59 @@ output gain 0.71 (centre unchanged, fronts -3 dB, rears -6). --background_mute (
 sets the SDK's audio_mute (an --audio_mute given at start stays). Launcher Audio tab: Speaker setup (Auto / Stereo /
 Headphones), Dialogue boost, Mute in the background, translated. "5.1" left out as a choice: Auto already plays 5.1 on
 a surround device and a stereo device can't. Needs an SDK rebuild (build_sdk.bat) and a new bundle at release.
->>>>>>> Stashed changes
+
+**Multiplayer above 60 (user, 6 Dec, for 0.3.0; not built or run yet)**: mp/src/frame_rate_fov.cpp as single
+player's fps_unlock.cpp: --frame_rate 20-1000, 0 = 1000; above 60 r_vsync held at 0 (MP pointer 0x8518BECC, from the
+image: Dvar_RegisterBool sub_822BBE70; IT 0x8518BEDC, editions/it maps regenerated) and swaps immediate. Its own
+setting since (user, 11:49): --mp_frame_rate (MP no longer reads frame_rate), launcher "mp_fps" on the Multiplayer tab
+(default 60), the Display tab's note points there. To test: jump height and run speed at 60 vs 120 (CoD4-engine
+movement can depend on the frame rate), and two PCs at different rates.
+
+**Xbox LIVE via Xenia Web Services, step (a) (user, 6 Dec, 0.3.0; Windows first, server on the NAS; not built or
+run yet)**: SDK patch 0039 (own39): rex/net_http.h (WinHTTP; stub elsewhere), rex/system/xam/xlive_api.h: --live_server
+set -> at the first signin_state() check a thread does GET whoami and POST players {xuid, gamertag, machineId
+FA00+mac, hostAddress, macAddress (02 + FNV of the XUID, stable)}; signin_state waits up to 5 s and returns 2 when
+registered, else as before. XLIVEBASE 0x00058035 builds the console-format storage path (no backend storage).
+Launcher: Multiplayer tab "Xbox LIVE server (optional)" -> live_server, written to qosmp.toml only (MP_ONLY_CVARS,
+toml_cvars). Client reference: AdrianCassar/xenia-canary netplay_canary_experimental b16200a (23 Nov). Server:
+Xenia-WebServices ead6f2a (28 Nov), image built on the PC, loaded on the NAS, compose YAML in the chat of 6 Dec
+~12:10 (backend + mongo, port 36000). Docker Desktop on Windows hides client addresses (whoami gives its gateway),
+so the NAS (Linux) is the right host. Next: (b) the online XUID rule, (c) XSession create/search/join/leave
+against title/{id}/sessions, XNADDR from the server's address, (d) QoS, (e) UPnP, (f) public server question.
+
+**Poster layout for the launcher and installer (user, 6 Dec, for 0.3.0; not built or run yet)**: from the design
+canvas rows "Launcher redesign: the poster" / "Installer redesign: the poster". tools/make_launcher_art.py (Pillow, the
+Marcellus font from google/fonts ofl/marcellus, OFL; only the pictures ship) makes installer/art/: paper.png (header,
+fades into BG), ground.png (footer rubble), title_{en,de}_{L,S}.png (fr/it/es use en; ja falls back to text). In
+qos_installer.py: new BG/PANEL/UNLIT/EDGE/TAB_OFF/GROUND_* colours, art(), PosterHeader (Canvas: paper, "0 0 7",
+title picture, RECOMP; put()/text_right() for the right-hand space), GroundBar (Canvas: ground, add() widgets left /
+right per row, add_text(); widgets take bg_at(row), Tk has no see-through widgets). Launcher: version + language
+buttons + the update banner (UPDATE AVAILABLE / version / You have / Download and update + What's new) in the header's
+right; Play SP/MP, Save settings, Quit, Defaults on the ground, status line and Close launcher under them; tabs all
+drawn as shapes (closed TAB_OFF, 6 px short of the card), the open one bold. Installer: same header (S) with the
+slogan at the right; Back / Open log / INSTALL on the ground (go_btn GROUND_OFF while it can't be pressed). PyInstaller
+adds art/. Tabs moved to a row above the page (user, 18:30): RoundedTab rounded at the top, as wide as its name;
+font/padding shrink (10pt pad 11 -> pad 7 -> 9pt pad 6) until all ten fit 900 px (French and Spanish are the longest).
+
+**Two-column tabs (user, 6 Dec, for 0.3.0; not built or run yet)**: from the canvas row "Launcher tabs: two columns,
+grouped". _page() returns a compact box (make_compact) for the left column, box.right for the right, and a hint bar at
+the page's bottom; in compact boxes setting_name() is a right-aligned capitals label (LABEL_WIDTH 150), _subheading() a
+copper group heading (also names rows of buttons under it), note() becomes the description of the row above
+(bind_hint on that row's widgets: Enter/FocusIn), or a deep-copper remark when no row is above. _toggle() is the slide
+switch now (was an Enabled | Disabled group). Controls: each device's settings in two columns of their own, the map
+across both. Credits: two columns of copper names, no hint bar (hints=False). Game files: "Install again..." /
+"Locate install...", Check for updates in its own Updates section. Multiplayer's own field of view: --mp_fov
+(mp/src/frame_rate_fov.cpp; MP no longer reads fov), launcher "mp_fov" (load_settings starts it from "fov" once).
+New strings translated (de/fr/es/it), plus the missing "Extra stick dead zone (%)".
+
+**Overview tab and Play in the header (user, 6 Dec, for 0.3.0; not built or run yet)**: canvas rows "Overview" and
+"Where Play SP / Play MP could go" (option 1). TABS starts with Overview, the launcher opens on it
+(_build_overview, after the other tabs: Your game = disc + Change disc, last save, newest backup (_backup_summary),
+version / update; Progress = achievements count, bar, latest; Multiplayer = gamertag, System Link or Xbox LIVE
+server, DLC packs; a rust strip while a cheat or slow motion is on; "Your setup" links under it). Play SP / Play MP in
+the header's right under the language buttons, with a small UPDATE AVAILABLE notice above that opens Overview, whose
+Version row then has Download and update + What's new (_show_update). The ground is one row (62 px): Save settings,
+Quit, status, Close launcher switch, Defaults. The "Last save" line above the ground is gone (AI note keeps a line).
 
 ## Resume here
 

@@ -58,7 +58,7 @@ echo "Installing PyInstaller (first time only) ..."
 
 echo "Building the installer ..."
 "$PYTHON" -m PyInstaller --noconfirm --onefile --windowed --name QuantumOfSolace \
-  --add-data "payload:payload" --add-data "icon.png:." --add-data "icon.ico:." qos_launcher.py
+  --add-data "payload:payload" --add-data "icon.png:." --add-data "icon.ico:." --add-data "art:art" qos_launcher.py
 
 echo
 echo "Done: $(pwd)/dist/QuantumOfSolace"

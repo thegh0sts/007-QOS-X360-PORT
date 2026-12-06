@@ -1378,21 +1378,30 @@ TITLE_FONT = ("Bahnschrift SemiBold", 26)
 # The launcher's and installer's colours (user, 4 Dec: a theme from the "Quantum of Solace 7 Recomp" poster): the
 # poster's parchment sky for the background, its copper title letters for the accent, the charcoal of "OF" and the
 # suit for text, the graphite of "RECOMP" for secondary text, the grunge of its stained corners for borders.
-BG = "#cbc8bd"            # window: parchment, a little darker than the panels
-PANEL = "#e0ded5"         # the panels on it: the poster's light sky
+# The poster's layout too since 0.3.0 (user, 6 Dec; mockup: the design canvas, "Launcher redesign: the poster"): the
+# window is the poster's paper (art/paper.png at the top, then flat BG), the settings sit on a lighter card (PANEL),
+# and the buttons stand on its rubble (art/ground.png, GroundBar). tools/make_launcher_art.py makes the pictures.
+BG = "#e9e4d6"            # window: the poster's paper (art/paper.png fades into it)
+PANEL = "#f2eee4"         # the card the settings and the install steps sit on
 FG = "#201f1a"            # text: charcoal
 DIM = "#4f4e49"           # secondary text: graphite (the poster's, a shade darker to read on parchment)
 ACCENT = "#825e3a"        # copper: titles, the lit button, progress (the title letters' #916840, deepened to read)
 ACCENT_HOVER = "#6b4826"  # deep copper: hover, focus outlines, links
 ON_ACCENT = "#f3f1ea"     # text on copper
 FIELD = "#f3f1ea"
-UNLIT = "#d0ccc0"         # an unlit button's face
-UNLIT_HOVER = "#c3bdae"
-EDGE = "#a69d8d"          # borders: the poster's grunge
-EDGE_HOVER = "#837a69"
-TRACK_OFF = "#b5ae9f"     # a switch turned off
+UNLIT = "#ddd6c6"         # an unlit button's face
+UNLIT_HOVER = "#d0c8b6"
+TAB_OFF = "#d6cfbf"       # a closed tab
+TAB_OFF_HOVER = "#cbc3b1"
+EDGE = "#b9ae98"          # borders: the poster's grunge
+EDGE_HOVER = "#9a8f7a"
+TRACK_OFF = "#b9b1a0"     # a switch turned off
 KNOB = "#f3f1ea"          # a switch's knob
-TROUGH = "#c3bdae"        # the progress bar's trough
+TROUGH = "#d6cfbf"        # the progress bar's trough
+GROUND_TOP, GROUND_BOTTOM = "#4d3f30", "#231d16"  # art/ground.png's gradient, for widgets standing on it
+ON_GROUND = "#f1ebdd"     # text and outlines on the ground
+ON_GROUND_DIM = "#d8ccb6" # quieter text on the ground (6.4:1 at its lightest)
+GROUND_OFF = "#6e5c46"    # a button on the ground that can't be pressed yet
 LOG_BG, LOG_FG = "#201f1a", "#ccc9be"  # the install log: charcoal, as the suit
 WARN = "#944026"          # rust: problems and warnings
 
@@ -1403,6 +1412,139 @@ def language_word(name):
     import launcher_text
     word = tr(name)
     return word.lower() if launcher_text.language() in ("fr", "es", "it") else word
+
+
+_ART = {}
+
+
+def art(name):
+    """A picture from art/ (tools/make_launcher_art.py), loaded once; None when it's missing or Tk can't read it."""
+    if name not in _ART:
+        try:
+            _ART[name] = tk.PhotoImage(file=str(resource_dir() / "art" / name))
+        except (tk.TclError, RuntimeError):
+            _ART[name] = None
+    return _ART[name]
+
+
+def ground_colour(y, height):
+    """The ground's colour at height y of a GroundBar (its gradient), for widgets standing on it: Tk widgets can't be
+    see-through, so they take the colour behind them."""
+    t = max(0.0, min(1.0, y / max(1, height - 1)))
+    a = [int(GROUND_TOP[i:i + 2], 16) for i in (1, 3, 5)]
+    b = [int(GROUND_BOTTOM[i:i + 2], 16) for i in (1, 3, 5)]
+    return "#" + "".join(f"{int(x + (y2 - x) * t):02x}" for x, y2 in zip(a, b))
+
+
+class PosterHeader(tk.Canvas):
+    """The top of the launcher and installer, laid out as the poster (user, 6 Dec): its paper, "007" over the title
+    in two lines (art/title_<language>_<size>.png: "QUANTUM OF" / "SOLACE", German "EIN QUANTUM" / "TROST"), and
+    "RECOMP" under it. size "L" in the launcher, "S" in the installer. The space at the right is the caller's
+    (place() / text items): the launcher's version, language buttons and update banner, the installer's slogan.
+    Without the pictures (a language with none, or art/ missing): the title as text, as before."""
+
+    def __init__(self, parent, size="L", height=None):
+        import launcher_text
+        height = height or (170 if size == "L" else 150)
+        super().__init__(parent, height=height, bg=BG, highlightthickness=0, bd=0)
+        self.left = 40 if size == "L" else 34
+        paper = art("paper.png")
+        if paper:
+            self.create_image(0, 0, image=paper, anchor="nw")
+        lang = launcher_text.language()
+        title = art(f"title_{lang if lang == 'de' else 'en'}_{size}.png") if lang in ("en", "de", "fr", "it", "es") \
+            else None
+        top = 26
+        if title:
+            self.create_text(self.left + 1, top, text="0 0 7", anchor="nw", font=("Segoe UI", 9, "bold"), fill=FG)
+            self.create_image(self.left, top + 20, image=title, anchor="nw")
+            bottom = top + 20 + title.height()
+            # "RECOMP" under the end of the second line, as on the poster.
+            self.create_text(self.left + title.width() - 6, bottom + 6, text="RECOMP", anchor="ne",
+                             font=("Segoe UI", 12 if size == "L" else 10, "bold italic"), fill="#3a3833")
+        else:
+            self.create_text(self.left, top + 10, text=GAME_TITLE.get(lang, TITLE_TEXT), anchor="nw",
+                             font=TITLE_FONT, fill=ACCENT)
+
+    def put(self, widget, x, y, anchor="ne"):
+        """A widget in the header; x from the right edge when anchor is on the right (ne, e, se)."""
+        item = self.create_window(0, y, window=widget, anchor=anchor)
+        right = anchor.endswith("e")
+
+        def move(_e=None):
+            self.coords(item, self.winfo_width() - x if right else x, y)
+        self.bind("<Configure>", move, add="+")
+        move()
+        return item
+
+    def text_right(self, x, y, **kw):
+        """Text at x from the right edge; it follows the edge when the window is resized."""
+        item = self.create_text(max(0, self.winfo_width() - x), y, anchor=kw.pop("anchor", "ne"), **kw)
+        self.bind("<Configure>", lambda e: self.coords(item, e.width - x, y), add="+")
+        return item
+
+
+class GroundBar(tk.Canvas):
+    """The bottom of the launcher and installer: the poster's rubble (art/ground.png), the buttons standing on it.
+    add(widget, side, row): left-hand widgets go left to right, right-hand ones right to left; rows are the lines of
+    the bar (0 the buttons, 1 the status line). Widgets take the ground's colour behind them (bg_at)."""
+
+    PAD = 34
+
+    def __init__(self, parent, height=108, rows=(38, 84)):
+        super().__init__(parent, height=height, bg=GROUND_BOTTOM, highlightthickness=0, bd=0)
+        self.rows = rows
+        self.items = []  # (item, widget, side, row, gap)
+        ground = art("ground.png")
+        if ground:
+            self.create_image(0, 0, image=ground, anchor="nw")
+        else:
+            self.configure(bg=GROUND_TOP)
+        self.bind("<Configure>", lambda _e: self.layout())
+
+    def bg_at(self, row):
+        ground = art("ground.png")
+        return ground_colour(self.rows[row], ground.height() if ground else int(self["height"]))
+
+    def add(self, widget, side="left", row=0, gap=10):
+        item = self.create_window(0, self.rows[row], window=widget, anchor="w" if side == "left" else "e")
+        self.items.append((item, widget, side, row, gap))
+        self.after_idle(self.layout)
+        return item
+
+    def add_text(self, side="left", row=1, gap=10, **kw):
+        """Text standing on the ground (no box around it). Returns the item; change it with itemconfigure."""
+        item = self.create_text(0, self.rows[row], anchor="w" if side == "left" else "e", **kw)
+        self.items.append((item, None, side, row, gap))
+        self.after_idle(self.layout)
+        return item
+
+    def layout(self):
+        width = self.winfo_width()
+        if width <= 1:
+            return
+        x = {(side, row): (self.PAD if side == "left" else width - self.PAD) for _, _, side, row, _ in self.items}
+        for item, widget, side, row, gap in self.items:
+            if widget is not None:
+                w = widget.winfo_reqwidth()
+            else:
+                box = self.bbox(item)
+                w = box[2] - box[0] if box else 0
+            key = (side, row)
+            self.coords(item, x[key], self.rows[row])
+            x[key] += (w + gap) if side == "left" else -(w + gap)
+
+    def row_width(self, side, row):
+        """How wide the widgets and text on one side of a row are, with their gaps."""
+        total = 0
+        for item, widget, s_, r, gap in self.items:
+            if s_ == side and r == row:
+                if widget is not None:
+                    total += widget.winfo_reqwidth() + gap
+                else:
+                    box = self.bbox(item)
+                    total += (box[2] - box[0] if box else 0) + gap
+        return total
 
 
 class SlimScrollbar(tk.Canvas):
@@ -1730,11 +1872,12 @@ class InstallView(tk.Frame):
         self._check_after = None
         self.installing = False
 
-        pad = dict(padx=28)
-        tk.Label(self, text=GAME_TITLE.get(launcher_text.language(), TITLE_TEXT), font=TITLE_FONT, fg=ACCENT, bg=BG
-                 ).pack(anchor="w", pady=(22, 0), **pad)
-        tk.Label(self, text=tr("Your disc. One installer. Ready to play."), font=("Segoe UI", 12),
-                 fg=DIM, bg=BG).pack(anchor="w", **pad)
+        pad = dict(padx=(34, 32))
+        # The poster's layout (user, 6 Dec): its paper and title at the top, the slogan in the space at the right.
+        head = PosterHeader(self, "S")
+        head.pack(fill="x")
+        head.text_right(32, 112, text=tr("Your disc. One installer. Ready to play."), font=("Segoe UI", 11),
+                        fill=DIM, anchor="se", width=230, justify="right")
 
         self.iso_var = tk.StringVar(value=iso)
         self.dir_var = tk.StringVar(value=str(default_dir or DEFAULT_DIR))
@@ -1754,19 +1897,24 @@ class InstallView(tk.Frame):
         self._build_dir(self.s_dir.body)
         self._build_install(self.s_inst.body)
 
-        btns = tk.Frame(self, bg=BG)
-        btns.pack(side="bottom", fill="x", pady=20, **pad)
-        self.go_btn = tk.Button(btns, text=tr("Install"), command=self.start, font=("Segoe UI", 13, "bold"),
+        # The buttons stand on the poster's rubble (user, 6 Dec). Back on the left; Open log and Install on the
+        # right, Install last (user, 4 Dec).
+        btns = self.btns = GroundBar(self, height=84, rows=(42,))
+        btns.pack(side="bottom", fill="x")
+        on = btns.bg_at(0)
+        self.go_btn = tk.Button(btns, text=tr("Install").upper(), command=self.start, font=("Segoe UI", 13, "bold"),
                                 bg=ACCENT, fg=ON_ACCENT, activebackground=ACCENT_HOVER, activeforeground=ON_ACCENT,
-                                disabledforeground=DIM, bd=0, padx=22, pady=8, cursor="hand2")
-        # Back on the left; Open log and Install on the right, Install last (user, 4 Dec).
-        self.go_btn.pack(side="right")
-        tk.Button(btns, text=tr("Open log"), command=self.open_log, font=("Segoe UI", 12), bd=0, padx=16, pady=8
-                  ).pack(side="right", padx=10)
+                                disabledforeground=ON_GROUND_DIM, bd=0, padx=24, pady=7, cursor="hand2")
+        btns.add(self.go_btn, side="right", gap=0)
+        btns.add(tk.Button(btns, text=tr("Open log"), command=self.open_log, font=("Segoe UI", 11), bd=0, padx=14,
+                           pady=6, fg=ON_GROUND, bg=on, activebackground=GROUND_TOP, activeforeground=ON_GROUND,
+                           highlightthickness=1, highlightbackground=ON_GROUND_DIM, cursor="hand2"), side="right")
         if on_back:
-            self.back_btn = tk.Button(btns, text=tr("Back"), command=on_back, font=("Segoe UI", 11), bd=0,
-                                      padx=14, pady=6)
-            self.back_btn.pack(side="left")
+            self.back_btn = tk.Button(btns, text=tr("Back"), command=on_back, font=("Segoe UI", 11), bd=0, padx=16,
+                                      pady=6, fg=ON_GROUND, bg=on, activebackground=GROUND_TOP,
+                                      activeforeground=ON_GROUND, highlightthickness=1,
+                                      highlightbackground=ON_GROUND_DIM, cursor="hand2")
+            btns.add(self.back_btn)
 
         self.iso_var.trace_add("write", lambda *_: self._disc_changed())
         self._dir_after = None
@@ -1860,7 +2008,7 @@ class InstallView(tk.Frame):
             self.open_section(self.s_inst)
         ready = disc_ok and dir_ok and not self.installing
         if not self.exe:
-            self.go_btn.config(state="normal" if ready else "disabled", bg=ACCENT if ready else UNLIT,
+            self.go_btn.config(state="normal" if ready else "disabled", bg=ACCENT if ready else GROUND_OFF,
                                cursor="hand2" if ready else "")
 
     # the disc -------------------------------------------------------------
@@ -2066,7 +2214,8 @@ class InstallView(tk.Frame):
             return
         self.root_dir = root
         self.installing = True
-        self.go_btn.config(state="disabled", text=tr("Installing..."), bg=UNLIT, cursor="")
+        self.go_btn.config(state="disabled", text=tr("Installing...").upper(), bg=GROUND_OFF, cursor="")
+        self.btns.after_idle(self.btns.layout)
         if self.on_back:
             self.back_btn.config(state="disabled")
         self.update_sections()
@@ -2106,12 +2255,14 @@ class InstallView(tk.Frame):
                     self.exe, self.game = msg[1], msg[2]
                     self.edition_id, self.installed_language = msg[3], msg[4]
                     self.status_var.set(tr("Installed! A desktop shortcut was created."))
-                    self.go_btn.config(state="normal", text=tr("Continue") if self.on_installed else tr("Play"),
+                    self.go_btn.config(state="normal", text=(tr("Continue") if self.on_installed else tr("Play")).upper(),
                                        bg=ACCENT, cursor="hand2")
+                    self.btns.after_idle(self.btns.layout)
                     self._finished()
                 elif kind == "error":
                     self.status_var.set(tr("Install stopped. See the message, or click \"Open log\"."))
-                    self.go_btn.config(state="normal", text=tr("Install"), bg=ACCENT, cursor="hand2")
+                    self.go_btn.config(state="normal", text=tr("Install").upper(), bg=ACCENT, cursor="hand2")
+                    self.btns.after_idle(self.btns.layout)
                     self._finished()
                     messagebox.showerror(tr("Install stopped"), msg[1])
         except queue.Empty:

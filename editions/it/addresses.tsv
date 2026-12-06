@@ -440,11 +440,11 @@ sp	src/menu_quit.cpp	19	comment	841E56A0	841E57A0	data reference
 sp	src/menu_quit.cpp	20	comment	825667C8	825669D8	function	
 sp	src/menu_quit.cpp	21	comment	82566BA8	82566DB8	code pattern (24 words)	
 sp	src/menu_quit.cpp	27	comment	82425198	824253B8	code pattern (24 words)	
-sp	src/menu_quit.cpp	67	code	827CDD8C	827CDE8C	data reference	
-sp	src/menu_quit.cpp	68	code	841E56A0	841E57A0	data reference	
-sp	src/menu_quit.cpp	175	code	82425198	824253B8	code pattern (24 words)	
-sp	src/menu_quit.cpp	181	code	82425198	824253B8	code pattern (24 words)	
-sp	src/menu_quit.cpp	184	code	82425198	824253B8	code pattern (24 words)	
+sp	src/menu_quit.cpp	77	code	827CDD8C	827CDE8C	data reference	
+sp	src/menu_quit.cpp	78	code	841E56A0	841E57A0	data reference	
+sp	src/menu_quit.cpp	207	code	82425198	824253B8	code pattern (24 words)	
+sp	src/menu_quit.cpp	213	code	82425198	824253B8	code pattern (24 words)	
+sp	src/menu_quit.cpp	216	code	82425198	824253B8	code pattern (24 words)	
 sp	src/motion_blur.cpp	5	comment	823866D0	82386A98	function	
 sp	src/motion_blur.cpp	5	comment	82386764	82386B2C	function	
 sp	src/motion_blur.cpp	5	comment	82387838	82387C00	function	
@@ -849,33 +849,37 @@ mp	mp/src/dlc_content.cpp	115	code	821F2A98	821F2A98	function
 mp	mp/src/dlc_content.cpp	131	code	821F2A98	821F2A98	function	
 mp	mp/src/dlc_content.cpp	138	code	821F2A98	821F2A98	function	
 mp	mp/src/dlc_content.cpp	151	code	821F2A98	821F2A98	function	
-mp	mp/src/frame_rate_fov.cpp	3	comment	8225E8B8	8225E348	function	
-mp	mp/src/frame_rate_fov.cpp	3	comment	8229B7C0	8229B228	function	
-mp	mp/src/frame_rate_fov.cpp	4	comment	83A678D0	83A678D0	data reference	
-mp	mp/src/frame_rate_fov.cpp	4	comment	822BBEB8	822BB898	function	
-mp	mp/src/frame_rate_fov.cpp	4	comment	822E4188	822E3B68	function	
-mp	mp/src/frame_rate_fov.cpp	4	comment	822BBF00	822BB8E0	function	
-mp	mp/src/frame_rate_fov.cpp	4	comment	822E41D0	822E3BB0	function	
-mp	mp/src/frame_rate_fov.cpp	5	comment	82184F20	82184FA8	function	
-mp	mp/src/frame_rate_fov.cpp	5	comment	820F2188	820F2188	function	
-mp	mp/src/frame_rate_fov.cpp	48	code	822BBF00	822BB8E0	function	
-mp	mp/src/frame_rate_fov.cpp	90	code	822BBF00	822BB8E0	function	
+mp	mp/src/frame_rate_fov.cpp	4	comment	8225E8B8	8225E348	function	
+mp	mp/src/frame_rate_fov.cpp	4	comment	8229B7C0	8229B228	function	
+mp	mp/src/frame_rate_fov.cpp	5	comment	83A678D0	83A678D0	data reference	
+mp	mp/src/frame_rate_fov.cpp	5	comment	822BBEB8	822BB898	function	
+mp	mp/src/frame_rate_fov.cpp	5	comment	822E4188	822E3B68	function	
+mp	mp/src/frame_rate_fov.cpp	5	comment	822BBF00	822BB8E0	function	
+mp	mp/src/frame_rate_fov.cpp	5	comment	822E41D0	822E3BB0	function	
+mp	mp/src/frame_rate_fov.cpp	6	comment	82184F20	82184FA8	function	
+mp	mp/src/frame_rate_fov.cpp	6	comment	820F2188	820F2188	function	
+mp	mp/src/frame_rate_fov.cpp	11	comment	8518BECC	8518BEDC	data reference	
+mp	mp/src/frame_rate_fov.cpp	11	comment	84055C2C	84055C2C	data between references	
+mp	mp/src/frame_rate_fov.cpp	55	code	822BBF00	822BB8E0	function	
 mp	mp/src/frame_rate_fov.cpp	97	code	822BBF00	822BB8E0	function	
-mp	mp/src/frame_rate_fov.cpp	108	code	822BBEB8	822BB898	function	
-mp	mp/src/frame_rate_fov.cpp	109	code	8225E8B8	8225E348	function	
-mp	mp/src/frame_rate_fov.cpp	110	code	820F2188	820F2188	function	
-mp	mp/src/frame_rate_fov.cpp	128	code	822BBEB8	822BB898	function	
-mp	mp/src/frame_rate_fov.cpp	136	code	822BBEB8	822BB898	function	
-mp	mp/src/frame_rate_fov.cpp	140	code	8225E8B8	8225E348	function	
-mp	mp/src/frame_rate_fov.cpp	156	code	8518C0E0	8518C0F0	data reference	
-mp	mp/src/frame_rate_fov.cpp	157	code	8518C260	8518C270	data reference	
-mp	mp/src/frame_rate_fov.cpp	158	code	8518BF18	8518BF28	data reference	
-mp	mp/src/frame_rate_fov.cpp	159	code	8518C0FC	8518C10C	data reference	
-mp	mp/src/frame_rate_fov.cpp	159	code	8518C038	8518C048	data reference	
-mp	mp/src/frame_rate_fov.cpp	162	code	8225E8B8	8225E348	function	
-mp	mp/src/frame_rate_fov.cpp	165	code	820F2188	820F2188	function	
-mp	mp/src/frame_rate_fov.cpp	175	code	820F2188	820F2188	function	
-mp	mp/src/frame_rate_fov.cpp	179	code	820F2188	820F2188	function	
+mp	mp/src/frame_rate_fov.cpp	104	code	822BBF00	822BB8E0	function	
+mp	mp/src/frame_rate_fov.cpp	117	code	822BBEB8	822BB898	function	
+mp	mp/src/frame_rate_fov.cpp	118	code	8225E8B8	8225E348	function	
+mp	mp/src/frame_rate_fov.cpp	119	code	820F2188	820F2188	function	
+mp	mp/src/frame_rate_fov.cpp	132	code	8518BECC	8518BEDC	data reference	
+mp	mp/src/frame_rate_fov.cpp	140	code	822BBEB8	822BB898	function	
+mp	mp/src/frame_rate_fov.cpp	148	code	822BBEB8	822BB898	function	
+mp	mp/src/frame_rate_fov.cpp	152	code	8225E8B8	8225E348	function	
+mp	mp/src/frame_rate_fov.cpp	181	code	8518C0E0	8518C0F0	data reference	
+mp	mp/src/frame_rate_fov.cpp	182	code	8518C260	8518C270	data reference	
+mp	mp/src/frame_rate_fov.cpp	183	code	8518BF18	8518BF28	data reference	
+mp	mp/src/frame_rate_fov.cpp	184	code	8518C0FC	8518C10C	data reference	
+mp	mp/src/frame_rate_fov.cpp	184	code	8518C038	8518C048	data reference	
+mp	mp/src/frame_rate_fov.cpp	187	code	8225E8B8	8225E348	function	
+mp	mp/src/frame_rate_fov.cpp	190	code	820F2188	820F2188	function	
+mp	mp/src/frame_rate_fov.cpp	205	code	820F2188	820F2188	function	
+mp	mp/src/frame_rate_fov.cpp	211	code	820F2188	820F2188	function	
+mp	mp/src/frame_rate_fov.cpp	215	code	820F2188	820F2188	function	
 mp	mp/src/glow_hook.cpp	1	comment	824C6D98	824C68B8	function	
 mp	mp/src/glow_hook.cpp	1	comment	82561DC0	82561DC0	data between references	
 mp	mp/src/glow_hook.cpp	12	code	824C6D98	824C68B8	function	
@@ -904,7 +908,7 @@ mp	mp/src/mouse_look.cpp	28	code	821BF478	821BF478	function
 mp	mp/src/mouse_look.cpp	32	code	82C3A1D8	82C3A1D8	data reference	
 mp	mp/src/mouse_look.cpp	67	code	821BF478	821BF478	function	
 mp	mp/src/mouse_look.cpp	104	code	821BF478	821BF478	function	
-mp	mp/src/qosmp_app.h	47	comment	82425F18	824259F0	function	
+mp	mp/src/qosmp_app.h	50	comment	82425F18	824259F0	function	
 mp	mp/src/relaunch_log.cpp	3	comment	822E14E0	822E0EB8	function	
 mp	mp/src/relaunch_log.cpp	4	comment	84E8D7D0	84E8D7D0	data reference	
 mp	mp/src/relaunch_log.cpp	5	comment	8252516C	8252527C	code pattern (24 words)	

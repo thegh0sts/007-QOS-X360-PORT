@@ -1,10 +1,17 @@
-// qosmp - frame rate (--frame_rate, 20-60) and field of view (--fov, 65-110), as single player's src/fps_unlock.cpp
+// qosmp - frame rate (--mp_frame_rate, 20 to 1000, 0 = no cap) and field of view (--mp_fov, 65-110), as single player's
+// src/fps_unlock.cpp
 // and src/fov.cpp (see there), at default_mp.xex's addresses (24 Nov, from the decrypted image): Com_Frame
 // sub_8225E8B8 (single player sub_8229B7C0; same frame wait on com_maxfps, registered at 30, the dvar pointer at
 // 0x83A678D0), Dvar_RegisterInt sub_822BBEB8 (sp sub_822E4188), Dvar_RegisterFloat sub_822BBF00 (sp sub_822E41D0;
 // cg_fov registered at 0x82184F20), D3D swap packet sub_820F2188 (the same address and code as single player's,
-// presentation interval at device + 13596). The same --frame_rate / --fov settings as single player, so the launcher
+// presentation interval at device + 13596). Multiplayer's own --mp_fov since 0.3.0 (was single player's --fov), so the launcher
 // gives both the same.
+//
+// Above 60 (6 Dec, for 0.3.0, experimental; was held at 60 until then): as single player, the frame loop's r_vsync
+// wait is held off (r_vsync, bool, pointer at 0x8518BECC: single player's 0x84055C2C with the same shift as the other
+// r_ dvars) and the swap is passed D3DPRESENT_INTERVAL_IMMEDIATE. Not known yet: whether movement (jump height, speed)
+// changes with the frame rate here, as it does in some Call of Duty 4 engine games, which would matter between
+// players at different rates.
 
 #include "generated/default/qosmp_pch.h"
 
@@ -42,7 +49,8 @@ void Update();  // ../src/pad_prompts.cpp: which button pictures the renderer sh
 #include <rex/cvar.h>
 #include <rex/logging.h>
 
-REXCVAR_DEFINE_DOUBLE(fov, 65.0, "Game", "Field of view in degrees, 65 to 110: 65 is the original")
+// Multiplayer's own field of view since 0.3.0 (user, 6 Dec: the launcher's Multiplayer tab), as its frame rate.
+REXCVAR_DEFINE_DOUBLE(mp_fov, 65.0, "Game", "Multiplayer field of view in degrees, 65 to 110: 65 is the original")
     .range(65.0, 110.0);
 
 REX_EXTERN(__imp__sub_822BBF00);  // Dvar_RegisterFloat
@@ -53,7 +61,7 @@ constexpr float kGameFov = 65.0f;
 std::atomic<uint32_t> g_cg_fov{0};  // guest address of the cg_fov dvar, 0 until registered
 
 float Fov() {
-  const double fov = REXCVAR_GET(fov);
+  const double fov = REXCVAR_GET(mp_fov);
   return float(fov < 65.0 ? 65.0 : fov > 110.0 ? 110.0 : fov);
 }
 
@@ -99,10 +107,12 @@ extern "C" REX_FUNC(sub_822BBF00) {
 }
 
 
-REXCVAR_DEFINE_INT32(frame_rate, 30, "Game",
-                     "Frame rate cap (com_maxfps), 20 to 60: 30 is the original, 60 is smoother (some missions may "
-                     "softlock above 30). Higher values (single player's range, passed on by the launcher and "
-                     "single player <-> multiplayer switching) count as 60 here.")
+// Multiplayer's own frame rate since 0.3.0 (the launcher's Multiplayer tab), so single player can run above 60
+// without multiplayer and the other way round. Until then the two shared --frame_rate, held at 60 here; a frame_rate
+// left in qosmp.toml is now ignored.
+REXCVAR_DEFINE_INT32(mp_frame_rate, 30, "Game",
+                     "Multiplayer frame rate cap (com_maxfps), 20 to 1000, 0 = no cap: 30 is the original, 60 is "
+                     "smoother (above 60 is experimental)")
     .range(0, 1000);
 
 REX_EXTERN(__imp__sub_822BBEB8);  // Dvar_RegisterInt
@@ -115,10 +125,13 @@ namespace {
 std::atomic<uint32_t> g_maxfps{0};  // guest address of the com_maxfps dvar, 0 until registered
 
 int32_t FrameRate() {
-  const int32_t fps = REXCVAR_GET(frame_rate);
-  if (fps == 0) return 60;  // single player's "no cap"
-  return fps < 20 ? 20 : fps > 60 ? 60 : fps;
+  const int32_t fps = REXCVAR_GET(mp_frame_rate);
+  if (fps == 0) return 1000;  // no cap: com_maxfps's registered maximum
+  return fps < 20 ? 20 : fps > 1000 ? 1000 : fps;
 }
+
+constexpr uint32_t kRVsyncPointer = 0x8518BECC;     // r_vsync (bool)
+constexpr uint32_t kPresentImmediate = 0x80000000;  // D3DPRESENT_INTERVAL_IMMEDIATE
 
 uint32_t LoadBE32(const uint8_t* p) { return uint32_t(p[0]) << 24 | uint32_t(p[1]) << 16 | uint32_t(p[2]) << 8 | p[3]; }
 void StoreBE32(uint8_t* p, uint32_t v) { p[0] = uint8_t(v >> 24), p[1] = uint8_t(v >> 16), p[2] = uint8_t(v >> 8), p[3] = uint8_t(v); }
@@ -150,6 +163,19 @@ extern "C" REX_FUNC(sub_8225E8B8) {
       StoreBE32(value, uint32_t(fps));
     }
   }
+  if (FrameRate() > 60) {  // no refresh wait in the frame loop
+    if (const uint32_t vsync = LoadBE32(base + kRVsyncPointer)) {
+      uint8_t* on = base + vsync + 12;
+      if (*on) {
+        static int logged = 0;
+        if (logged < 2) {
+          ++logged;
+          REXLOG_INFO("frame rate: r_vsync held at 0 (above 60)");
+        }
+        *on = 0;
+      }
+    }
+  }
   qosmp::fov::OnFrame(base);
   qosmp::menu_keys::OnFrame(base);
   qos::pad_prompts::Update();
@@ -169,6 +195,17 @@ extern "C" REX_FUNC(sub_820F2188) {
   if (!logged) {
     logged = true;
     REXLOG_INFO("frame rate: D3D presentation interval {} (1 = every vblank, 2 = every second one)", interval);
+  }
+  if (FrameRate() > 60 && interval != kPresentImmediate) {  // no vblank wait at the swap
+    static bool logged_immediate = false;
+    if (!logged_immediate) {
+      logged_immediate = true;
+      REXLOG_INFO("frame rate: above 60, swaps passed as immediate (interval {} -> 0x80000000)", interval);
+    }
+    StoreBE32(base + field, kPresentImmediate);
+    __imp__sub_820F2188(ctx, base);
+    StoreBE32(base + field, interval);
+    return;
   }
   if (interval == 2 && FrameRate() > 30) {
     StoreBE32(base + field, 1);
