@@ -1675,6 +1675,36 @@ Quit, status, Close launcher switch, Defaults. The "Last save" line above the gr
 
 **No English backup language (user, 6 Dec 20:58)**: launcher_choices() gives the game's language alone (English only for
 a language without launcher text), so the header has no language buttons; a stored launcher_language "en" falls back.
+Installer language logic checked (user, 21:35): installer = Windows' language if a supported disc has it, else English;
+game = the disc's (EN/FR: French on French Windows, else English); launcher = the game's, after install and reinstall alike.
+Then (user, 21:41/21:49): the game's language is picked in step 1, under the disc (lang_box, _draw_languages): the
+disc's languages as a button group, lit at first by the rule above; the one picked is the game's and the launcher's.
+A two-language disc keeps step 1 open until a language is clicked (then the install location opens); a one-language
+disc moves straight on. Step 1's summary shows the disc and the language. Fixed: Locate install now sets the game language from the located disc (the same rule when the stored one isn't the
+disc's) and switches the launcher to it; before, the launcher kept the previous install's language.
+
+**SDK rebuilds: tools\build_native.bat, never build_sdk.bat alone** (user hit it 6 Dec 21:48): build_sdk.bat clears the
+SDK's install folder and builds it without the native renderer, so the installer packs no rexgpu-nativerd.dll and Play
+says the native renderer isn't beside qos.exe. build_native.bat runs build_sdk.bat with TBC_NATIVE=1.
+
+**Build fixes (user, 6 Dec 22:07, Spanish reinstall over an English one)**: (1) multiplayer didn't link since mp_fov
+(a079145): src/lod.cpp declared --fov, which MP no longer defines; lod::OnFrame now takes the field of view (SP
+passes fov, MP mp_fov). (2) A reinstall from another edition into the same folder failed with "qos_pch.h has been
+modified since the precompiled header": the build's own codegen rewrote it mid-build. The installer now keeps
+project/out/edition.txt (and mp/out) and, when the disc changes, deletes generated/default so codegen_first generates
+it before the build. No marker (older installs) counts as the same disc, so the first such reinstall still hit it
+(22:14, MP only): build_and_retry now also catches it, as drop_stale_pch: a cmake_pch*.pch older than the generated
+*_pch.h is deleted and the build runs again. MP build failures are still only logged ("single player is fine"), and a
+failed link leaves the previous qosmp.exe in place, which is why German looked fine.
+
+**Sliders (user, 6 Dec 22:38)**: tk.Scale (raised box, number above the knob) replaced by _slide_bar, a Canvas drawn
+like the mockup: 4 px TROUGH, copper up to a round copper knob with a KNOB rim, the value (with ° or %) on the right.
+Click/drag, Left/Right and the wheel move it; all five sliders (fov, brightness, deadzone, mouse_sensitivity, mp_fov)
+go through _slider. Mockup canvas: every button group is now a horizontal option selector (arrows, value, pips);
+the launcher's too (22:41): _buttons now draws one (every _choice row, and the header's launcher language).
+Arrows stop at the ends; a click on the label, Space or the wheel steps on; Left/Right with the keyboard. Rows are a
+few px taller than with the button groups. The installer's two toggle_groups (disc image / folder, game language)
+are unchanged.
 
 ## Resume here
 

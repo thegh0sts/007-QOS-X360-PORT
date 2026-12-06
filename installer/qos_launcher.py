@@ -2106,41 +2106,72 @@ class SettingsView(tk.Frame):
 
 
     def _buttons(self, parent, bg, labels, current, choose, var, width=1):
-        """A toggle button group: joined buttons, one per label, the current one lit (user, 27 Nov). current() gives
-        the lit button's index, choose(i) picks one; redrawn whenever var changes. Click a button, or Left/Right when
-        the group has focus (Space moves to the next one)."""
+        """A horizontal option selector (user, 6 Dec; a toggle button group from 27 Nov until then): the current
+        label between a left and a right arrow, a mark per option under it with the current one long. current()
+        gives the shown option's index, choose(i) picks one; redrawn whenever var changes. The arrows stop at the
+        ends; a click on the label, Space or the wheel steps on, and Left/Right step when it has the keyboard.
+        width: the label's width in characters where the selector sits at its own size (the settings' grid stretches
+        it across the column)."""
         holder = tk.Frame(parent, bg=EDGE, padx=1, pady=1, highlightthickness=1, highlightbackground=bg,
                           highlightcolor=ACCENT_HOVER, takefocus=1)
-        buttons = []
-        for i, label in enumerate(labels):
-            # The group fills the control column, its buttons sharing it equally (user, 27 Nov).
-            holder.columnconfigure(i, weight=1, uniform="buttons")
-            # width: 1 in the settings (the grid stretches the group); more where it sits at its own size.
-            b = tk.Label(holder, text=label, font=("Segoe UI", 9), width=width, pady=2, cursor="hand2")
-            b.grid(row=0, column=i, sticky="nsew", padx=(0, 1) if i < len(labels) - 1 else 0)
-            buttons.append(b)
+        inner = tk.Frame(holder, bg=UNLIT)
+        inner.pack(fill="both", expand=True)
+        inner.columnconfigure(1, weight=1)
+        arrows = []
+        for col, points in ((0, (9, 5, 4, 11, 9, 17)), (2, (5, 5, 10, 11, 5, 17))):
+            c = tk.Canvas(inner, width=24, height=22, bg=UNLIT, highlightthickness=0, cursor="hand2")
+            c.grid(row=0, column=col, rowspan=2, sticky="ns")
+            c.points = points
+            arrows.append(c)
+        chars = max(width, max(len(x) for x in labels)) if width > 1 else 1
+        value = tk.Label(inner, font=("Segoe UI", 9, "bold"), fg=FG, bg=UNLIT, width=chars, pady=0, cursor="hand2")
+        value.grid(row=0, column=1, sticky="ew", pady=(3, 0))
+        n = len(labels)
+        marks = tk.Canvas(inner, width=n * 7 + 8, height=5, bg=UNLIT, highlightthickness=0)
+        marks.grid(row=1, column=1, pady=(1, 3))
+        hovered = [None]
 
         def draw(*_):
-            lit = current()
-            for i, b in enumerate(buttons):
-                b.config(bg=ACCENT if i == lit else UNLIT, fg=ON_ACCENT if i == lit else DIM)
+            lit = max(0, min(n - 1, current()))
+            value.config(text=labels[lit])
+            marks.delete("all")
+            x = 0
+            for i in range(n):
+                w = 10 if i == lit else 4
+                marks.create_rectangle(x, 1, x + w, 4, fill=ACCENT if i == lit else EDGE, outline="")
+                x += w + 3
+            marks.config(width=x - 3)
+            for side, c in enumerate(arrows):
+                end = lit == 0 if side == 0 else lit == n - 1
+                colour = EDGE if end else ACCENT_HOVER if hovered[0] is c else ACCENT
+                c.delete("all")
+                c.create_line(*c.points, fill=colour, width=2, capstyle="round", joinstyle="round")
 
-        def pick(i):
-            choose(max(0, min(len(buttons) - 1, i)))
+        def pick(i, wrap=False):
+            i = i % n if wrap else max(0, min(n - 1, i))
+            if i != current():
+                choose(i)
             holder.focus_set()
             return "break"
 
-        def hover(i, entering):
-            if i != current():
-                buttons[i].config(bg=UNLIT_HOVER if entering else UNLIT)
+        def hover(c, entering):
+            hovered[0] = c if entering else None
+            draw()
 
-        for i, b in enumerate(buttons):
-            b.bind("<Button-1>", lambda _, i=i: pick(i))
-            b.bind("<Enter>", lambda _, i=i: hover(i, True))
-            b.bind("<Leave>", lambda _, i=i: hover(i, False))
+        arrows[0].bind("<Button-1>", lambda _: pick(current() - 1))
+        arrows[1].bind("<Button-1>", lambda _: pick(current() + 1))
+        for c in arrows:
+            c.bind("<Enter>", lambda _, c=c: hover(c, True))
+            c.bind("<Leave>", lambda _, c=c: hover(c, False))
+        for w in (value, marks, inner):
+            w.bind("<Button-1>", lambda _: pick(current() + 1, wrap=True))
+        for w in (holder, inner, value, marks, *arrows):
+            w.bind("<MouseWheel>", lambda e: pick(current() + (1 if e.delta < 0 else -1)))
+            w.bind("<Button-4>", lambda _: pick(current() - 1))
+            w.bind("<Button-5>", lambda _: pick(current() + 1))
         holder.bind("<Left>", lambda _: pick(current() - 1))
         holder.bind("<Right>", lambda _: pick(current() + 1))
-        holder.bind("<space>", lambda _: pick((current() + 1) % len(buttons)))
+        holder.bind("<space>", lambda _: pick(current() + 1, wrap=True))
         var.trace_add("write", draw)
         draw()
         return holder
@@ -2192,9 +2223,61 @@ class SettingsView(tk.Frame):
         v = self.vars[key] = tk.IntVar(value=int(self.s[key]))
         setting_name(box, row, text, pady=0)
         self.name_cells[key] = box.setting_cells[row]
-        tk.Scale(box, variable=v, from_=lo, to=hi, resolution=step, orient="horizontal", length=120,
-                 bg=PANEL, fg=FG, troughcolor=UNLIT, highlightthickness=0, bd=0, activebackground=ACCENT
-                 ).grid(row=row, column=1, sticky="ew")  # as wide as the column, like the button groups
+        unit = "\u00b0" if "degrees" in text else "%" if "(%)" in text else ""
+        self._slide_bar(box, v, lo, hi, step, unit).grid(row=row, column=1, sticky="ew", pady=2)
+
+    def _slide_bar(self, parent, v, lo, hi, step, unit=""):
+        """A slider drawn like the mockup's (user, 6 Dec; tk.Scale's raised box and number above it until then): a
+        thin trough, copper up to a round copper knob, the value on the right. Click or drag anywhere on it; Left/Right
+        (and the wheel) move one step when it has the keyboard. As wide as its column, like the button groups."""
+        holder = tk.Frame(parent, bg=PANEL)
+        bar = tk.Canvas(holder, height=22, bg=PANEL, highlightthickness=1, highlightbackground=PANEL,
+                        highlightcolor=ACCENT_HOVER, cursor="hand2", takefocus=1, width=120)
+        bar.pack(side="left", fill="x", expand=True)
+        value = tk.Label(holder, font=("Segoe UI", 9), fg=FG, bg=PANEL, width=5, anchor="e")
+        value.pack(side="left", padx=(8, 0))
+        pad = 8  # the knob's radius plus a pixel: the knob stays inside at both ends
+
+        def clamp(x):
+            x = lo + round((x - lo) / step) * step
+            return max(lo, min(hi, x))
+
+        def draw(*_):
+            try:
+                cur = clamp(int(v.get()))
+            except (tk.TclError, ValueError):
+                cur = lo
+            w = max(bar.winfo_width() - 2, 40)
+            x0, x1, y = pad, w - pad, 11
+            x = x0 + (x1 - x0) * (cur - lo) / (hi - lo) if hi > lo else x0
+            bar.delete("all")
+            bar.create_rectangle(x0, y - 2, x1, y + 2, fill=TROUGH, outline="")
+            bar.create_rectangle(x0, y - 2, x, y + 2, fill=ACCENT, outline="")
+            bar.create_oval(x - 7, y - 7, x + 7, y + 7, fill=ACCENT, outline=KNOB, width=2)
+            value.config(text=f"{cur}{unit}")
+
+        def pick(e):
+            w = max(bar.winfo_width() - 2, 40)
+            frac = (e.x - pad) / max(w - 2 * pad, 1)
+            v.set(clamp(lo + frac * (hi - lo)))
+            bar.focus_set()
+            return "break"
+
+        def nudge(d):
+            v.set(clamp(int(v.get()) + d * step))
+            return "break"
+
+        bar.bind("<Button-1>", pick)
+        bar.bind("<B1-Motion>", pick)
+        bar.bind("<Left>", lambda _e: nudge(-1))
+        bar.bind("<Right>", lambda _e: nudge(1))
+        bar.bind("<MouseWheel>", lambda e: nudge(1 if e.delta > 0 else -1))
+        bar.bind("<Button-4>", lambda _e: nudge(1))
+        bar.bind("<Button-5>", lambda _e: nudge(-1))
+        bar.bind("<Configure>", draw)
+        v.trace_add("write", draw)
+        draw()
+        return holder
 
     def _launcher_language(self, choice):
         """A launcher language picked: saved at once on its own, then the launcher is drawn again in it."""
@@ -2825,7 +2908,23 @@ class Launcher:
         if not (Path(game) / "default.xex").is_file():
             messagebox.showerror(tr("Locate"), tr("That folder doesn't contain default.xex."))
             return
-        self.show_settings(save_install(exe, game))
+        info = save_install(exe, game)
+        # As after an install (user, 6 Dec): the located game's disc decides the game's language and so the
+        # launcher's. A language kept from another install that this disc doesn't have is replaced by the
+        # installer's rule: Windows' language if the disc has it (French on the English/French disc), else its first.
+        s = load_settings()
+        edition = install_edition(info)
+        if edition and s.get("language") not in edition.languages:
+            code = installer_start_language(s, info)
+            s["language"] = edition.languages[edition.codes.index(code)] if code in edition.codes \
+                else edition.languages[0]
+        s["launcher_language"] = editions.language_code(game_language(s, info))
+        try:
+            save_settings(s)
+        except OSError:
+            pass
+        launcher_text.set_language(launcher_language(s, info))
+        self.show_settings(info)
 
     def on_close(self):
         if isinstance(self.view, SettingsView) and not self.view.confirm_close():

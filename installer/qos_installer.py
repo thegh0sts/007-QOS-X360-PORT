@@ -1043,6 +1043,23 @@ class Installer:
         first configure: that configure picks the game's edition (cmake/edition.cmake) and the manifest codegen
         runs on (for another edition a copy with its addresses). After that the build runs it itself when its inputs
         changed: running it here too did it twice. Returns the source list's digest from before the build."""
+        # Another disc's code in the project (a reinstall from another edition into the same folder): the build's
+        # own code generation would rewrite qos_pch.h while the build already counts its precompiled header as
+        # current ("qos_pch.h has been modified since the precompiled header", user 6 Dec: English, then Spanish).
+        # So the old code goes, and it's generated again here, before the build starts.
+        marker = project / "out" / "edition.txt"
+        edition = self.disc.edition.id if self.disc and self.disc.edition else ""
+        try:
+            last = marker.read_text(encoding="utf-8").strip()
+        except OSError:
+            last = None
+        # No marker (built before 0.3.0): taken as the same disc, so an ordinary update doesn't rebuild everything.
+        if edition and last and last != edition and (project / "generated" / "default").is_dir():
+            self.log(f"The project was built for another disc ({last or 'unknown'}): generating its code again.")
+            shutil.rmtree(project / "generated" / "default", ignore_errors=True)
+        if edition:
+            marker.parent.mkdir(parents=True, exist_ok=True)
+            marker.write_text(edition, encoding="utf-8")
         before = self.sources_digest(project)
         if before is None:
             configure()
@@ -1054,12 +1071,39 @@ class Installer:
             self.log(f"Generated code already present in {project.name}: the build updates it if needed.")
         return before
 
+    @staticmethod
+    def drop_stale_pch(project: Path) -> bool:
+        """Deletes the precompiled headers older than the generated *_pch.h they were built from (user 6 Dec, a
+        Spanish install into a folder that had the English disc's code: its multiplayer build stopped on it).
+        Returns whether there was one."""
+        headers = list((project / "generated" / "default").glob("*_pch.h"))
+        if not headers:
+            return False
+        newest = max(h.stat().st_mtime for h in headers)
+        dropped = False
+        for pch in (project / "out" / "build" / PRESET / "CMakeFiles").glob("*/cmake_pch*.pch"):
+            try:
+                if pch.stat().st_mtime < newest:
+                    pch.unlink()
+                    dropped = True
+            except OSError:
+                pass
+        return dropped
+
     def build_and_retry(self, project: Path, before, configure, build):
         """Build; if the build's own code generation changed the list of generated files (an update can), configure
         again so CMake sees the new list, and build again."""
         try:
             build()
         except InstallError:
+            if self.drop_stale_pch(project):
+                # The build's own code generation rewrote the precompiled header's source after the header was
+                # built (it runs alongside, not before): "*_pch.h has been modified since the precompiled header".
+                self.log("The generated code changed during the build: building its precompiled header again.")
+                if before is not None and self.sources_digest(project) != before:
+                    configure()
+                build()
+                return
             if before is None or self.sources_digest(project) == before:
                 raise
             self.log("The generated file list changed during the build: configuring again.")
@@ -1851,16 +1895,17 @@ class Section(tk.Frame):
 
 class InstallView(tk.Frame):
     """The install screen (user, 4 Dec; mockup: the design canvas "QoS installer: one screen in steps"): one screen,
-    an accordion of three sections, one open at a time: 1 Game disc, 2 Install location, 3 Install. First start:
+    an accordion of three sections, one open at a time: 1 Game disc (with the game's language under it, user 6 Dec),
+    2 Install location, 3 Install. First start:
     only the disc is open (the others greyed until a supported disc is read); then Install opens. While installing,
     Install stays open with its log, the others locked. on_installed(exe, game, root, edition, game_language) is
     called after a successful install."""
 
     def __init__(self, master, on_installed=None, on_back=None, default_dir=None, language_choice="en", iso="",
                  game_language=None):
-        """No language picker (user, 5 Dec): the installer is in Windows' language (language_choice: if a supported
-        disc has it, else English) and stays in it; the disc decides the game's language (read_disc), and with it
-        the launcher's after the install."""
+        """The installer is in Windows' language (language_choice: if a supported disc has it, else English) and stays
+        in it; step 1 picks the game's language from the disc's (user, 6 Dec), and with it the launcher's after the
+        install."""
         super().__init__(master, bg=BG)
         import launcher_text
         self.on_installed, self.on_back = on_installed, on_back
@@ -1899,8 +1944,10 @@ class InstallView(tk.Frame):
 
         # The buttons stand on the poster's rubble (user, 6 Dec). Back on the left; Open log and Install on the
         # right, Install last (user, 4 Dec).
+        # Packed ahead of the steps: when the install log makes them taller than the window, the steps give way,
+        # not the ground (user, 6 Dec: the buttons sat on the window's bottom edge).
         btns = self.btns = GroundBar(self, height=84, rows=(42,))
-        btns.pack(side="bottom", fill="x")
+        btns.pack(side="bottom", fill="x", before=self.panel)
         on = btns.bg_at(0)
         self.go_btn = tk.Button(btns, text=tr("Install").upper(), command=self.start, font=("Segoe UI", 13, "bold"),
                                 bg=ACCENT, fg=ON_ACCENT, activebackground=ACCENT_HOVER, activeforeground=ON_ACCENT,
@@ -1944,6 +1991,44 @@ class InstallView(tk.Frame):
         self.choose_btn = flat_button(row, PANEL, "", self.pick_source)
         self.choose_btn.pack(side="right", anchor="n", padx=(18, 0))
         self._draw_disc()
+        self._build_lang(body)
+
+    def _build_lang(self, body):
+        """The game's language, in step 1 under the disc (user, 6 Dec): shown as soon as a disc is read."""
+        self.lang_box = tk.Frame(body, bg=PANEL)
+        tk.Label(self.lang_box, text=tr("Language"), font=("Segoe UI", 10, "bold"), fg=FG, bg=PANEL, anchor="w"
+                 ).pack(fill="x", pady=(10, 0))
+        tk.Label(self.lang_box, text=tr("The language of the game's speech, menus and subtitles, and of the "
+                                        "launcher."), font=("Segoe UI", 9), fg=DIM, bg=PANEL, anchor="w",
+                 justify="left", wraplength=600).pack(fill="x")
+        self.lang_holder = tk.Frame(self.lang_box, bg=PANEL)
+        self.lang_holder.pack(fill="x", pady=(6, 2))
+        self.lang_group = None
+
+    def _draw_languages(self):
+        """The disc's languages as a button group, the game's language lit (redrawn for each disc read)."""
+        if self.lang_group is not None:
+            self.lang_group.destroy()
+            self.lang_group = None
+        e = self.disc.edition if self.disc and self.disc.edition else None
+        if not e:
+            self.lang_box.pack_forget()
+            return
+        if not self.lang_box.winfo_manager():
+            self.lang_box.pack(fill="x")
+        langs = list(e.languages)
+
+        def pick(i):
+            self.game_language = langs[i]
+            self.update_sections()
+        self.lang_group = toggle_group(self.lang_holder, PANEL, [tr(name) for name in langs],
+                                       lambda: langs.index(self.game_language) if self.game_language in langs else 0,
+                                       pick)
+        self.lang_group.pack(fill="x")
+        # A click on any of them, the lit one too, moves on to the install location.
+        for b in self.lang_group.winfo_children():
+            # On release: the group's own click handler ends the press event ("break").
+            b.bind("<ButtonRelease-1>", lambda _e: self.after_idle(lambda: self.update_sections(open_location=True)))
 
     def _build_dir(self, body):
         row = tk.Frame(body, bg=PANEL)
@@ -1978,21 +2063,24 @@ class InstallView(tk.Frame):
                                 bg=PANEL, cursor="hand2", anchor="w")
         self.det_btn.pack(fill="x", pady=(8, 0))
         self.det_btn.bind("<Button-1>", lambda _: self.toggle_details())
-        self.details = tk.Text(body, height=16, bg=LOG_BG, fg=LOG_FG, font=("Consolas", 9), bd=0,
+        self.details = tk.Text(body, height=12, bg=LOG_BG, fg=LOG_FG, font=("Consolas", 9), bd=0,
                                wrap="none", state="disabled")
 
     def open_section(self, section):
         for sec in self.sections:
             sec.set(is_open=sec is section)
 
-    def update_sections(self, open_location=False):
-        """Enables and ticks the sections from the disc and the location. Once a disc is read the install location
-        opens next (user, 4 Dec: don't skip step 2); Install opens while installing."""
+    def update_sections(self, open_location=False, open_language=False):
+        """Enables and ticks the sections from the disc and the location. Once a disc is read the language opens next,
+        then the install location (user, 4 Dec: don't skip a step); Install opens while installing."""
         disc_ok = bool(self.disc and self.disc.edition)
         dir_ok = not self.location_problems
+        if not disc_ok and hasattr(self, "lang_box") and self.lang_box.winfo_manager():
+            self.lang_box.pack_forget()  # no languages to offer without a supported disc
         e = self.disc.edition if disc_ok else None
         self.s_disc.set(enabled=not self.installing, done=disc_ok,
-                        summary=f"{tr(e.name)} ({e.media_id})" if e else "")
+                        summary=(f"{tr(e.name)} ({e.media_id})" + (f" · {tr(self.game_language)}" if self.game_language
+                                                                    else "")) if e else "")
         self.s_dir.set(enabled=disc_ok and not self.installing, done=disc_ok and dir_ok,
                        summary=short_path(self.dir_var.get(), 60))
         self.s_inst.set(enabled=disc_ok, done=False)
@@ -2002,6 +2090,8 @@ class InstallView(tk.Frame):
             self.open_section(self.s_disc)
         elif self.installing:
             self.open_section(self.s_inst)
+        elif open_language:
+            self.open_section(self.s_disc)
         elif open_location or not dir_ok:
             self.open_section(self.s_dir)  # the next step, and where a location problem can be fixed
         elif not any(sec.is_open for sec in self.sections):
@@ -2087,17 +2177,19 @@ class InstallView(tk.Frame):
             return
         e = disc.edition
         codes = e.codes
-        # The installer stays in Windows' language; the disc decides the game's, and so the launcher's (user, 5 Dec).
-        # A one-language disc: its language. The English/French disc, the one exception: the installer's language if
-        # it's one of the disc's (French), else its first (English). No choice to make.
+        # The installer stays in Windows' language; the language picked in step 1 is the game's and the launcher's
+        # (user, 6 Dec). Lit at first: the installer's language if the disc has it (French on the English/French
+        # disc on French Windows), else the disc's first.
         self.game_language = e.languages[codes.index(self.language)] if self.language in codes else e.languages[0]
         self.disc = disc
         lines = [tr("Disc: {edition} (media ID {id})", edition=tr(e.name), id=e.media_id)]
         if len(e.languages) == 1:
             lines.append(tr("Your disc has the game in {language} only.", language=language_word(e.languages[0])))
-        lines.append(tr("The game and the launcher will be in {language}.", language=language_word(self.game_language)))
         self.disc_label.config(fg=DIM, text="\n".join(lines))
-        self.update_sections(open_location=True)
+        self._draw_languages()
+        # A disc with a choice of languages (English/French) stays open for it; a picked language moves on to the
+        # install location. One language: straight on, as before.
+        self.update_sections(open_language=len(e.languages) > 1, open_location=len(e.languages) == 1)
 
     # the location ---------------------------------------------------------
     def _dir_changed(self):

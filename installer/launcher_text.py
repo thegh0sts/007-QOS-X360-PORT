@@ -3242,4 +3242,10 @@ TEXT = {
         'Ya está la versión {version}: «Descargar y actualizar» en la pestaña Archivos del juego.',
         'È uscita la versione {version}: «Scarica e aggiorna» nella scheda File di gioco.',
     ),
+    "The language of the game's speech, menus and subtitles, and of the launcher.": (
+        'Die Sprache der Sprachausgabe, Menüs und Untertitel des Spiels und des Launchers.',
+        "La langue des voix, des menus et des sous-titres du jeu, et du launcher.",
+        'El idioma de las voces, menús y subtítulos del juego, y del launcher.',
+        "La lingua del parlato, dei menu e dei sottotitoli del gioco, e del launcher.",
+    ),
 }
