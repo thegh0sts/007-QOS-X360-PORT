@@ -3257,4 +3257,16 @@ TEXT = {
         'Pantalla completa cambia tu pantalla a la resolución de salida: puede quedarse en negro un momento al empezar y con Alt+Tab. Sin bordes cubre la pantalla y mantiene la resolución del escritorio: se sale rápido con Alt+Tab. Ventana juega en una ventana del tamaño de la resolución de salida.',
         "Schermo intero porta lo schermo alla risoluzione di uscita: può diventare nero per un attimo all'avvio e con Alt+Tab. Senza bordi copre lo schermo e mantiene la risoluzione del desktop: si esce in fretta con Alt+Tab. Finestra gioca in una finestra grande quanto la risoluzione di uscita.",
     ),
+    'Graphics card': (
+        'Grafikkarte',
+        'Carte graphique',
+        'Tarjeta gráfica',
+        'Scheda grafica',
+    ),
+    'Auto uses a dedicated graphics card before a built-in one. Pick one if the game starts on the wrong card (laptops with two).': (
+        'Auto nimmt eine eigene Grafikkarte vor einer eingebauten. Wähle eine aus, wenn das Spiel auf der falschen Karte startet (Laptops mit zwei).',
+        'Auto utilise une carte graphique dédiée avant une carte intégrée. Choisissez-en une si le jeu démarre sur la mauvaise carte (portables à deux cartes).',
+        'Auto usa una tarjeta gráfica dedicada antes que una integrada. Elige una si el juego arranca en la tarjeta equivocada (portátiles con dos).',
+        'Auto usa una scheda grafica dedicata prima di una integrata. Scegline una se il gioco parte sulla scheda sbagliata (portatili con due).',
+    ),
 }

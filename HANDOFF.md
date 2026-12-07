@@ -1711,6 +1711,24 @@ bundle qos18 (SDK patches 0038 audio stereo output, 0039 Xbox LIVE sign-in), not
 tab: dropped before release). Steps: build_native.bat, build_installer.bat, upload payload\sdk\...qos18-win-amd64.zip
 to the "sdk" release, push the tag v0.3.0, wait for launcher.yml and linux.yml, check the draft, publish.
 
+**Dark mode (user, 6 Dec 23:46; mockup: canvas row "Dark mode"; not run yet)**: qos_installer.py LIGHT / DARK
+palettes (THEME_KEYS, plus ODD_ROW and RECOMP), use_theme(dark) rebinds the module's colours; the launcher's copies
+(imported by name) follow through use_launcher_theme. Light by default; settings.json "dark_mode", set by the switch at
+the right end of the Last save line (sun, switch, crescent moon; the mode's picture copper). Turning it saves at once
+(as the launcher language did), re-styles the window (setup_style, style_title_bar, which also sets Windows' dark title
+bar, DWMWA_USE_IMMERSIVE_DARK_MODE 20) and draws the launcher again through on_language. art() takes <name>_dark.png
+in dark mode: paper_dark.png and title_*_dark.png from make_launcher_art.py (--dark-only made them; the light files
+unchanged). The ground and install log stay as they are. The standalone installer stays light.
+
+**Graphics card and last save (user, 7 Dec 18:38; not run yet)**: Graphics > Performance "Graphics card" from Wanted:
+Weapons of Fate's launcher: vulkan_gpus() (ctypes: vkCreateInstance / vkEnumeratePhysicalDevices /
+vkGetPhysicalDeviceProperties, deviceName at byte 20), saved by name in settings "gpu" (default Auto), written as the
+SDK's vulkan_device (gpu_index: -1 = the SDK's pick, dedicated first, also when the saved card is gone); shown when
+Vulkan lists a card or one was picked before. That the native renderer honours vulkan_device is assumed, as in WWOF:
+check with two cards. The last save moved into the header under the launcher version (two canvas text items,
+last_save_item and last_save_date_item; the date on its own line); the line above the ground keeps the AI note and the
+dark mode switch.
+
 ## Resume here
 
 - **Display mode selector (7 Dec, user, from Wanted's launcher):** Display > Window's Fullscreen switch is now one

@@ -9,6 +9,9 @@ steps", rows "Launcher redesign: the poster" and "Installer redesign: the poster
                                the title's two lines ("QUANTUM OF" / "SOLACE", German "EIN QUANTUM" / "TROST"),
                                copper with the poster's dark letters, on a transparent background; size L for the
                                launcher, S for the installer
+  installer/art/paper_dark.png, title_<lang>_<size>_dark.png
+                               the same for dark mode (user, 6 Dec): charcoal paper with a faint copper glow where
+                               the stains are; the title's copper lightened and its dark letters parchment
 
 The title face is Marcellus (Brian J. Bonislawsky, SIL Open Font License 1.1: github.com/google/fonts, ofl/marcellus),
 standing in for the poster's lettering. Only the pictures ship, not the font.
@@ -32,6 +35,11 @@ CHARCOAL = (31, 29, 25)
 GROUND_TOP = (77, 63, 48)
 GROUND_BOTTOM = (35, 29, 22)
 GROUND_EDGE = (110, 92, 70)
+# Dark mode: qos_installer.py DARK's BG, ACCENT and FG.
+DARK_PAPER = (28, 25, 21)
+DARK_GLOW = (196, 141, 87)
+DARK_COPPER = (196, 141, 87)
+PARCHMENT = (235, 228, 212)
 
 WIDTH = 980                   # the launcher; the installer's 760 shows the left part
 PAPER_HEIGHT = 190
@@ -67,12 +75,14 @@ def grain(size, amount, seed):
     return noise.filter(ImageFilter.GaussianBlur(0.6))
 
 
-def paper():
+def paper(dark=False):
     size = (WIDTH, PAPER_HEIGHT)
-    img = Image.new("RGB", size, PAPER)
-    stain = Image.new("RGB", size, STAIN)
+    img = Image.new("RGB", size, DARK_PAPER if dark else PAPER)
+    stain = Image.new("RGB", size, DARK_GLOW if dark else STAIN)
     mask = ImageChops.add(blob(size, (40, 10), (300, 150), 0.42, 1), blob(size, (WIDTH - 30, 0), (220, 70), 0.16, 2))
     mask = ImageChops.add(mask, blob(size, (420, 0), (260, 40), 0.10, 3))
+    if dark:  # a glow, not a stain: much fainter
+        mask = mask.point(lambda v: int(v * 0.28))
     # Nothing at the bottom: the page below is the flat BG.
     fade = Image.linear_gradient("L").resize(size).point(lambda v: 255 - v)
     fade = fade.point(lambda v: min(255, int(v * 1.6)))
@@ -109,7 +119,7 @@ def ground():
     return img
 
 
-def title(font_path, lang, px):
+def title(font_path, lang, px, dark=False):
     font = ImageFont.truetype(str(font_path), px)
     line1, line2, indent = TITLES[lang]
     tracking = px * 0.02
@@ -124,30 +134,35 @@ def title(font_path, lang, px):
     mask_dark = Image.new("L", (w, h), 0)
     for (runs, x0, y0) in ((line1, 2, 0), (line2, 2 + indent * px, line_h)):
         x = x0
-        for text, dark in runs:
-            d = ImageDraw.Draw(mask_dark if dark else mask_copper)
+        for text, dark_letters in runs:
+            d = ImageDraw.Draw(mask_dark if dark_letters else mask_copper)
             for ch in text:
                 d.text((x, y0), ch, font=font, fill=255)
                 x += font.getlength(ch) + tracking
     # The poster's letters are worn: a little grain in the copper.
     g = grain((w, h), 18, 11)
-    copper = ImageChops.overlay(Image.new("RGB", (w, h), COPPER), Image.merge("RGB", (g, g, g)))
+    copper = ImageChops.overlay(Image.new("RGB", (w, h), DARK_COPPER if dark else COPPER), Image.merge("RGB", (g, g, g)))
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     img.paste(copper, (0, 0), mask_copper)
-    img.paste(Image.new("RGB", (w, h), CHARCOAL), (0, 0), mask_dark)
+    img.paste(Image.new("RGB", (w, h), PARCHMENT if dark else CHARCOAL), (0, 0), mask_dark)
     return img.crop(img.getbbox())
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--font", required=True, help="Marcellus-Regular.ttf")
+    ap.add_argument("--dark-only", action="store_true", help="only the dark mode pictures")
     args = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
-    paper().save(OUT / "paper.png", optimize=True)
-    ground().save(OUT / "ground.png", optimize=True)
+    if not args.dark_only:
+        paper().save(OUT / "paper.png", optimize=True)
+        ground().save(OUT / "ground.png", optimize=True)
+    paper(dark=True).save(OUT / "paper_dark.png", optimize=True)
     for lang in TITLES:
         for name, px in SIZES.items():
-            title(args.font, lang, px).save(OUT / f"title_{lang}_{name}.png", optimize=True)
+            if not args.dark_only:
+                title(args.font, lang, px).save(OUT / f"title_{lang}_{name}.png", optimize=True)
+            title(args.font, lang, px, dark=True).save(OUT / f"title_{lang}_{name}_dark.png", optimize=True)
     for p in sorted(OUT.glob("*.png")):
         print(p.name, Image.open(p).size, p.stat().st_size)
 

@@ -1448,6 +1448,32 @@ ON_GROUND_DIM = "#d8ccb6" # quieter text on the ground (6.4:1 at its lightest)
 GROUND_OFF = "#6e5c46"    # a button on the ground that can't be pressed yet
 LOG_BG, LOG_FG = "#201f1a", "#ccc9be"  # the install log: charcoal, as the suit
 WARN = "#944026"          # rust: problems and warnings
+ODD_ROW = "#ebe5d6"       # every other row of a list (the Saves tab)
+RECOMP = "#3a3833"        # "RECOMP" under the title
+
+# Dark mode (user, 6 Dec; mockup: the design canvas, "Dark mode"): the poster's dark parts. The paper becomes charcoal
+# brown with a faint copper glow where its stains were, the card a shade lighter, text the poster's parchment; copper
+# lightened to read on it, with dark text on copper buttons. The ground and the install log are dark already and stay.
+# Light is the default; the launcher's switch on the Last save line turns it on (settings.json "dark_mode").
+THEME_KEYS = ("BG", "PANEL", "FG", "DIM", "ACCENT", "ACCENT_HOVER", "ON_ACCENT", "FIELD", "UNLIT", "UNLIT_HOVER",
+              "TAB_OFF", "TAB_OFF_HOVER", "EDGE", "EDGE_HOVER", "TRACK_OFF", "KNOB", "TROUGH", "WARN", "ODD_ROW",
+              "RECOMP")
+LIGHT = {k: globals()[k] for k in THEME_KEYS}
+DARK = {
+    "BG": "#1c1915", "PANEL": "#25211b", "FG": "#ebe4d4", "DIM": "#b0a794", "ACCENT": "#c48d57",
+    "ACCENT_HOVER": "#dfa86f", "ON_ACCENT": "#1c1915", "FIELD": "#1c1915", "UNLIT": "#332d25",
+    "UNLIT_HOVER": "#3d362c", "TAB_OFF": "#2e2921", "TAB_OFF_HOVER": "#38322a", "EDGE": "#4d4337",
+    "EDGE_HOVER": "#6a5e4e", "TRACK_OFF": "#5a5043", "KNOB": "#ebe4d4", "TROUGH": "#3a332a", "WARN": "#e0805a",
+    "ODD_ROW": "#2b261f", "RECOMP": "#a39a88",
+}
+DARK_MODE = False
+
+
+def use_theme(dark):
+    """Light or dark colours from here on: widgets made after this take them (the launcher draws itself again)."""
+    global DARK_MODE
+    DARK_MODE = bool(dark)
+    globals().update(DARK if DARK_MODE else LIGHT)
 
 
 def language_word(name):
@@ -1462,7 +1488,12 @@ _ART = {}
 
 
 def art(name):
-    """A picture from art/ (tools/make_launcher_art.py), loaded once; None when it's missing or Tk can't read it."""
+    """A picture from art/ (tools/make_launcher_art.py), loaded once; None when it's missing or Tk can't read it.
+    In dark mode its <name>_dark.png when there is one (the paper and the titles)."""
+    if DARK_MODE:
+        dark = name[:-4] + "_dark.png"
+        if (resource_dir() / "art" / dark).is_file():
+            name = dark
     if name not in _ART:
         try:
             _ART[name] = tk.PhotoImage(file=str(resource_dir() / "art" / name))
@@ -1505,7 +1536,7 @@ class PosterHeader(tk.Canvas):
             bottom = top + 20 + title.height()
             # "RECOMP" under the end of the second line, as on the poster.
             self.create_text(self.left + title.width() - 6, bottom + 6, text="RECOMP", anchor="ne",
-                             font=("Segoe UI", 12 if size == "L" else 10, "bold italic"), fill="#3a3833")
+                             font=("Segoe UI", 12 if size == "L" else 10, "bold italic"), fill=RECOMP)
         else:
             self.create_text(self.left, top + 10, text=GAME_TITLE.get(lang, TITLE_TEXT), anchor="nw",
                              font=TITLE_FONT, fill=ACCENT)
@@ -2376,6 +2407,9 @@ def style_title_bar(window):
             hwnd = int(window.wm_frame(), 16)
             if not hwnd:
                 return
+            dark = ctypes.c_int(1 if DARK_MODE else 0)  # Windows 10's title bar has no colours, only dark or light
+            ctypes.windll.dwmapi.DwmSetWindowAttribute(ctypes.c_void_p(hwnd), 20, ctypes.byref(dark),
+                                                       ctypes.sizeof(dark))
             for attribute, colour in ((34, ACCENT), (35, BG), (36, FG)):
                 rgb = int(colour[1:], 16)
                 colorref = ctypes.c_uint32(((rgb & 0xFF) << 16) | (rgb & 0xFF00) | (rgb >> 16))  # 0x00BBGGRR

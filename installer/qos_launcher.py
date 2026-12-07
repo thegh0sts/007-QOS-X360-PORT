@@ -32,10 +32,22 @@ import editions
 import launcher_text
 import xex_achievements
 from launcher_text import tr, tr_label
-from qos_installer import (ACCENT, ACCENT_HOVER, APP_NAME, BG, EDGE, KNOB, PANEL, GROUND_TOP, ON_GROUND, ON_GROUND_DIM,
+from qos_installer import (ACCENT, ACCENT_HOVER, APP_NAME, BG, EDGE, EDGE_HOVER, KNOB, PANEL, GROUND_TOP, ON_GROUND, ON_GROUND_DIM,
                            TAB_OFF, TAB_OFF_HOVER, TROUGH, WARN, GroundBar, PosterHeader, TRACK_OFF, UNLIT, UNLIT_HOVER, IS_WINDOWS, SlimScrollbar, clean_env, data_home, desktop_dir, dropdown, DIM,
                            exe_name, FG, GAME_TITLE, LAUNCHER_HOME, ON_ACCENT, open_path, plugin_glob, TITLE_FONT, TITLE_TEXT,
-                           InstallView, install_info_path, make_root, start_game, supported_editions)
+                           InstallView, install_info_path, make_root, start_game, supported_editions, ODD_ROW,
+                           setup_style, style_title_bar, use_theme)
+import qos_installer
+
+
+def use_launcher_theme(dark):
+    """Light or dark (user, 6 Dec): qos_installer's colours, and this module's copies of them (imported above by
+    name), so everything drawn from here on takes them."""
+    use_theme(dark)
+    g = globals()
+    for key in qos_installer.THEME_KEYS:
+        if key in g:
+            g[key] = getattr(qos_installer, key)
 
 VERSION = "0.3.0"
 # The last launcher version that changed the game itself: installs built before it are asked to rebuild.
@@ -218,6 +230,10 @@ DEFAULTS = {
     "mouse_sensitivity": 100,
     "mouse_invert": False,
     "close_on_play": True,
+    # The launcher in dark colours (user, 6 Dec: light by default; the switch on the Last save line).
+    "dark_mode": False,
+    # The graphics card, by name (vulkan_gpus()), or Auto: the SDK's pick, a dedicated card first (user, 7 Dec).
+    "gpu": "Auto",
     # Renderer status lines every 10 s instead of every minute (BOTS_GFX_STATS_FRAMES, native 0122).
     "detailed_logs": False,
     # The launcher's own language (launcher_text.py): the game's (launcher_language(); English was a backup choice
@@ -804,6 +820,62 @@ def game_args(s, screen=None):
     return args
 
 
+_GPUS = None
+
+
+def vulkan_gpus():
+    """The graphics cards' names in Vulkan's order: the SDK's vulkan_device index is a position in this list. Asked
+    of the Vulkan loader (vulkan-1.dll / libvulkan.so.1) through ctypes, once; [] if there's no Vulkan. (From Wanted:
+    Weapons of Fate's launcher, 7 Dec.)"""
+    global _GPUS
+    if _GPUS is not None:
+        return _GPUS
+    _GPUS = []
+    try:
+        import ctypes
+
+        class InstanceInfo(ctypes.Structure):  # VkInstanceCreateInfo
+            _fields_ = [("sType", ctypes.c_int), ("pNext", ctypes.c_void_p), ("flags", ctypes.c_uint32),
+                        ("pApplicationInfo", ctypes.c_void_p), ("enabledLayerCount", ctypes.c_uint32),
+                        ("ppEnabledLayerNames", ctypes.c_void_p), ("enabledExtensionCount", ctypes.c_uint32),
+                        ("ppEnabledExtensionNames", ctypes.c_void_p)]
+        vk = ctypes.WinDLL("vulkan-1.dll") if IS_WINDOWS else ctypes.CDLL("libvulkan.so.1")
+        vk.vkCreateInstance.restype = ctypes.c_int
+        vk.vkCreateInstance.argtypes = [ctypes.POINTER(InstanceInfo), ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
+        vk.vkEnumeratePhysicalDevices.restype = ctypes.c_int
+        vk.vkEnumeratePhysicalDevices.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32), ctypes.c_void_p]
+        vk.vkGetPhysicalDeviceProperties.restype = None
+        vk.vkGetPhysicalDeviceProperties.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        vk.vkDestroyInstance.restype = None
+        vk.vkDestroyInstance.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        info = InstanceInfo(sType=1)  # VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO, no application info or extensions
+        instance = ctypes.c_void_p()
+        if vk.vkCreateInstance(ctypes.byref(info), None, ctypes.byref(instance)) != 0:
+            return _GPUS
+        try:
+            count = ctypes.c_uint32(0)
+            vk.vkEnumeratePhysicalDevices(instance, ctypes.byref(count), None)
+            devices = (ctypes.c_void_p * count.value)()
+            vk.vkEnumeratePhysicalDevices(instance, ctypes.byref(count), devices)
+            for i in range(count.value):
+                props = ctypes.create_string_buffer(4096)  # VkPhysicalDeviceProperties is 824 bytes
+                vk.vkGetPhysicalDeviceProperties(devices[i], props)
+                # deviceName: char[256] after apiVersion, driverVersion, vendorID, deviceID, deviceType.
+                _GPUS.append(props.raw[20:276].split(b"\0", 1)[0].decode("utf-8", "replace").strip())
+        finally:
+            vk.vkDestroyInstance(instance, None)
+    except (OSError, AttributeError, ValueError, TypeError):
+        pass
+    return _GPUS
+
+
+def gpu_index(name):
+    """The vulkan_device for a card saved by name (names survive a card being added or removed; indices don't):
+    -1 (the SDK's pick: a dedicated card first) for Auto or a card that isn't there now."""
+    gpus = vulkan_gpus() if name and name != "Auto" else []
+    return gpus.index(name) if name in gpus else -1
+
+
 def game_cvars(s, screen=None) -> dict:
     """The runtime settings (cvars) the launcher owns, with explicit values, defaults included, so a setting turned
     back to its default here also replaces an older value in the toml. Written into both programs' tomls: each
@@ -812,6 +884,7 @@ def game_cvars(s, screen=None) -> dict:
     # Always explicit: the runtime's own default is fullscreen. --resolution (a preset) also sizes the window, so
     # it's used full screen only; windowed, the game's output size and the window size are set separately.
     full = s.get("display_mode") != "Windowed"
+    c["vulkan_device"] = gpu_index(s.get("gpu"))  # the graphics card (user, 7 Dec)
     c["fullscreen"] = full
     c["fullscreen_exclusive"] = s.get("display_mode") == "Fullscreen"
     c["resolution"] = RES_FLAG[s["resolution"]] if full and s["resolution"] in RES_FLAG else ""
@@ -984,6 +1057,7 @@ _DISPLAY_CVARS = ("fullscreen", "resolution", "video_mode_width", "video_mode_he
 _AIM_CVARS = ("aim_target_follow", "aim_target_stick", "aim_target_snap")
 _INPUT_CVARS = ("pad_prompts", "mnk_mode", "mnk_mouse", "input_backend", "mouse_sensitivity", "mouse_invert") + _AIM_CVARS
 LAUNCHER_CVARS = {
+    "gpu": ("vulkan_device",),
     "display_mode": _DISPLAY_CVARS,
     "resolution": _DISPLAY_CVARS,
     "fps": ("frame_rate",),
@@ -1227,9 +1301,9 @@ def link_button(parent, text, cmd):
                      activebackground=ACCENT_HOVER, activeforeground=ON_ACCENT, bd=0, padx=10, pady=3, cursor="hand2")
 
 
-def text_link(parent, text, cmd, bg=PANEL, font=("Segoe UI", 9, "underline")):
+def text_link(parent, text, cmd, bg=None, font=("Segoe UI", 9, "underline")):
     """A link in the text (user, 6 Dec): deep copper, underlined, the hand cursor."""
-    label = tk.Label(parent, text=text, font=font, fg=ACCENT_HOVER, bg=bg, cursor="hand2")
+    label = tk.Label(parent, text=text, font=font, fg=ACCENT_HOVER, bg=bg or PANEL, cursor="hand2")
     label.bind("<Button-1>", lambda _e: cmd())
     return label
 
@@ -1377,7 +1451,6 @@ class SettingsView(tk.Frame):
         self.on_language = on_language
         self.vars, self.combos, self.combo_values, self.combo_labels = {}, {}, {}, {}
         self.name_cells = {}  # each setting's name cell, for the "set in qos.toml" notes under it
-        self.last_save = tk.StringVar(value="")  # the line above the ground
         self.override_labels = {}
         # The window has a fixed size, so each tab scrolls when its settings don't fit (user, 25 Nov). The wheel
         # scrolls the tab that's showing, wherever the pointer is in it.
@@ -1423,9 +1496,13 @@ class SettingsView(tk.Frame):
                       cursor="hand2").pack(side="left", padx=(8 if i else 0, 0))
         head.put(play, 36, self.head_top + 18)
         head.update_idletasks()
-        self.version_item = head.text_right(36, self.head_top + 26 + play.winfo_reqheight(),
-                                            text=tr("Launcher {version}", version=VERSION).upper(),
+        version_y = self.head_top + 26 + play.winfo_reqheight()
+        self.version_item = head.text_right(36, version_y, text=tr("Launcher {version}", version=VERSION).upper(),
                                             font=("Segoe UI", 8), fill=DIM)
+        # Where single player carries on (user, 7 Dec: under the version, the date on its own line; it was on the
+        # line above the ground).
+        self.last_save_item = head.text_right(36, version_y + 20, text="", font=("Segoe UI", 9, "bold"), fill=FG)
+        self.last_save_date_item = head.text_right(36, version_y + 37, text="", font=("Segoe UI", 8), fill=DIM)
         self.needs_rebuild = version_key(built_version(info)) < version_key(GAME_VERSION)
         if self.needs_rebuild:
             self._banner(tr("Your game was built with {built}; this launcher is {version}. Reinstall to rebuild the "
@@ -1562,6 +1639,17 @@ class SettingsView(tk.Frame):
                          "a third thread, for fewer hitches when areas load. 4 also copies the game's changing data on "
                          "a fourth. Auto picks {n} on this PC. Go back to 1 if the picture flickers or objects go "
                          "missing.", n=auto_render_threads()))
+        # The graphics card (user, 7 Dec, as in Wanted: Weapons of Fate; the SDK's vulkan_device), saved by name.
+        # Shown whenever Vulkan lists a card (hidden with one, it looked missing there), or a card was picked before.
+        gpus = vulkan_gpus()
+        if gpus or self.s.get("gpu", "Auto") != "Auto":
+            values = ["Auto"] + [g for g in gpus if g]
+            if self.s.get("gpu") not in values:
+                values.append(self.s["gpu"])  # a card that isn't there now: kept, and Auto is used
+            short = [tr("Auto")] + [g if len(g) <= 30 else g[:29] + "\u2026" for g in values[1:]]
+            self._choice(box, 12, "gpu", "Graphics card", values, short)
+            note(box, 13, "Auto uses a dedicated graphics card before a built-in one. Pick one if the game starts on "
+                          "the wrong card (laptops with two).")
         self._subheading(right, 0, "Effects")
         self._toggle(right, 1, "depth_of_field", "Depth of field")
         note(right, 2, "The blur on distant or close things in cutscenes and when aiming. Off: everything stays sharp.")
@@ -1800,7 +1888,7 @@ class SettingsView(tk.Frame):
         tree_box.pack(fill="both", expand=True, pady=(12, 0))
         self.saves_tree = ttk.Treeview(tree_box, style="Saves.Treeview", show="headings",
                                        columns=("name", "difficulty", "modified", "size"))
-        self.saves_tree.tag_configure("odd", background="#ebe5d6")  # every other row a shade darker
+        self.saves_tree.tag_configure("odd", background=ODD_ROW)  # every other row a shade darker
         # The mission and difficulty from the save's header (user, 29 Nov): every save has the same name and folder
         # ("James Bond Save Game", savegame.svg), so those columns told saves apart by nothing.
         for col, text, width in (("name", "Mission", 220), ("difficulty", "Difficulty", 130),
@@ -1875,8 +1963,8 @@ class SettingsView(tk.Frame):
         # Where single player carries on, above the ground; the AI translation note at the right of the same line.
         line = tk.Frame(self, bg=BG)
         line.pack(side="bottom", fill="x", padx=(40, 36), pady=(0, 6))
-        tk.Label(line, textvariable=self.last_save, font=("Segoe UI", 9, "bold"), fg=FG, bg=BG,
-                 justify="left").pack(side="left")
+        # Dark mode at the right end of the line, a sun before the switch and a moon after it (user, 6 Dec).
+        self._theme_switch(line).pack(side="right")
         if launcher_text.language() != "en":
             tk.Label(line, text=tr("Translated by AI, not yet checked by native speakers."), font=("Segoe UI", 8),
                      fg=DIM, bg=BG).pack(side="right")
@@ -2314,6 +2402,70 @@ class SettingsView(tk.Frame):
         if self.on_language:
             self.after_idle(self.on_language, self.collect(), self.saved)
 
+    def _theme_switch(self, parent):
+        """The dark mode switch: a sun, the switch, a crescent moon; the mode's own picture in copper. Turning it
+        saves dark_mode at once (as the launcher language) and draws the launcher again in the other colours."""
+        holder = tk.Frame(parent, bg=BG)
+        dark = bool(self.s.get("dark_mode"))
+        faded = EDGE_HOVER if dark else TRACK_OFF
+
+        def icon(draw):
+            c = tk.Canvas(holder, width=16, height=16, bg=BG, highlightthickness=0, cursor="hand2")
+            draw(c)
+            c.bind("<Button-1>", lambda _e: self._set_dark_mode(not dark))
+            return c
+
+        def sun(c):
+            colour = faded if dark else ACCENT
+            c.create_oval(5, 5, 11, 11, outline=colour, width=2)
+            for x0, y0, x1, y1 in ((8, 0, 8, 2), (8, 14, 8, 16), (0, 8, 2, 8), (14, 8, 16, 8),
+                                   (2.5, 2.5, 3.8, 3.8), (12.2, 12.2, 13.5, 13.5), (2.5, 13.5, 3.8, 12.2),
+                                   (12.2, 3.8, 13.5, 2.5)):
+                c.create_line(x0, y0, x1, y1, fill=colour, width=2, capstyle="round")
+
+        def moon(c):
+            colour = ACCENT if dark else faded
+            c.create_oval(2, 2, 14, 14, fill=colour, outline="")
+            c.create_oval(6, 0, 17, 11, fill=BG, outline="")  # the bite that makes the crescent
+
+        icon(sun).pack(side="left")
+        switch = tk.Canvas(holder, width=40, height=22, bg=BG, highlightthickness=1, highlightbackground=BG,
+                           highlightcolor=ACCENT_HOVER, cursor="hand2", takefocus=1)
+        switch.pack(side="left", padx=6)
+        track = ACCENT if dark else TRACK_OFF
+        switch.create_oval(1, 2, 19, 20, fill=track, outline=track)
+        switch.create_oval(21, 2, 39, 20, fill=track, outline=track)
+        switch.create_rectangle(10, 2, 30, 20, fill=track, outline=track)
+        x = 23 if dark else 4
+        switch.create_oval(x, 5, x + 13, 18, fill=ON_ACCENT if dark else KNOB, outline="")
+        for key in ("<Button-1>", "<space>"):
+            switch.bind(key, lambda _e: self._set_dark_mode(not dark))
+        icon(moon).pack(side="left")
+        return holder
+
+    def _set_dark_mode(self, dark):
+        self.s["dark_mode"] = dark
+        try:
+            stored = json.loads(SETTINGS_PATH.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            stored = dict(DEFAULTS)
+        stored["dark_mode"] = dark
+        try:
+            save_settings(stored)
+        except OSError:
+            pass
+        saved = json.loads(self.saved)
+        saved["dark_mode"] = dark
+        self.saved = json.dumps(saved, sort_keys=True, default=str)
+        use_launcher_theme(dark)
+        top = self.winfo_toplevel()
+        top.configure(bg=BG)
+        setup_style(top)
+        style_title_bar(top)
+        if self.on_language:
+            self.after_idle(self.on_language, self.collect(), self.saved)
+        return "break"
+
     def _control_map(self, frame, rows):
         """A control map in two columns of (control, action) pairs, to keep the page short."""
         for child in frame.winfo_children():
@@ -2631,13 +2783,14 @@ class SettingsView(tk.Frame):
             saves = list_saves(user_data_dir(self.info))
         save = next((x for x in saves if x["header"]), None)
         if not save:
-            self.last_save.set("")
+            self.head.itemconfigure(self.last_save_item, text="")
+            self.head.itemconfigure(self.last_save_date_item, text="")
             return
         parts = [self._mission(save)]
         if save["header"].get("difficulty"):
             parts.append(tr(save["header"]["difficulty"]))
-        parts.append(self._saved_at(save))
-        self.last_save.set(tr("Last save: {mission}", mission=" · ".join(parts)))
+        self.head.itemconfigure(self.last_save_item, text=tr("Last save: {mission}", mission=" · ".join(parts)))
+        self.head.itemconfigure(self.last_save_date_item, text=self._saved_at(save))
 
     @staticmethod
     def _date(t):
@@ -2845,6 +2998,7 @@ class SettingsView(tk.Frame):
 
 class Launcher:
     def __init__(self):
+        use_launcher_theme(load_settings().get("dark_mode"))  # before any window: the root takes its colours
         self.root = make_root(APP_NAME)
         # A fixed size: the settings tabs scroll instead (user, 25 Nov).
         height = min(720, self.root.winfo_screenheight() - 80)
