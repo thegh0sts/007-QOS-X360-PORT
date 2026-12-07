@@ -3248,4 +3248,13 @@ TEXT = {
         'El idioma de las voces, menús y subtítulos del juego, y del launcher.',
         "La lingua del parlato, dei menu e dei sottotitoli del gioco, e del launcher.",
     ),
+    'Display mode': ('Anzeigemodus', "Mode d'affichage", 'Modo de pantalla', 'Modalità di visualizzazione'),
+    'Borderless': ('Randlos', 'Sans bordure', 'Sin bordes', 'Senza bordi'),
+    'Windowed': ('Fenster', 'Fenêtré', 'Ventana', 'Finestra'),
+    "Fullscreen switches your screen to the output resolution: the screen may go black for a moment at the start and on Alt+Tab. Borderless covers the screen and keeps your desktop's resolution: quick to Alt+Tab out of. Windowed plays in a window the size of the output resolution.": (
+        'Vollbild stellt deinen Bildschirm auf die Ausgabeauflösung um: Beim Start und bei Alt+Tab kann er kurz schwarz werden. Randlos füllt den Bildschirm und behält die Auflösung deines Desktops: schnell per Alt+Tab verlassen. Fenster spielt in einem Fenster in der Größe der Ausgabeauflösung.',
+        "Plein écran passe votre écran à la résolution de sortie : l'écran peut devenir noir un instant au démarrage et avec Alt+Tab. Sans bordure couvre l'écran et garde la résolution du bureau : on en sort vite avec Alt+Tab. Fenêtré joue dans une fenêtre de la taille de la résolution de sortie.",
+        'Pantalla completa cambia tu pantalla a la resolución de salida: puede quedarse en negro un momento al empezar y con Alt+Tab. Sin bordes cubre la pantalla y mantiene la resolución del escritorio: se sale rápido con Alt+Tab. Ventana juega en una ventana del tamaño de la resolución de salida.',
+        "Schermo intero porta lo schermo alla risoluzione di uscita: può diventare nero per un attimo all'avvio e con Alt+Tab. Senza bordi copre lo schermo e mantiene la risoluzione del desktop: si esce in fretta con Alt+Tab. Finestra gioca in una finestra grande quanto la risoluzione di uscita.",
+    ),
 }

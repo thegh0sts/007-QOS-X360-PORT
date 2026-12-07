@@ -66,6 +66,12 @@ CREDITS = [
 LANGUAGES = {name: lang[2] for name, lang in editions.LANGUAGES.items()}  # game language -> XLanguage id
 
 RESOLUTIONS = ["Original (720p)", "1080p", "1440p", "4K"]
+# Display mode, one selector (user, 7 Dec; a Fullscreen switch before, as in Wanted's launcher): Fullscreen switches
+# the display itself to the output resolution (the SDK's fullscreen_exclusive, at the screen's best refresh rate for
+# it); Borderless covers the screen with a window at the desktop's own display mode (fast Alt+Tab, overlays work, the
+# output resolution scaled to the screen; what "Fullscreen" was until 7 Dec); Windowed is a window sized to the output
+# resolution (shrunk to fit the screen).
+DISPLAY_MODES = ["Fullscreen", "Borderless", "Windowed"]
 RES_FLAG = {"1080p": "1080p", "1440p": "1440p", "4K": "4k"}
 RES_SIZE = {"Original (720p)": (1280, 720), "1080p": (1920, 1080), "1440p": (2560, 1440), "4K": (3840, 2160)}
 # Render resolution: the size the native renderer draws at (BOTS_GFX_RENDER_SCALE); the game itself draws 1280x720.
@@ -182,7 +188,7 @@ OLD_PAD_PROMPTS = {"Keyboard only": "Keyboard and mouse", "Xbox only": "Xbox con
                    "PlayStation only": "PlayStation controller"}
 
 DEFAULTS = {
-    "fullscreen": True,
+    "display_mode": "Borderless",
     "resolution": "1080p",
     # The original picture by default: render scales, FXAA and forced anisotropy aren't tested in this game yet.
     "render_scale": SCALES[0],
@@ -335,11 +341,15 @@ def load_settings():
         s.pop("slow_motion_speed", None)
     if s.get("aa") == "FXAA (strong)":
         s["aa"] = "FXAA"
+    if not isinstance(stored, dict) or "display_mode" not in stored:  # before 7 Dec: a Fullscreen switch
+        s["display_mode"] = "Windowed" if isinstance(stored, dict) and stored.get("fullscreen") is False \
+            else "Borderless"
+    s.pop("fullscreen", None)
     for key, values in (("resolution", RESOLUTIONS), ("render_scale", SCALES), ("aa", AA), ("upscaling", UPSCALING),
                         ("texture_filtering", TEXTURE_FILTERING), ("fps", FPS), ("fps_counter", FPS_COUNTER),
                         ("input_device", INPUT_DEVICES), ("render_threads", RENDER_THREADS), ("mp_fps", FPS),
                         ("slow_motion", SLOW_MOTION),
-                        ("audio_buffer", AUDIO_BUFFER), ("speakers", SPEAKERS)):
+                        ("audio_buffer", AUDIO_BUFFER), ("speakers", SPEAKERS), ("display_mode", DISPLAY_MODES)):
         if s.get(key) not in values:
             s[key] = DEFAULTS[key]
     if not isinstance(stored, dict) or "mp_fov" not in stored:  # 0.3.0: multiplayer's own, from the shared one
@@ -801,13 +811,15 @@ def game_cvars(s, screen=None) -> dict:
     c = {}
     # Always explicit: the runtime's own default is fullscreen. --resolution (a preset) also sizes the window, so
     # it's used full screen only; windowed, the game's output size and the window size are set separately.
-    c["fullscreen"] = bool(s["fullscreen"])
-    c["resolution"] = RES_FLAG[s["resolution"]] if s["fullscreen"] and s["resolution"] in RES_FLAG else ""
-    if not s["fullscreen"] and s["resolution"] in RES_FLAG:
+    full = s.get("display_mode") != "Windowed"
+    c["fullscreen"] = full
+    c["fullscreen_exclusive"] = s.get("display_mode") == "Fullscreen"
+    c["resolution"] = RES_FLAG[s["resolution"]] if full and s["resolution"] in RES_FLAG else ""
+    if not full and s["resolution"] in RES_FLAG:
         c["video_mode_width"], c["video_mode_height"] = RES_SIZE[s["resolution"]]
     else:
         c["video_mode_width"], c["video_mode_height"] = 1280, 720  # the runtime's defaults
-    c["window_width"], c["window_height"] = (0, 0) if s["fullscreen"] else window_size(s, screen)
+    c["window_width"], c["window_height"] = (0, 0) if full else window_size(s, screen)
     # Frame rate (src/fps_unlock.cpp: com_maxfps), V-sync (the runtime's: off lets a frame that misses the refresh
     # show at once instead of waiting for the next one) and the field of view (src/fov.cpp: cg_fov).
     c["frame_rate"] = FPS_RATE[s["fps"]]
@@ -967,11 +979,12 @@ def exe_mismatch(info):
 # Play (TOUCHED) has its runtime settings written at Play, even if it was set back to the same value (clicking a
 # setting is the way to make the game use it again after the debug menu changed it), and a runtime setting kept from
 # the toml is shown under the launcher setting it belongs to. (From Bourne 0.3.10.)
-_DISPLAY_CVARS = ("fullscreen", "resolution", "video_mode_width", "video_mode_height", "window_width", "window_height")
+_DISPLAY_CVARS = ("fullscreen", "resolution", "video_mode_width", "video_mode_height", "window_width", "window_height",
+                  "fullscreen_exclusive")
 _AIM_CVARS = ("aim_target_follow", "aim_target_stick", "aim_target_snap")
 _INPUT_CVARS = ("pad_prompts", "mnk_mode", "mnk_mouse", "input_backend", "mouse_sensitivity", "mouse_invert") + _AIM_CVARS
 LAUNCHER_CVARS = {
-    "fullscreen": _DISPLAY_CVARS,
+    "display_mode": _DISPLAY_CVARS,
     "resolution": _DISPLAY_CVARS,
     "fps": ("frame_rate",),
     "mp_fps": ("mp_frame_rate",),
@@ -1497,19 +1510,23 @@ class SettingsView(tk.Frame):
         box = self._page("Display")
         right = box.right
         self._subheading(box, 0, "Window")
-        self._toggle(box, 1, "fullscreen", "Fullscreen")
-        self._choice(box, 2, "resolution", "Output resolution", RESOLUTIONS, ["720p", "1080p", "1440p", "4K"])
-        self._toggle(box, 3, "vsync", "V-sync")
-        note(box, 4, "Off can smooth heavy scenes at 60 FPS, with some tearing.")
-        self._subheading(box, 5, "Picture")
-        self._choice(box, 6, "render_scale", "Render resolution (sharper, slower)", SCALES,
+        # One selector for the display mode (user, 7 Dec; a Fullscreen switch until then).
+        self._choice(box, 1, "display_mode", "Display mode", DISPLAY_MODES)
+        note(box, 2, "Fullscreen switches your screen to the output resolution: the screen may go black for a moment "
+                     "at the start and on Alt+Tab. Borderless covers the screen and keeps your desktop's resolution: "
+                     "quick to Alt+Tab out of. Windowed plays in a window the size of the output resolution.")
+        self._choice(box, 3, "resolution", "Output resolution", RESOLUTIONS, ["720p", "1080p", "1440p", "4K"])
+        self._toggle(box, 4, "vsync", "V-sync")
+        note(box, 5, "Off can smooth heavy scenes at 60 FPS, with some tearing.")
+        self._subheading(box, 6, "Picture")
+        self._choice(box, 7, "render_scale", "Render resolution (sharper, slower)", SCALES,
                      ["720p", "1080p", "1440p", "2160p"])
-        note(box, 7, "The game draws at 720p; the render resolution is what the native renderer draws it at. "
+        note(box, 8, "The game draws at 720p; the render resolution is what the native renderer draws it at. "
                      "Output resolution is the size of the picture on your screen.")
-        self._choice(box, 8, "aa", "Anti-aliasing", AA, ["Off", "SMAA", "FXAA"])
+        self._choice(box, 9, "aa", "Anti-aliasing", AA, ["Off", "SMAA", "FXAA"])
         if IS_WINDOWS:  # the Linux SDK is built without FidelityFX (tools/build_sdk.sh)
-            self._choice(box, 9, "upscaling", "Upscaling", UPSCALING, ["Bilinear", "FSR 1", "CAS"])
-            note(box, 10, "How the picture is scaled to your screen. FSR 1 upscales with sharper edges than bilinear: "
+            self._choice(box, 10, "upscaling", "Upscaling", UPSCALING, ["Bilinear", "FSR 1", "CAS"])
+            note(box, 11, "How the picture is scaled to your screen. FSR 1 upscales with sharper edges than bilinear: "
                           "best with a render resolution below the output (e.g. 1440p on a 4K screen).")
         self._subheading(right, 0, "Frame rate and view")
         self._choice(right, 1, "fps", "Frame rate", FPS, ["30", "40", "50", "60", "90", "120"])

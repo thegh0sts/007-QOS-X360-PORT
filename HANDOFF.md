@@ -1713,6 +1713,12 @@ to the "sdk" release, push the tag v0.3.0, wait for launcher.yml and linux.yml, 
 
 ## Resume here
 
+- **Display mode selector (7 Dec, user, from Wanted's launcher):** Display > Window's Fullscreen switch is now one
+  "Display mode" selector: **Fullscreen** (the SDK's `fullscreen_exclusive`: the screen switches to the output
+  resolution), **Borderless** (the old fullscreen, default), **Windowed** (the old fullscreen off). game_cvars writes
+  fullscreen + fullscreen_exclusive; LAUNCHER_CVARS display_mode -> _DISPLAY_CVARS (now with fullscreen_exclusive).
+  Old settings: fullscreen false -> Windowed, else Borderless. New strings translated in launcher_text.py. Also fixed
+  in passing: Upscaling and Anti-aliasing shared grid row 9 (Upscaling now 10). Not run yet (no Tk in the cloud).
 - **Last thing done (20 Nov):** PlayStation menu buttons (A/B -> cross/circle) written: native patch 0021, src/
   pad_prompts.cpp, prompts/ (see Findings). Needs `tools\build_native.bat` then the game build; check the log for
   "pad prompts: ... 2 replaced textures" and "btn_accept replaced". Still untested: the setjmp/longjmp fix, B QUIT
