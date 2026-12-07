@@ -1729,6 +1729,11 @@ check with two cards. The last save moved into the header under the launcher ver
 last_save_item and last_save_date_item; the date on its own line); the line above the ground keeps the AI note and the
 dark mode switch.
 
+**Controls tab layout (user, 7 Dec 20:57; not run yet)**: the chosen device's settings and its aim assist in the left
+column under Input (one compact box per device, row 3 of the left box: in the page grid it started under the map), its whole map in the right column from the top (a box
+in box.right), its pairs in two columns (user 21:01; one at first). pad_settings / kbm_settings are now
+(settings, map box) pairs that _input_device_changed shows and hides together.
+
 ## Resume here
 
 - **Display mode selector (7 Dec, user, from Wanted's launcher):** Display > Window's Fullscreen switch is now one

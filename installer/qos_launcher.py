@@ -1686,51 +1686,48 @@ class SettingsView(tk.Frame):
         self._choice(box, 1, "input_device", "Input device", INPUT_DEVICES, ["Auto", "KBM", "XBOX", "PS"])
         note(box, 2, "Auto plays with a controller, with Xbox or PlayStation buttons to match the one connected.")
         # Only the settings of the chosen device are shown: controller ones for Auto, Xbox and PlayStation, keyboard
-        # ones for keyboard and mouse. Each set in two columns of its own, its map across both under them.
-        inner = box.master
-
-        def device_page(row):
-            frame = tk.Frame(inner, bg=PANEL)
-            frame.grid(row=row, column=0, columnspan=2, sticky="ew", pady=(14, 0))
-            frame.columnconfigure(0, weight=1, uniform="half")
-            frame.columnconfigure(1, weight=1, uniform="half")
-            left = make_compact(tk.Frame(frame, bg=PANEL), box.hint)
-            left.grid(row=0, column=0, sticky="new", padx=(0, 14))
-            other = make_compact(tk.Frame(frame, bg=PANEL), box.hint)
-            other.grid(row=0, column=1, sticky="new", padx=(14, 0))
-            return frame, left, other
-        pad, left, other = device_page(1)
-        self.pad_settings = pad
+        # ones for keyboard and mouse. Its settings and aim assist in the left column under Input, its whole map in
+        # the right one (user, 7 Dec; the map was under both columns).
+        def device_page():
+            # Inside the left column's box, under Input (a row of the page's grid under both columns started below
+            # the map: user, 7 Dec 21:00).
+            settings = make_compact(tk.Frame(box, bg=PANEL), box.hint)
+            settings.grid(row=3, column=0, columnspan=2, sticky="new", pady=(12, 0))
+            board = make_compact(tk.Frame(box.right, bg=PANEL), box.hint)
+            board.grid(row=0, column=0, columnspan=2, sticky="new")
+            return settings, board
+        left, board = device_page()
+        self.pad_settings = (left, board)
         self._subheading(left, 0, "Controller")
         self._slider(left, 1, "deadzone", "Extra stick dead zone (%)", 0, 40, 1)
         note(left, 2, "On top of the game's own; raise it if the camera or Bond drifts on his own. 0: the game's "
                       "alone.")
         self._toggle(left, 3, "vibration", "Controller vibration")
-        self._subheading(other, 0, "Aim assist")
+        self._subheading(left, 5, "Aim assist")
         aim_note = ("Follow: the view follows a target while you move. Stick: aiming slows down over an enemy. "
                     "Snap: aiming down the sights turns to a nearby enemy. These set the game's own Options switches.")
-        self._toggle(other, 1, "aim_follow", "Target Follow")
-        note(other, 2, aim_note)
-        self._toggle(other, 3, "aim_stick", "Target Stick")
-        note(other, 4, aim_note)
-        self._toggle(other, 5, "aim_snap", "Target Snap")
-        note(other, 6, aim_note)
-        self._subheading(pad, 1, "Controller map")
-        self.pad_map = tk.Frame(pad, bg=PANEL)
-        self.pad_map.grid(row=2, column=0, columnspan=2, sticky="ew")
-        kbm, left, other = device_page(2)
-        self.kbm_settings = kbm
+        self._toggle(left, 6, "aim_follow", "Target Follow")
+        note(left, 7, aim_note)
+        self._toggle(left, 8, "aim_stick", "Target Stick")
+        note(left, 9, aim_note)
+        self._toggle(left, 10, "aim_snap", "Target Snap")
+        note(left, 11, aim_note)
+        self._subheading(board, 0, "Controller map")
+        self.pad_map = tk.Frame(board, bg=PANEL)
+        self.pad_map.grid(row=1, column=0, columnspan=2, sticky="ew")
+        left, board = device_page()
+        self.kbm_settings = (left, board)
         self._subheading(left, 0, "Keyboard and mouse")
         self._slider(left, 1, "mouse_sensitivity", "Mouse sensitivity (%)", 10, 300, 5)
         note(left, 2, "100 is the PC game's default speed.")
         self._toggle(left, 3, "mouse_invert", "Invert mouse up/down")
-        self._subheading(other, 0, "Aim assist")
-        self._toggle(other, 1, "kbm_aim_snap", "Target Snap")
-        note(other, 2, "Aiming down the sights turns to a nearby enemy. Target Follow and Target Stick work on the "
-                       "controller's stick, so they're off with a mouse.")
-        self._subheading(kbm, 1, "Keyboard and mouse map")
-        kbm_map = tk.Frame(kbm, bg=PANEL)
-        kbm_map.grid(row=2, column=0, columnspan=2, sticky="ew")
+        self._subheading(left, 5, "Aim assist")
+        self._toggle(left, 6, "kbm_aim_snap", "Target Snap")
+        note(left, 7, "Aiming down the sights turns to a nearby enemy. Target Follow and Target Stick work on the "
+                      "controller's stick, so they're off with a mouse.")
+        self._subheading(board, 0, "Keyboard and mouse map")
+        kbm_map = tk.Frame(board, bg=PANEL)
+        kbm_map.grid(row=1, column=0, columnspan=2, sticky="ew")
         self._control_map(kbm_map, KBM_MAP)
         self.vars["input_device"].trace_add("write", lambda *_: self._input_device_changed())
         self._input_device_changed()
@@ -2466,13 +2463,13 @@ class SettingsView(tk.Frame):
             self.after_idle(self.on_language, self.collect(), self.saved)
         return "break"
 
-    def _control_map(self, frame, rows):
-        """A control map in two columns of (control, action) pairs, to keep the page short."""
+    def _control_map(self, frame, rows, columns=2):
+        """A control map: (control, action) pairs in two columns in the page's right column (user, 7 Dec)."""
         for child in frame.winfo_children():
             child.destroy()
-        half = (len(rows) + 1) // 2
-        # Spread over the page's full width: the two action columns take the spare room.
-        for column in (1, 4):
+        half = (len(rows) + columns - 1) // columns
+        # The action columns take the spare room.
+        for column in (1, 4)[:columns]:
             frame.columnconfigure(column, weight=1)
         for i, (control, action) in enumerate(rows):
             r, c = i % half, (i // half) * 3
@@ -2486,12 +2483,11 @@ class SettingsView(tk.Frame):
         ps = device == "PlayStation controller"
         self._control_map(self.pad_map, [(p if ps else x, what) for x, p, what in PAD_MAP])
         keyboard = device == "Keyboard and mouse"
-        if keyboard:
-            self.pad_settings.grid_remove()
-            self.kbm_settings.grid()
-        else:
-            self.kbm_settings.grid_remove()
-            self.pad_settings.grid()
+        shown, hidden = (self.kbm_settings, self.pad_settings) if keyboard else (self.pad_settings, self.kbm_settings)
+        for frame in hidden:
+            frame.grid_remove()
+        for frame in shown:
+            frame.grid()
 
     # actions --------------------------------------------------------------
     def collect(self):
