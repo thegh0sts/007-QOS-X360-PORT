@@ -1,0 +1,316 @@
+From: thegh0sts
+Subject: Join another player's game from the friends list
+
+Joining a private match needs an invite, and the SDK had no friends list or invites. While
+signed in to an Xbox LIVE server (Xenia Web Services), XamShowFriendsUI now lists the games other
+players on the server host that can be joined via presence (title/<id>/sessions/search, gamertags
+from players/presence), one per host. Choosing one stores it as an accepted invite and sends
+XN_LIVE_INVITE_ACCEPTED; XInviteGetAcceptedInfo (XLIVEBASE 0x58023) then gives the title the
+host's session as an XINVITE_INFO marked as a game invite, so the host gives the player a
+private slot. Quantum of Solace opens the friends list for Party Invite.
+
+diff --git a/include/rex/kernel/xam/apps/xgi_app.h b/include/rex/kernel/xam/apps/xgi_app.h
+index 9b8136d..189ad93 100644
+--- a/include/rex/kernel/xam/apps/xgi_app.h
++++ b/include/rex/kernel/xam/apps/xgi_app.h
+@@ -14,6 +14,10 @@
+ #include <rex/system/xam/app_manager.h>
+ #include <rex/system/xsocket.h>  // netplay:: (XSessionCreate host info)
+ 
++#include <cstdint>
++#include <string>
++#include <vector>
++
+ namespace rex {
+ namespace kernel {
+ namespace xam {
+@@ -36,6 +40,29 @@ class XgiApp : public system::xam::App {
+                             uint32_t results_ptr);
+ };
+ 
++// Joining another player's game over Xbox LIVE (Xenia Web Services), xgi_app.cpp: the games
++// other players host that join via presence allows (a private match included), offered by the
++// friends list (XamShowFriendsUI); the chosen one is handed to the title as an accepted invite
++// (XN_LIVE_INVITE_ACCEPTED, then XInviteGetAcceptedInfo).
++namespace live_join {
++
++struct Game {
++  uint64_t host_xuid = 0;
++  std::string gamertag;
++  uint32_t players = 0;
++  uint32_t slots = 0;
++  uint8_t session_info[60] = {};  // XSESSION_INFO: XNKID, the host's XNADDR, key exchange key
++};
++
++// The server's sessions of the title that can be joined, one per host (not this player's).
++std::vector<Game> FindGames(uint32_t title_id);
++// Remembers the game as this player's accepted invite.
++void Accept(const Game& game, uint32_t title_id);
++// The accepted invite as an XINVITE_INFO (84 bytes, guest order); false if there is none.
++bool AcceptedInfo(uint8_t* info);
++
++}  // namespace live_join
++
+ }  // namespace apps
+ }  // namespace xam
+ }  // namespace kernel
+diff --git a/src/kernel/xam/apps/xgi_app.cpp b/src/kernel/xam/apps/xgi_app.cpp
+index 3f13516..f5e4218 100644
+--- a/src/kernel/xam/apps/xgi_app.cpp
++++ b/src/kernel/xam/apps/xgi_app.cpp
+@@ -332,6 +332,102 @@ uint32_t WriteResults(memory::Memory* mem, uint32_t title,
+ 
+ }  // namespace live
+ 
++namespace live_join {
++
++namespace {
++std::mutex accepted_mutex;
++bool accepted = false;
++uint64_t accepted_inviter = 0;
++uint32_t accepted_title = 0;
++uint8_t accepted_info[60] = {};
++}  // namespace
++
++std::vector<Game> FindGames(uint32_t title_id) {
++  std::vector<Game> games;
++  if (!system::xlive::Online()) return games;
++  const auto r = live::Request("GET", live::Url(title_id, "/search"));
++  if (!r.ok()) return games;
++  const uint64_t me = system::xlive::Xuid();
++  for (const auto& s : live::ParseObjects(r.body)) {
++    const uint64_t host = std::strtoull(s.count("xuid") ? s.at("xuid").c_str() : "0", nullptr, 16);
++    const uint32_t flags = live::Number(s, "flags");
++    // XSESSION_CREATE_USES_PRESENCE, and not JOIN_VIA_PRESENCE_DISABLED: a private match or a
++    // lobby; the party sessions are left out.
++    if (!host || host == me || !(flags & 0x02) || (flags & 0x200)) continue;
++    const uint32_t open = live::Number(s, "openPublicSlotsCount") + live::Number(s, "openPrivateSlotsCount");
++    if (!open) continue;
++    Game g;
++    g.host_xuid = host;
++    g.players = live::Number(s, "filledPublicSlotsCount") + live::Number(s, "filledPrivateSlotsCount");
++    g.slots = live::Number(s, "publicSlotsCount") + live::Number(s, "privateSlotsCount");
++    const uint64_t id = std::strtoull(s.count("id") ? s.at("id").c_str() : "0", nullptr, 16);
++    for (int b = 0; b < 8; ++b) g.session_info[b] = uint8_t(id >> (56 - 8 * b));
++    const uint32_t port = live::Number(s, "port");
++    const uint32_t slot =
++        port >= live::kPortBase && port < live::kPortBase + live::kSlotStride * netplay::kMaxSlots &&
++                (port - live::kPortBase) % live::kSlotStride == 0
++            ? (port - live::kPortBase) / live::kSlotStride
++            : 0;
++    netplay::BuildXnAddr(live::ParseIp(s.count("hostAddress") ? s.at("hostAddress") : ""), slot,
++                         g.session_info + 8);
++    netplay::RandomBytes(g.session_info + 44, 16);
++    // One game per host: the one with the most players.
++    auto same = std::find_if(games.begin(), games.end(), [&](const Game& o) { return o.host_xuid == host; });
++    if (same == games.end()) {
++      games.push_back(g);
++    } else if (g.players > same->players) {
++      *same = g;
++    }
++  }
++  if (games.empty()) return games;
++  // Gamertags: the server's presence of each host.
++  std::string xuids;
++  for (const auto& g : games) xuids += fmt::format("{}\"{:016X}\"", xuids.empty() ? "" : ",", g.host_xuid);
++  const auto p = live::Request("POST", system::xlive::ServerAddress() + "players/presence",
++                               "{\"xuids\":[" + xuids + "]}");
++  if (p.ok()) {
++    for (const auto& o : live::ParseObjects(p.body)) {
++      const uint64_t x = std::strtoull(o.count("xuid") ? o.at("xuid").c_str() : "0", nullptr, 16);
++      for (auto& g : games) {
++        if (g.host_xuid == x && o.count("gamertag")) g.gamertag = o.at("gamertag");
++      }
++    }
++  }
++  for (auto& g : games) {
++    if (g.gamertag.empty()) g.gamertag = fmt::format("{:016X}", g.host_xuid);
++  }
++  return games;
++}
++
++void Accept(const Game& game, uint32_t title_id) {
++  std::lock_guard lock(accepted_mutex);
++  accepted = true;
++  accepted_inviter = game.host_xuid;
++  accepted_title = title_id;
++  std::memcpy(accepted_info, game.session_info, sizeof(accepted_info));
++  REXLOG_INFO("xlive: joining {}'s game (session {:02X}{:02X}{:02X}{:02X}{:02X}{:02X}{:02X}{:02X})",
++              game.gamertag, game.session_info[0], game.session_info[1], game.session_info[2],
++              game.session_info[3], game.session_info[4], game.session_info[5], game.session_info[6],
++              game.session_info[7]);
++}
++
++bool AcceptedInfo(uint8_t* info) {
++  std::lock_guard lock(accepted_mutex);
++  if (!accepted) return false;
++  std::memset(info, 0, 84);
++  // XINVITE_INFO: xuidInvitee, xuidInviter, dwTitleID, hostInfo (XSESSION_INFO), fFromGameInvite.
++  // Marked as a game invite, so the host gives the player one of its private slots (a private
++  // match has no public ones).
++  memory::store_and_swap<uint64_t>(info + 0, system::xlive::Xuid());
++  memory::store_and_swap<uint64_t>(info + 8, accepted_inviter);
++  memory::store_and_swap<uint32_t>(info + 16, accepted_title);
++  std::memcpy(info + 20, accepted_info, sizeof(accepted_info));
++  memory::store_and_swap<uint32_t>(info + 80, 1);
++  return true;
++}
++
++}  // namespace live_join
++
+ 
+ // http://mb.mirage.org/bugzilla/xliveless/main.c
+ 
+diff --git a/src/kernel/xam/apps/xlivebase_app.cpp b/src/kernel/xam/apps/xlivebase_app.cpp
+index 23c01ae..882ec67 100644
+--- a/src/kernel/xam/apps/xlivebase_app.cpp
++++ b/src/kernel/xam/apps/xlivebase_app.cpp
+@@ -9,6 +9,7 @@
+  * @modified    Tom Clay, 2026 - Adapted for ReXGlue runtime
+  */
+ 
++#include <rex/kernel/xam/apps/xgi_app.h>
+ #include <rex/kernel/xam/apps/xlivebase_app.h>
+ #include <rex/logging.h>
+ #include <rex/system/xam/user_profile.h>
+@@ -72,10 +73,20 @@ X_HRESULT XLiveBaseApp::DispatchMessageSync(uint32_t message, uint32_t buffer_pt
+       return X_E_FAIL;
+     }
+     case 0x00058023: {
+-      REXKRNL_DEBUG(
+-          "CXLiveMessaging::XMessageGameInviteGetAcceptedInfo({:08X}, {:08X}) "
+-          "unimplemented",
+-          buffer_ptr, buffer_length);
++      // XInviteGetAcceptedInfo: the game chosen in the friends list while signed in to an Xbox
++      // LIVE server (live_join, xgi_app.cpp). buffer_length: the call's parameter table, 16-byte
++      // entries (type, then the value as 64 bits at +8): a pointer to the user index, then the
++      // XINVITE_INFO to fill (84 bytes). Quantum of Solace's multiplayer.
++      if (buffer_length) {
++        auto* table = memory_->TranslateVirtual<uint8_t*>(buffer_length);
++        const uint32_t info_ptr = uint32_t(memory::load_and_swap<uint64_t>(table + 24));
++        if (info_ptr && apps::live_join::AcceptedInfo(memory_->TranslateVirtual<uint8_t*>(info_ptr))) {
++          REXKRNL_DEBUG("XInviteGetAcceptedInfo: the game chosen in the friends list");
++          return X_E_SUCCESS;
++        }
++      }
++      REXKRNL_DEBUG("XInviteGetAcceptedInfo({:08X}, {:08X}): no accepted invite", buffer_ptr,
++                    buffer_length);
+       return X_E_FAIL;
+     }
+     case 0x00058046: {
+diff --git a/src/kernel/xam/xam_ui.cpp b/src/kernel/xam/xam_ui.cpp
+index e38cd25..fd73c27 100644
+--- a/src/kernel/xam/xam_ui.cpp
++++ b/src/kernel/xam/xam_ui.cpp
+@@ -15,15 +15,18 @@
+ #include <rex/system/flags.h>
+ #include <rex/system/kernel_state.h>
+ 
++#include <fmt/format.h>
+ #include <imgui.h>
+ 
+ REXCVAR_DEFINE_BOOL(headless, false, "Kernel",
+                     "Don't display any UI, using defaults for prompts as needed");
++#include <rex/kernel/xam/apps/xgi_app.h>
+ #include <rex/kernel/xam/private.h>
+ #include <rex/hook.h>
+ #include <rex/input/input_system.h>
+ #include <rex/types.h>
+ #include <rex/system/xtypes.h>
++#include <rex/system/xam/xlive_api.h>
+ #include <rex/thread.h>
+ #include <rex/ui/imgui_dialog.h>
+ #include <rex/ui/imgui_drawer.h>
+@@ -582,6 +585,83 @@ u32 XamShowCommunitySessionsUI_entry(u32 r3, u32 r4) {
+   return X_ERROR_FUNCTION_FAILED;
+ }
+ 
++// The friends list while signed in to an Xbox LIVE server: the games other players on it host
++// that can be joined (live_join, xgi_app.cpp). Choosing one joins it as an accepted invite.
++class JoinGameDialog : public XamDialog {
++ public:
++  JoinGameDialog(rex::ui::ImGuiDrawer* imgui_drawer, std::vector<std::string> games)
++      : XamDialog(imgui_drawer), games_(std::move(games)) {}
++
++  // The chosen game's index, or -1.
++  int chosen() const { return chosen_; }
++
++  void OnDraw(ImGuiIO& io) override {
++    const char* title = "Xbox LIVE: join a game";
++    if (!has_opened_) {
++      ImGui::OpenPopup(title);
++      has_opened_ = true;
++    }
++    if (ImGui::BeginPopupModal(title, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
++      if (games_.empty()) {
++        ImGui::Text("Nobody on the server is hosting a game you can join.");
++        ImGui::Text("The host starts a private match (or a lobby) first.");
++      } else {
++        ImGui::Text("Games on the server you can join:");
++      }
++      ImGui::Spacing();
++      for (size_t i = 0; i < games_.size(); ++i) {
++        if (ImGui::Button(games_[i].c_str(), ImVec2(360, 0))) {
++          chosen_ = int(i);
++          ImGui::CloseCurrentPopup();
++          Close();
++        }
++      }
++      ImGui::Spacing();
++      if (ImGui::Button("Close", ImVec2(360, 0))) {
++        ImGui::CloseCurrentPopup();
++        Close();
++      }
++      ImGui::EndPopup();
++    } else {
++      Close();
++    }
++  }
++
++ private:
++  bool has_opened_ = false;
++  std::vector<std::string> games_;
++  int chosen_ = -1;
++};
++
++// XShowFriendsUI. Signed in to an Xbox LIVE server (Xenia Web Services) it lists the games
++// other players host there; the chosen one is joined the way an accepted invite is: XN_LIVE_
++// INVITE_ACCEPTED, then the title reads it with XInviteGetAcceptedInfo (XLIVEBASE 0x58023).
++// Quantum of Solace opens this for Party Invite. Otherwise nothing is shown, as before.
++u32 XamShowFriendsUI_entry(u32 user_index) {
++  if (!system::xlive::Online() || REXCVAR_GET(headless)) return X_ERROR_SUCCESS;
++  const Runtime* emulator = REX_KERNEL_STATE()->emulator();
++  ui::ImGuiDrawer* imgui_drawer = emulator ? emulator->imgui_drawer() : nullptr;
++  if (!imgui_drawer) return X_ERROR_SUCCESS;
++  const uint32_t title_id = REX_KERNEL_STATE()->title_id();
++  auto games = apps::live_join::FindGames(title_id);
++  std::vector<std::string> labels;
++  for (const auto& g : games) {
++    labels.push_back(g.slots ? fmt::format("{}  ({}/{} players)", g.gamertag, g.players, g.slots)
++                             : g.gamertag);
++  }
++  int chosen = -1;
++  auto close = [&chosen](JoinGameDialog* dialog) -> X_RESULT {
++    chosen = dialog->chosen();
++    return X_ERROR_SUCCESS;
++  };
++  xeXamDispatchDialog<JoinGameDialog>(new JoinGameDialog(imgui_drawer, std::move(labels)), close, 0);
++  if (chosen >= 0 && size_t(chosen) < games.size()) {
++    apps::live_join::Accept(games[chosen], title_id);
++    REX_KERNEL_STATE()->BroadcastNotification(0x02000002, user_index);  // XN_LIVE_INVITE_ACCEPTED
++  }
++  return X_ERROR_SUCCESS;
++}
++
+ uint32_t XamShowMessageBoxUIEx_entry() {
+   // TODO(tomc): implement properly
+   static bool warned = false;
+@@ -641,7 +721,7 @@ REX_EXPORT_STUB(__imp__XamShowFitnessWarnAboutTimeUI);
+ REX_EXPORT_STUB(__imp__XamShowFofUI);
+ REX_EXPORT_STUB(__imp__XamShowForcedNameChangeUI);
+ REX_EXPORT_STUB(__imp__XamShowFriendRequestUI);
+-REX_EXPORT_STUB(__imp__XamShowFriendsUI);
++REX_EXPORT(__imp__XamShowFriendsUI, rex::kernel::xam::XamShowFriendsUI_entry)
+ REX_EXPORT_STUB(__imp__XamShowFriendsUIp);
+ REX_EXPORT_STUB(__imp__XamShowGameInviteUI);
+ REX_EXPORT_STUB(__imp__XamShowGameVoiceChannelUI);

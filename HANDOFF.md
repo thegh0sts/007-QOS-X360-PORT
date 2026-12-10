@@ -1833,6 +1833,20 @@ listener made later.
 (Teamwork 6); for the two-player test party_minplayers / scr_vs_minplayers were set to 2 in the server's copy
 (src/src/xstorage/title/415607FF/playlists.info on the NAS, backup .orig) - test only, not for the guide. A second
 instance on one PC needs --background_mute=false to keep its sound while the other window has the focus.
+Later the same evening: leftover sessions gone after the match (0044 checked); committed 46c8bb7.
+
+**Joining a private match (SDK patch 0047, own47, bundle qos26): works (user, 10 Dec 21:56).** The game's Party Invite runs
+"xshowfriendslist" -> XamShowFriendsUI (0x822df1d0). Accepting an invite: notification loop case
+XN_LIVE_INVITE_ACCEPTED (0x02000002, param = user index) -> 0x822dffd8: XInviteGetAcceptedInfo (0x8237ace0: XLIVEBASE
+0x58023 through XMsgInProcessCall, arg2 = parameter table of 16-byte entries, value at +8: &user index, XINVITE_INFO*)
+-> title must be 415607FF -> Live_MPAcceptInvite (0x822dfb20, its third argument = fFromGameInvite). XINVITE_INFO here:
+invitee XUID +0, inviter +8, title +16, XSESSION_INFO +20 (60 bytes), fFromGameInvite +80. Xenia Web Services has no
+friends or invites; GET title/<id>/sessions/search lists the advertised sessions with the host's XUID. 0047: the
+friends list (an ImGui dialog) lists other players' sessions with PRESENCE and without JOIN_VIA_PRESENCE_DISABLED
+(the private game session 0x27; the party ones 0x29/0x223 are left out) and open slots, gamertags from
+players/presence; choosing one stores it and broadcasts XN_LIVE_INVITE_ACCEPTED; 0x58023 answers it with
+fFromGameInvite = 1 (a private match has only private slots). Test: host creates a private match; the other player in
+the Xbox LIVE menu picks Party Invite, then the host's game.
 
 ## Resume here
 
