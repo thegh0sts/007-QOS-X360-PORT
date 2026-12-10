@@ -6,11 +6,9 @@ files download it at a tested version (and the archive of the games' original Xb
 they first run. The full guide, including letting other players use the server, is
 [docs/xbox-live-server.md](../docs/xbox-live-server.md).
 
-- `compose.yaml`: Docker on Linux, WSL 2 (mirrored networking) or a NAS (TrueNAS: Install via YAML,
-  with the two `./data` paths changed to datasets). `docker compose up -d` in this folder.
-- `windows\setup.bat`, then `windows\start.bat`: Windows without Docker (Docker Desktop hides
-  players' addresses from the server).
+- [`windows/`](windows): Windows without Docker (`setup.bat`, then `start.bat`). Tested.
+- [`truenas/`](truenas): a TrueNAS app (`xenia-ws.yaml`, Install via YAML). Tested.
+- [`linux/`](linux): Docker on Linux, a NAS or WSL 2 with mirrored networking (`compose.yaml`). Not tested yet.
 
-Tested so far: TrueNAS and the Windows scripts. Docker on Linux hasn't been tested yet.
-
+Each is also a download of its own on the project's releases page (the `-server` releases).
 Then put `<server address>:36000` in the launcher's Multiplayer tab, **Xbox LIVE server**.

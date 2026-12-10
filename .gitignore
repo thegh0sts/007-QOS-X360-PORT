@@ -58,4 +58,4 @@ qosmp.toml
 
 # Xbox LIVE server downloaded by server/windows/setup.bat, and compose.yaml data
 server/windows/xenia-ws/
-server/data/
+server/linux/data/

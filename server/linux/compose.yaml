@@ -1,0 +1,41 @@
+# Xenia Web Services for 007: Quantum of Solace's Xbox LIVE (docs/xbox-live-server.md).
+# Docker on Linux, WSL 2 (mirrored networking) or a NAS: `docker compose up -d` in this folder.
+# Not with Docker Desktop on Windows: it hides players' addresses from the server (use the Windows setup).
+#
+# The server itself isn't here: the backend downloads AdrianCassar's Xenia-WebServices (MIT) at the
+# version below and the title storage archive (the games' original Xbox LIVE files) the first time it
+# starts, builds the server (a few minutes) and keeps it in ./data/app. Later starts take about a minute.
+# TrueNAS: use the TrueNAS setup (truenas/xenia-ws.yaml) instead.
+services:
+  database:
+    image: mongo:8
+    restart: unless-stopped
+    volumes:
+      - ./data/mongo:/data/db
+
+  backend:
+    image: node:24
+    restart: unless-stopped
+    working_dir: /app
+    command:
+      - sh
+      - -c
+      - >-
+        if [ ! -d /app/src/.git ]; then git clone https://github.com/AdrianCassar/Xenia-WebServices /app/src; fi &&
+        cd /app/src && git fetch -q origin && git checkout -q f256139 &&
+        if [ ! -d src/xstorage/title/.git ]; then git clone --depth 1 https://github.com/AdrianCassar/TitleManagedStorageArchiveXbox360 src/xstorage/title; fi &&
+        npm ci && npm run build && node dist/main
+    environment:
+      API_PORT: "36000"
+      MONGO_URI: "mongodb://database:27017/"
+      # The API page at /api: set "false" before opening the server to the internet.
+      SWAGGER_API: "true"
+      # "true" only behind a proxy or tunnel (it then reads the forwarded address).
+      nginx: "false"
+      xstorage: "true"
+    ports:
+      - "36000:36000"
+    volumes:
+      - ./data/app:/app
+    depends_on:
+      - database

@@ -1,17 +1,17 @@
-# Xenia Web Services for 007: Quantum of Solace's Xbox LIVE (docs/xbox-live-server.md).
-# Docker on Linux, WSL 2 (mirrored networking) or a NAS: `docker compose up -d` in this folder.
-# Not with Docker Desktop on Windows: it hides players' addresses from the server (use windows\setup.bat).
+# Xenia Web Services for 007: Quantum of Solace's Xbox LIVE, as a TrueNAS app (TrueNAS 25.10, docs/xbox-live-server.md).
+# 1. Under your apps pool, add two datasets with the "Apps" preset: xenia-ws/app and xenia-ws/mongo.
+# 2. Replace <pool> below (twice) with that pool's name: the Datasets page shows each dataset's full path.
+# 3. Apps > Discover Apps > (three dots) > Install via YAML, name it xenia-ws, paste this whole file.
 #
-# The server itself isn't here: the backend downloads AdrianCassar's Xenia-WebServices (MIT) at the
-# version below and the title storage archive (the games' original Xbox LIVE files) the first time it
-# starts, builds the server (a few minutes) and keeps it in ./data/app. Later starts take about a minute.
-# TrueNAS: Apps > Discover Apps > Install via YAML, with the two ./data paths changed to datasets.
+# The server itself isn't here: the backend downloads AdrianCassar's Xenia-WebServices (MIT) at the version below and
+# the title storage archive (the games' original Xbox LIVE files) the first time it starts, builds the server (a few
+# minutes) and keeps it in the app dataset. Later starts take about a minute.
 services:
   database:
     image: mongo:8
     restart: unless-stopped
     volumes:
-      - ./data/mongo:/data/db
+      - /mnt/<pool>/xenia-ws/mongo:/data/db
 
   backend:
     image: node:24
@@ -36,6 +36,6 @@ services:
     ports:
       - "36000:36000"
     volumes:
-      - ./data/app:/app
+      - /mnt/<pool>/xenia-ws/app:/app
     depends_on:
       - database

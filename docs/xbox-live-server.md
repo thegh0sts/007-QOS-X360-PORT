@@ -25,10 +25,11 @@ The server only introduces players to each other. The matches themselves go dire
 
 ## Setup files
 
-The [server](../server) folder has ready-made setup files: `compose.yaml` for Docker (Linux, WSL 2 with mirrored
-networking, a NAS) and `windows\setup.bat` / `windows\start.bat` for Windows without Docker. They download the server
-at the version this port is tested with; the server itself isn't part of this project. The TrueNAS setup and the
-Windows scripts have been tested; Docker on Linux hasn't yet.
+The [server](../server) folder has ready-made setup files, also downloadable on their own from the releases page (the
+`-server` releases): `windows/` (`setup.bat`, then `start.bat`) for Windows without Docker, `truenas/` (`xenia-ws.yaml`,
+the app below) and `linux/` (`compose.yaml`) for Docker on Linux, WSL 2 with mirrored networking or another NAS. They
+download the server at the version this port is tested with; the server itself isn't part of this project. The TrueNAS
+setup and the Windows scripts have been tested; Docker on Linux hasn't yet.
 
 ## Setting it up on TrueNAS (25.10)
 
@@ -38,8 +39,9 @@ minute).
 
 1. **Datasets**: under the pool for apps, add two datasets with the **Apps** preset, for example `xenia-ws/app` (the
    server's code and build) and `xenia-ws/mongo` (the database).
-2. **The app**: Apps > Discover Apps > ⋮ > **Install via YAML**, named `xenia-ws`. Replace `<pool>` with the pool's
-   name (the Datasets page shows each dataset's full path):
+2. **The app**: Apps > Discover Apps > ⋮ > **Install via YAML**, named `xenia-ws`, with the YAML below (also
+   `server/truenas/xenia-ws.yaml`). Replace `<pool>` with the pool's name (the Datasets page shows each dataset's full
+   path):
 
 ```yaml
 services:
