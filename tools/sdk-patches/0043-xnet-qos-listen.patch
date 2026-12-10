@@ -1,0 +1,183 @@
+From: thegh0sts
+Subject: XNetQosListen, and QoS listen data through Xenia Web Services
+
+XNetQosListen succeeded nowhere: it returned ERROR_FUNCTION_FAILED, and Quantum of Solace's
+Xbox LIVE private match ended as soon as it was created ("Microsoft error 1627 when trying to
+listen for QoS queries for gameSession"). It now keeps each session key's listen data (enable,
+set data, disable / release). XNetQosLookup returns a target's listen data with its answer
+(XNET_XNQOSINFO_DATA_RECEIVED): from this process, or, for an Xbox LIVE session while signed in
+to a Xenia Web Services server, from the server, where the host's XNetQosListen posts it
+(title/<id>/sessions/<session>/qos, raw bytes, as xenia-canary's netplay fork does).
+net::HttpRequest takes the body's content type (JSON unless given; the QoS data goes as
+application/x-www-form-urlencoded, which the server keeps raw).
+
+diff --git a/include/rex/net_http.h b/include/rex/net_http.h
+index 383469c..69926a4 100644
+--- a/include/rex/net_http.h
++++ b/include/rex/net_http.h
+@@ -21,8 +21,10 @@ struct HttpResponse {
+ };
+ 
+ // method "GET" / "POST" / "DELETE"; url http:// or https://, with a port if not the default.
+-// A non-empty body is sent as application/json. Blocks until the answer or the timeout.
++// A non-empty body is sent as content_type (JSON unless given). Blocks until the answer or the
++// timeout.
+ HttpResponse HttpRequest(std::string_view method, std::string_view url, std::string_view body = {},
+-                         uint32_t timeout_ms = 5000);
++                         uint32_t timeout_ms = 5000,
++                         std::string_view content_type = "application/json");
+ 
+ }  // namespace rex::net
+diff --git a/src/kernel/xam/xam_net.cpp b/src/kernel/xam/xam_net.cpp
+index c6169fc..9e1cfc4 100644
+--- a/src/kernel/xam/xam_net.cpp
++++ b/src/kernel/xam/xam_net.cpp
+@@ -35,6 +35,9 @@
+ #include <rex/system/xsocket.h>
+ #include <rex/system/xthread.h>
+ #include <rex/system/xam/xlive_api.h>
++#include <fmt/format.h>
++#include <rex/net_http.h>
++#include <map>
+ #include <rex/system/xtypes.h>
+ 
+ #if REX_PLATFORM_WIN32
+@@ -749,6 +752,29 @@ u32 NetDll_XNetQosServiceLookup_entry(u32 caller, u32 flags, u32 event_handle, m
+   return 0;
+ }
+ 
++// QoS listen data per session key (XNKID): what a host answers QoS probes with (Quantum of
++// Solace's multiplayer: its game's details for the lobby list). Kept here for instances in this
++// process and, for an Xbox LIVE session while signed in to a Xenia Web Services server, posted to
++// it (title/<id>/sessions/<session>/qos, raw bytes, as xenia-canary's netplay fork does) for
++// other PCs. Failing XNetQosListen ended Quantum of Solace's Xbox LIVE private match at once
++// ("Microsoft error 1627 when trying to listen for QoS queries", user 10 Dec).
++std::mutex qos_listen_mutex;
++std::map<uint64_t, std::vector<uint8_t>> qos_listen_data;
++
++uint64_t XnkidKey(const void* xnkid) {
++  const auto* b = static_cast<const uint8_t*>(xnkid);
++  uint64_t k = 0;
++  for (int i = 0; i < 8; ++i) k = (k << 8) | b[i];
++  return k;
++}
++
++bool OnlinePeerKey(uint64_t key) { return (key >> 60) == 0x8; }
++
++std::string QosUrl(uint64_t key) {
++  return system::xlive::ServerAddress() +
++         fmt::format("title/{:08X}/sessions/{:016x}/qos", REX_KERNEL_STATE()->title_id(), key);
++}
++
+ // System link server lists ask for each server's ping with XNetQosLookup and only list a server once the
+ // answer comes back (007 multiplayer: the join list stayed empty while the stub left the result unset).
+ // Answered at once: every target complete and contacted, 1 ms, 100 Mbit/s, no listen data.
+@@ -765,9 +791,35 @@ u32 NetDll_XNetQosLookup_entry(u32 caller, u32 num_targets, u32 xnaddr_ptrs, u32
+     qos->count = count;
+     qos->count_pending = 0;
+     const uint16_t probes = uint16_t(num_probes ? num_probes : 1);
++    // Each target's listen data (its session key's): from this process, or for an Xbox LIVE
++    // session from the server.
++    std::vector<std::vector<uint8_t>> listen(count);
++    for (uint32_t i = 0; i < num_targets && xnkid_ptrs; ++i) {
++      const uint32_t id_ptr =
++          memory::load_and_swap<uint32_t>(REX_KERNEL_MEMORY()->TranslateVirtual(xnkid_ptrs + i * 4));
++      if (!id_ptr) continue;
++      const uint64_t key = XnkidKey(REX_KERNEL_MEMORY()->TranslateVirtual(id_ptr));
++      {
++        std::lock_guard<std::mutex> lock(qos_listen_mutex);
++        auto it = qos_listen_data.find(key);
++        if (it != qos_listen_data.end()) listen[i] = it->second;
++      }
++      if (listen[i].empty() && OnlinePeerKey(key) && system::xlive::Online()) {
++        const auto r = net::HttpRequest("GET", QosUrl(key), {}, 3000);
++        if (r.ok()) listen[i].assign(r.body.begin(), r.body.end());
++      }
++    }
+     for (uint32_t i = 0; i < count; ++i) {
+       auto& info = qos->info[i];
+       info.flags = 0x01 | 0x02;  // XNET_XNQOSINFO_COMPLETE | XNET_XNQOSINFO_TARGET_CONTACTED
++      if (!listen[i].empty()) {
++        const uint32_t n = uint32_t(std::min<size_t>(listen[i].size(), 0xFFFF));
++        const uint32_t at = REX_KERNEL_MEMORY()->SystemHeapAlloc(n);
++        std::memcpy(REX_KERNEL_MEMORY()->TranslateVirtual(at), listen[i].data(), n);
++        info.data_ptr = at;
++        info.data_len = uint16_t(n);
++        info.flags = info.flags | 0x08;  // XNET_XNQOSINFO_DATA_RECEIVED
++      }
+       info.probes_xmit = probes;
+       info.probes_recv = probes;
+       info.rtt_min_in_msecs = 1;
+@@ -798,7 +850,36 @@ u32 NetDll_XNetQosRelease_entry(u32 caller, ppc_ptr_t<XNQOS> qos) {
+ 
+ u32 NetDll_XNetQosListen_entry(u32 caller, mapped_void id, mapped_void data, u32 data_size, u32 r7,
+                                u32 flags) {
+-  return X_ERROR_FUNCTION_FAILED;
++  constexpr uint32_t kEnable = 0x01, kDisable = 0x02, kSetData = 0x04, kRelease = 0x10;
++  if (!id) return X_ERROR_INVALID_PARAMETER;
++  const uint64_t key = XnkidKey(id.host_address());
++  std::vector<uint8_t> bytes;
++  if ((flags & kSetData) && data && data_size) {
++    auto* d = static_cast<const uint8_t*>(data.host_address());
++    bytes.assign(d, d + std::min<uint32_t>(data_size, 0x10000));
++  }
++  {
++    std::lock_guard<std::mutex> lock(qos_listen_mutex);
++    if (flags & (kRelease | kDisable)) {
++      qos_listen_data.erase(key);
++    } else if (flags & kSetData) {
++      qos_listen_data[key] = bytes;
++    } else if (flags & kEnable) {
++      qos_listen_data.try_emplace(key);
++    }
++  }
++  if ((flags & kSetData) && !bytes.empty() && OnlinePeerKey(key) && system::xlive::Online()) {
++    const auto r = net::HttpRequest(
++        "POST", QosUrl(key), std::string_view(reinterpret_cast<const char*>(bytes.data()), bytes.size()),
++        3000, "application/x-www-form-urlencoded");
++    if (!r.ok()) {
++      REXLOG_WARN("xlive: QoS data for session {:016X}: {} {}", key, r.status, r.error);
++    }
++  }
++  if (netplay::Trace()) {
++    REXLOG_INFO("netplay: XNetQosListen {:016X} flags {:02X}, {} bytes", key, flags, bytes.size());
++  }
++  return 0;
+ }
+ 
+ u32 NetDll_inet_addr_entry(mapped_string addr_ptr) {
+diff --git a/src/system/net_http.cpp b/src/system/net_http.cpp
+index 9d33e5e..1b9ea2e 100644
+--- a/src/system/net_http.cpp
++++ b/src/system/net_http.cpp
+@@ -35,7 +35,7 @@ struct Handle {
+ }  // namespace
+ 
+ HttpResponse HttpRequest(std::string_view method, std::string_view url, std::string_view body,
+-                         uint32_t timeout_ms) {
++                         uint32_t timeout_ms, std::string_view content_type) {
+   HttpResponse r;
+   const std::wstring wurl = Widen(url);
+   URL_COMPONENTS parts = {};
+@@ -74,8 +74,9 @@ HttpResponse HttpRequest(std::string_view method, std::string_view url, std::str
+     r.error = ErrorText("WinHttpOpenRequest");
+     return r;
+   }
+-  const wchar_t* headers = L"Content-Type: application/json\r\nAccept: application/json\r\n";
+-  if (!WinHttpSendRequest(request.h, headers, DWORD(-1L), const_cast<char*>(body.data()),
++  const std::wstring headers =
++      L"Content-Type: " + Widen(content_type) + L"\r\nAccept: application/json\r\n";
++  if (!WinHttpSendRequest(request.h, headers.c_str(), DWORD(-1L), const_cast<char*>(body.data()),
+                           DWORD(body.size()), DWORD(body.size()), 0) ||
+       !WinHttpReceiveResponse(request.h, nullptr)) {
+     r.error = ErrorText("sending the request");
+@@ -106,7 +107,8 @@ HttpResponse HttpRequest(std::string_view method, std::string_view url, std::str
+ 
+ namespace rex::net {
+ 
+-HttpResponse HttpRequest(std::string_view, std::string_view, std::string_view, uint32_t) {
++HttpResponse HttpRequest(std::string_view, std::string_view, std::string_view, uint32_t,
++                         std::string_view) {
+   HttpResponse r;
+   r.error = "Xbox LIVE (Xenia Web Services) is Windows-only for now";
+   return r;

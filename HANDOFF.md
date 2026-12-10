@@ -1734,6 +1734,106 @@ column under Input (one compact box per device, row 3 of the left box: in the pa
 in box.right), its pairs in two columns (user 21:01; one at first). pad_settings / kbm_settings are now
 (settings, map box) pairs that _input_device_changed shows and hides together.
 
+**Xbox LIVE step (a) works; storage downloads (user, 10 Dec 19:18-19:40)**: server on the NAS (TrueNAS app "xenia-ws":
+node:24 cloning Xenia-WebServices f256139 and building it at start, mongo:8; datasets <pool>/xenia-ws/{app,mongo};
+YAML in the chat of 10 Dec). game_mp.log: "xlive: online as <gamertag> (<xuid>) from <LAN address>",
+Live_UserSignedInToLive. Then a crash after ~20 s (crash-10752, crash-23308: write to guest 0 in sub_8237CBE0 after
+"BaseHeap::Alloc failed to find contiguous range"): signed in, the game asks for its playlists and stats with
+XLIVEBASE 0x00050009 (XStorageDownloadToMemory), unimplemented, and asked again every frame (2,514 times: "Error
+getting playlists" / "Error getting stats"), leaking ~0xD000 of guest memory per try. SDK patch 0040 (own40, bundle
+qos19): 0x00050009 GETs <server>xstorage/title/<ID>/<file> (the server's TitleManagedStorageArchiveXbox360 copy:
+415607FF has playlists.info, clantags.csv, ffotd_mp-<language>.ff); per-user / clip files and missing ones answer
+X_ONLINE_E_STORAGE_FILE_NOT_FOUND as the overlapped's extended error (xlive::SetExtendedError, taken by
+XMsgStartIORequestEx). Log "xlive: storage <path>: ..." once per path. The server needs the archive in
+src/xstorage/title and xstorage "true" (YAML updated 10 Dec). If "stats" is a per-user file and the game still
+retries on not-found, look at what it does with the extended error (sub_8237CBE0's caller chain) next. Syntax-checked
+with clang in the cloud; not built.
+Server setup and the ways to let others use it (Tailscale; Cloudflare Tunnel / Funnel with nginx "true"; port
+forward + reverse proxy; the before-going-public list) are written up for players in docs/xbox-live-server.md (user,
+10 Dec 19:55), linked from docs/multiplayer.md.
+
+**Xbox LIVE step (c): sessions (user, 10 Dec 20:00; written, syntax-checked, not built)**: 0040 works (user 19:57:
+playlists.info 14662 bytes from the server, no retry loop, no crash; motd-mp-english.txt 204, mpdata per-user not
+found). Hosting a Live match worked locally but nothing was published, so a second copy saw no session. SDK patch 0041
+(own41, bundle qos20), xgi_app.cpp namespace live: Live = flags & (presence|stats|matchmaking|arbitration) and
+xlive::Online(). Host XSessionCreate: XNKID first byte 0x8_ (online peer), POST title/<id>/sessions {xuid, title,
+sessionId, flags, slots, hostAddress = whoami address, macAddress, port = 11000 + 16 * netplay slot}, then POST
+.../properties (base64 20-byte records as the server's Property.ts: ID LE at 0, type at 4, value BE at 12, strings with
+length at 12 and bytes from 20): recorded contexts (0xB0006) and properties (0xB0007), GAMER_HOSTNAME = gamertag,
+X_CONTEXT_GAME_TYPE 1 if no context (the server's search skips sessions without a context and a property). Modify ->
+.../modify, join/leave (local: our XUID) -> .../join, .../leave, delete (host) -> DELETE. Search (0xB0016, 0xB001C,
+0xB0065) -> POST .../search without filters (all open MATCHMAKING sessions but our own); SearchByID(s) (0xB001B,
+0xB0060) -> GET .../<id>. Results: header + 0x5C records, XNADDR = netplay::BuildXnAddr(host IP, slot from port),
+contexts / XUSER_PROPERTY (24 bytes) / strings placed in the rest of the results buffer. xlive_api: Online(), Xuid(),
+Mac(), Gamertag(). Test: two copies on one PC, both with the server set: host an Xbox LIVE match on one, search on the
+other; log lines "xlive: hosting session", "xlive: session search (query N): M found". If the game doesn't list or
+join: check which session messages it sends (REXKRNL_DEBUG lines need --log_level=debug) and whether the session has
+MATCHMAKING (server's search filter).
+
+**0041 test (user, 10 Dec 20:11-20:16)**: Host via the map-pick route created gameSession with flags 33 (decimal,
+0x21: host + peer network, System Link style, XNKID 0x02...): not Live, not published (on real Live too that kind is
+invite-only). Choosing Xbox LIVE: a session did appear on the server, then the game said it couldn't get the Xbox
+LIVE address information: XNetGetTitleXnAddr returned only STATIC | ETHERNET. SDK patch 0042 (own42, bundle qos21):
+signed in, it adds GATEWAY | DNS | ONLINE (0x20 | 0x40 | 0x80, as the fork) and writes the whoami address into
+inaOnline (bytes 4-7; ParseXnAddr still uses ina); XNetXnAddrToMachineId returns 0xFA00 + abEnet when signed in.
+Also in 0042 (user 20:19: a killed game's session stayed on the server): after registering, DELETE
+DeleteSessions/<player MAC> clears this player's leftover sessions (the server otherwise expires a session 1 h after
+its last update: SessionSchema updatedAt expires '1h').
+
+**Server setup files and their release (user, 10 Dec 20:22)**: server/ (compose.yaml for Docker/NAS/TrueNAS,
+windows/setup.bat + start.bat for Windows without Docker, README.md) downloads Xenia-WebServices f256139 and
+TitleManagedStorageArchiveXbox360 at first run; neither is in the repo (MIT code we'd have to maintain; the archive is
+game data). docs/xbox-live-server.md points at it. Plan: once Live sessions work, release them together with the
+SDK patches 0040-0042 and these files under a separate tag that doesn't start with v (e.g. live-server-1: the v*
+workflows don't run), its release holding a zip of server/.
+
+**0042 test (user, 10 Dec 20:25)**: the Xbox LIVE menu works (party sessions hosted on the server: flags 0x29 party,
+0x223 party presence). Private match: gameSession flags 0x27 hosted and published, then "ERROR: Microsoft error 1627
+when trying to listen for QoS queries for gameSession" and the match ended: XNetQosListen was a stub returning
+ERROR_FUNCTION_FAILED. SDK patch 0043 (own43, bundle qos22): XNetQosListen keeps listen data per XNKID (enable / set
+data / disable / release) and, for an online-peer key while signed in, POSTs it raw to .../sessions/<id>/qos
+(content type application/x-www-form-urlencoded so the server's rawBody has it; net::HttpRequest got a content_type
+argument). XNetQosLookup attaches each target's listen data (local map, else GET .../qos) with DATA_RECEIVED (0x08).
+The user pointed at the server's own patch for 007 (patches/415607FF - Quantum of Solace.patch.toml, "Enable QoS
+Systemlink", host only): nops the bne at 0x8228FA5C / 0x8228FA68 in sub_8228F950 (see 25 Nov notes above). Not
+applied: our System Link works on one PC without it; apply as a hook if a two-PC System Link host never answers
+"getinfo".
+
+**0043 test (user, 10 Dec 20:34-20:37)**: private match created and played; after it the sessions stayed listed on
+the server. Cause: XamSessionCreateHandle gave every session handle 0xCAFEDEAD and XamSessionRefObjByHandle object
+0xDEADF00D, so 0041's map (by object) held one entry: party (0x29), party presence (0x223) and game (0x27) sessions
+overwrote each other; the party presence session's leave/delete at 20:34:50 "closed" the game session's ID, the
+party sessions were never deleted. SDK patch 0044 (own44, bundle qos23): a handle per session (0xCAFE0001 up) and an
+object per handle (0x40 zeroed bytes from SystemHeapAlloc). Next: check each session is deleted when its delete comes
+(the log's "xlive: session ... closed" per session), and what the game deletes when a match ends vs when leaving the
+lobby.
+Killing the game left its session on the server (sessions expire 1 h after their last update, SessionSchema): 0042
+also sends DELETE DeleteSessions/<MAC> at sign-in (xnet.controller: the sessions of that IP + MAC). Tag own43, bundle
+qos22 (0042 changed after own42 was handed out).
+
+**Find Game test (user, 10 Dec 20:58-21:00, two players on one PC, 0044 in)**: both in Find Game, no lobby for either;
+Player2's log: XSessionSearchEx (query 7, playlist 6) -> 0 found, again every frame (7,000+ times). The game's logic
+(default_mp.xex): search results 0x822e6da8 -> after its two search passes (0x822e45c0) it hosts its own lobby only if
+0x821d23c8 says so, which needs 0x822df2b8: NAT type (0x8254c204) not strict, a service QoS lookup started (byte
+0x84e8bcd5) and its measured upload rate (0x84e8c2e8 = XNQOSINFO.dwUpBitsPerSec of XNetQosServiceLookup's answer,
+logged "Our upload bandwidth is approximately %i bytes per second") >= 128000/192000/256000/384000 bit/s for 1-4/5-6/
+7-8/more players (0x8225fe48). Otherwise it starts the search over (0x822e6308). Our XNetQosServiceLookup answered
+count 0, the game kept waiting for it, and nobody ever hosted. SDK patch 0045 (own45, bundle qos24): one complete entry,
+20 ms, 10 Mbit/s up, 50 down. Expect "Our upload bandwidth is approximately 1250000 bytes per second" in the log, then
+the first player in Find Game hosting a lobby (0 found, then XSessionCreate gameSession with public slots) and the
+second finding it.
+**0045 test (21:10-21:13)**: 0045 was in the build (its constants are in rexruntimerd.dll) but no "upload bandwidth"
+line: the game only starts that QoS lookup (0x822df410) from its notification loop (0x822e0628, XNotifyGetNext) on
+XN_LIVE_CONNECTIONCHANGED (0x02000001) with XONLINE_S_LOGON_CONNECTION_ESTABLISHED (0x001510F0), where it also reads
+the NAT type (strict = 3 ends with an error). The SDK never sent that notification. SDK patch 0046 (own46, bundle
+qos25): KernelState::NotifyLiveConnected, called by xlive::Connect once online; broadcast once and given to each
+listener made later.
+**0046 test (user, 10 Dec 21:20-21:33): Find Game works over Xenia Web Services.** Player 1 hosted a lobby, Player 2
+(second instance, same PC) matched into it, and a full game was played. The archive's playlists.info needs 4+ players
+(Teamwork 6); for the two-player test party_minplayers / scr_vs_minplayers were set to 2 in the server's copy
+(src/src/xstorage/title/415607FF/playlists.info on the NAS, backup .orig) - test only, not for the guide. A second
+instance on one PC needs --background_mute=false to keep its sound while the other window has the focus.
+
 ## Resume here
 
 - **Display mode selector (7 Dec, user, from Wanted's launcher):** Display > Window's Fullscreen switch is now one

@@ -1,0 +1,87 @@
+From: thegh0sts
+Subject: Tell the title when it is connected to Xbox LIVE
+
+Signing in to a Xenia Web Services server never sent XN_LIVE_CONNECTIONCHANGED. Quantum of
+Solace starts its service QoS probe (patch 0045 answers it) and reads its NAT type only when that
+notification says XONLINE_S_LOGON_CONNECTION_ESTABLISHED; without it the game never knew its
+upload bandwidth, so Find Game never hosted a lobby of its own. The kernel state now broadcasts it
+once the player is online, and gives it to every notification listener created after that.
+
+diff --git a/include/rex/system/kernel_state.h b/include/rex/system/kernel_state.h
+index 9656dbd..16c5929 100644
+--- a/include/rex/system/kernel_state.h
++++ b/include/rex/system/kernel_state.h
+@@ -299,6 +299,9 @@ class KernelState {
+   const char* GetOrCreateFiberName(uint32_t guest_addr, const char* thread_name);
+ 
+   void RegisterNotifyListener(XNotifyListener* listener);
++  // Signed in to an Xbox LIVE server (system::xlive): tells every listener, and each one made
++  // later, XN_LIVE_CONNECTIONCHANGED with XONLINE_S_LOGON_CONNECTION_ESTABLISHED.
++  void NotifyLiveConnected();
+   void UnregisterNotifyListener(XNotifyListener* listener);
+   void BroadcastNotification(XNotificationID id, uint32_t data);
+ 
+@@ -374,6 +377,7 @@ class KernelState {
+   std::unordered_map<uint32_t, XThread*> threads_by_id_;
+   std::vector<object_ref<XNotifyListener>> notify_listeners_;
+   bool has_notified_startup_ = false;
++  bool live_connected_ = false;
+ 
+   // Protected by global_critical_region_.
+   std::unordered_map<uint32_t, FiberInfo> fiber_map_;
+diff --git a/src/system/kernel_state.cpp b/src/system/kernel_state.cpp
+index a897216..4850090 100644
+--- a/src/system/kernel_state.cpp
++++ b/src/system/kernel_state.cpp
+@@ -1084,6 +1084,12 @@ object_ref<XThread> KernelState::GetThreadByID(uint32_t thread_id) {
+   return retain_object(thread);
+ }
+ 
++// XN_LIVE_CONNECTIONCHANGED and XONLINE_S_LOGON_CONNECTION_ESTABLISHED. Quantum of Solace starts
++// its Xbox LIVE service QoS probe (upload bandwidth, needed before Find Game will host a lobby)
++// and reads the NAT type when it gets this.
++constexpr XNotificationID kXNotificationLiveConnectionChanged = XNotificationID(0x02000001);
++constexpr uint32_t kLogonConnectionEstablished = 0x001510F0;
++
+ void KernelState::RegisterNotifyListener(XNotifyListener* listener) {
+   auto global_lock = global_critical_region_.Acquire();
+   notify_listeners_.push_back(retain_object(listener));
+@@ -1106,6 +1112,18 @@ void KernelState::RegisterNotifyListener(XNotifyListener* listener) {
+     listener->EnqueueNotification(0x00000013, 0);
+     listener->EnqueueNotification(0x00000013, 0);
+   }
++  if (live_connected_) {
++    listener->EnqueueNotification(kXNotificationLiveConnectionChanged, kLogonConnectionEstablished);
++  }
++}
++
++void KernelState::NotifyLiveConnected() {
++  {
++    auto global_lock = global_critical_region_.Acquire();
++    if (live_connected_) return;
++    live_connected_ = true;
++  }
++  BroadcastNotification(kXNotificationLiveConnectionChanged, kLogonConnectionEstablished);
+ }
+ 
+ xam::UserProfile* KernelState::user_profile(uint32_t user_index) const {
+diff --git a/src/system/xam/xlive_api.cpp b/src/system/xam/xlive_api.cpp
+index 7b56c8b..aab7e50 100644
+--- a/src/system/xam/xlive_api.cpp
++++ b/src/system/xam/xlive_api.cpp
+@@ -17,6 +17,7 @@
+ #include <rex/cvar.h>
+ #include <rex/logging.h>
+ #include <rex/net_http.h>
++#include <rex/system/kernel_state.h>
+ #include <rex/system/xam/xlive_api.h>
+ 
+ REXCVAR_DEFINE_STRING(live_server, "", "Network",
+@@ -117,6 +118,7 @@ void Connect(uint64_t xuid, std::string gamertag) {
+   }
+   REXLOG_INFO("xlive: online as {} ({:016X}) from {}", gamertag, xuid, address);
+   SetState(State::kOnline);
++  if (auto* kernel_state = REX_KERNEL_STATE()) kernel_state->NotifyLiveConnected();
+ }
+ 
+ }  // namespace

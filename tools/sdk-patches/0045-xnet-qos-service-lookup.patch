@@ -1,0 +1,41 @@
+From: thegh0sts
+Subject: Answer XNetQosServiceLookup with a finished probe
+
+XNetQosServiceLookup gave back an XNQOS with no entries, so a title waiting for its service
+probe never got one. Quantum of Solace reads its upload bandwidth from that probe and, when Find
+Game finds no lobby, only hosts one of its own if the rate is high enough for the playlist; with
+no answer it searched again every frame and nobody ever hosted. The lookup now answers with one
+complete entry: 20 ms, 10 Mbit/s up, 50 Mbit/s down.
+
+diff --git a/src/kernel/xam/xam_net.cpp b/src/kernel/xam/xam_net.cpp
+index 9e1cfc4..1bf35a6 100644
+--- a/src/kernel/xam/xam_net.cpp
++++ b/src/kernel/xam/xam_net.cpp
+@@ -737,11 +737,25 @@ u32 NetDll_XNetDnsRelease_entry(u32 caller, ppc_ptr_t<XNDNS> dns) {
+ }
+ 
+ u32 NetDll_XNetQosServiceLookup_entry(u32 caller, u32 flags, u32 event_handle, mapped_u32 pqos) {
+-  // Set pqos as some games will try accessing it despite non-successful result
++  // Answer with one finished probe of the Xbox LIVE service and a fast link. Games read their
++  // upload bandwidth from it: Quantum of Solace's Find Game only hosts a lobby of its own when
++  // nothing is found if the measured upload rate is at least 128-384 kbit/s for the playlist's
++  // size, and with no answer (count 0, as before) it searched again every frame and never hosted
++  // (user 10 Dec: two players in Find Game, neither got a lobby).
+   if (pqos) {
+     auto qos_guest = REX_KERNEL_MEMORY()->SystemHeapAlloc(sizeof(XNQOS));
+     auto qos = REX_KERNEL_MEMORY()->TranslateVirtual<XNQOS*>(qos_guest);
+-    qos->count = qos->count_pending = 0;
++    std::memset(qos, 0, sizeof(XNQOS));
++    qos->count = 1;
++    qos->count_pending = 0;
++    auto& info = qos->info[0];
++    info.flags = 0x01 | 0x02;  // XNET_XNQOSINFO_COMPLETE | XNET_XNQOSINFO_TARGET_CONTACTED
++    info.probes_xmit = 4;
++    info.probes_recv = 4;
++    info.rtt_min_in_msecs = 20;
++    info.rtt_med_in_msecs = 20;
++    info.up_bits_per_sec = 10000000;
++    info.down_bits_per_sec = 50000000;
+     *pqos = qos_guest;
+   }
+   if (event_handle) {

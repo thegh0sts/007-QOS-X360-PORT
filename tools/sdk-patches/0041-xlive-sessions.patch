@@ -1,0 +1,671 @@
+From: thegh0sts
+Subject: Xbox LIVE through Xenia Web Services, step 2: sessions
+
+With the profile signed in to the server (patch 0039), a session with Live features (presence,
+stats, matchmaking, arbitration) goes through the server, using the API of xenia-canary's netplay
+fork (BSD) and AdrianCassar's Xenia Web Services:
+- XSessionCreate (host): an online-peer XNKID; POST title/<id>/sessions (XUID, flags, slots, the
+  address the server saw, the player's MAC, and the host's UDP port for guest port 1000, which
+  gives its netplay slot), then POST .../properties with the contexts and properties the game
+  set (XGIUserSetContextEx / XGIUserSetPropertyEx, now recorded) and the host's gamertag
+  (X_PROPERTY_GAMER_HOSTNAME). The server lists only sessions with a context: a standard game
+  type is sent when the game set none.
+- XSessionModify, join (local and remote), leave and delete: POST .../modify, .../join,
+  .../leave, DELETE.
+- XSessionSearch, SearchEx, SearchWeighted: POST .../search (no filters: every open matchmaking
+  session of the title but the searcher's own); SearchByID / SearchByIds: GET .../<session>.
+  Each result gets the host's XNADDR as the netplay layer builds it for System Link (IP and
+  slot), so joining connects over the same UDP transport, and its contexts and properties
+  (GET .../properties) in the rest of the game's results buffer.
+Without the server, everything stays as before (System Link). Logged: "xlive: hosting session",
+"xlive: in session", "xlive: session search (query N): M found", "xlive: session ... closed",
+failed requests.
+
+diff --git a/include/rex/kernel/xam/apps/xgi_app.h b/include/rex/kernel/xam/apps/xgi_app.h
+index c78b415..9b8136d 100644
+--- a/include/rex/kernel/xam/apps/xgi_app.h
++++ b/include/rex/kernel/xam/apps/xgi_app.h
+@@ -25,6 +25,15 @@ class XgiApp : public system::xam::App {
+ 
+   X_HRESULT DispatchMessageSync(uint32_t message, uint32_t buffer_ptr,
+                                 uint32_t buffer_length) override;
++
++ private:
++  // Xbox LIVE sessions through Xenia Web Services (xgi_app.cpp, namespace live).
++  void LiveMembers(uint32_t session_ptr, const char* action, uint32_t count, uint32_t xuids_ptr,
++                   uint32_t private_ptr);
++  X_HRESULT LiveSearch(uint32_t proc_index, uint32_t num_results, uint32_t num_users,
++                       uint32_t results_size, uint32_t results_ptr);
++  X_HRESULT LiveSearchByIds(uint32_t count, uint32_t ids_ptr, uint32_t results_size,
++                            uint32_t results_ptr);
+ };
+ 
+ }  // namespace apps
+diff --git a/include/rex/system/xam/xlive_api.h b/include/rex/system/xam/xlive_api.h
+index b36409b..b085dc4 100644
+--- a/include/rex/system/xam/xlive_api.h
++++ b/include/rex/system/xam/xlive_api.h
+@@ -28,6 +28,12 @@ State GetState();
+ std::string OnlineAddress();
+ // The server's base address, ending in '/'.
+ std::string ServerAddress();
++// Signed in to the server (State::kOnline).
++bool Online();
++// The registered player, once online: XUID, MAC (48 bits) and gamertag.
++uint64_t Xuid();
++uint64_t Mac();
++std::string Gamertag();
+ // The extended error (XGetOverlappedExtendedError) of the XLIVEBASE request this thread is
+ // handling: set by the handler, taken by XMsgStartIORequestEx when it completes the overlapped.
+ void SetExtendedError(uint32_t error);
+diff --git a/src/kernel/xam/apps/xgi_app.cpp b/src/kernel/xam/apps/xgi_app.cpp
+index fcdd70d..3f13516 100644
+--- a/src/kernel/xam/apps/xgi_app.cpp
++++ b/src/kernel/xam/apps/xgi_app.cpp
+@@ -11,8 +11,21 @@
+ 
+ #include <rex/kernel/xam/apps/xgi_app.h>
+ #include <rex/logging.h>
++#include <rex/net_http.h>
++#include <rex/system/xam/xlive_api.h>
+ #include <rex/thread.h>
+ 
++#include <fmt/format.h>
++
++#include <algorithm>
++#include <cstdlib>
++#include <cstring>
++#include <map>
++#include <mutex>
++#include <string>
++#include <unordered_map>
++#include <vector>
++
+ namespace rex {
+ namespace kernel {
+ namespace xam {
+@@ -23,6 +36,303 @@ using namespace rex::system;
+ 
+ XgiApp::XgiApp(KernelState* kernel_state) : App(kernel_state, 0xFB) {}
+ 
++// Xbox LIVE sessions through Xenia Web Services (step 2: SDK patch 0041). With the profile
++// signed in to the server (xlive_api.h), a session with Live features (presence, stats,
++// matchmaking, arbitration) is published there: the host's XSessionCreate posts it with its
++// contexts and properties (what XGIUserSetContextEx / XGIUserSetPropertyEx set), modify, join,
++// leave and delete follow it, and XSessionSearch / SearchEx / SearchWeighted / SearchByID(s)
++// answer from the server's list. The host's address in a result is the XNADDR the netplay
++// layer uses for System Link (the host's IP and netplay slot, BuildXnAddr), so joining connects
++// over the same UDP transport. The server's API is xenia-canary's netplay fork's (BSD); its
++// search is run without filters (every open matchmaking session of the title; the game picks).
++namespace live {
++
++constexpr uint32_t kLiveFlags = 0x02 | 0x04 | 0x08 | 0x10;  // presence stats matchmaking arbitration
++// The host's real UDP port for guest port 1000 (VDP) in the session's "port": gives its slot.
++constexpr uint32_t kPortBase = 11000, kSlotStride = 16;
++
++struct Session {
++  uint64_t id = 0;
++  uint32_t flags = 0;
++  bool host = false;
++};
++
++std::mutex mutex;
++std::unordered_map<uint32_t, Session> sessions;           // guest session object -> session
++std::map<uint32_t, uint32_t> contexts;                    // context ID -> value
++std::map<uint32_t, std::vector<uint8_t>> properties;      // property ID -> data (guest order)
++
++bool Use(uint32_t flags) { return (flags & kLiveFlags) && system::xlive::Online(); }
++
++std::string Base64(const std::vector<uint8_t>& in) {
++  static const char* t = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
++  std::string out;
++  for (size_t i = 0; i < in.size(); i += 3) {
++    uint32_t v = uint32_t(in[i]) << 16;
++    if (i + 1 < in.size()) v |= uint32_t(in[i + 1]) << 8;
++    if (i + 2 < in.size()) v |= in[i + 2];
++    out += t[(v >> 18) & 63];
++    out += t[(v >> 12) & 63];
++    out += i + 1 < in.size() ? t[(v >> 6) & 63] : '=';
++    out += i + 2 < in.size() ? t[v & 63] : '=';
++  }
++  return out;
++}
++
++std::vector<uint8_t> Unbase64(const std::string& in) {
++  std::vector<uint8_t> out;
++  uint32_t v = 0;
++  int bits = 0;
++  for (char c : in) {
++    int d = c >= 'A' && c <= 'Z' ? c - 'A'
++            : c >= 'a' && c <= 'z' ? c - 'a' + 26
++            : c >= '0' && c <= '9' ? c - '0' + 52
++            : c == '+' ? 62 : c == '/' ? 63 : -1;
++    if (d < 0) continue;
++    v = (v << 6) | uint32_t(d);
++    bits += 6;
++    if (bits >= 8) {
++      bits -= 8;
++      out.push_back(uint8_t(v >> bits));
++    }
++  }
++  return out;
++}
++
++// The server's property format (Property.ts): 20 bytes, ID little-endian at 0, data type at 4,
++// the value big-endian at 12; strings and blobs: their length at 12 and the bytes from 20.
++std::string EncodeProperty(uint32_t id, uint8_t type, const std::vector<uint8_t>& data) {
++  const bool extra = type == 4 || type == 6;  // WSTRING, BINARY
++  std::vector<uint8_t> b(20 + (extra ? data.size() : 0), 0);
++  b[0] = uint8_t(id);
++  b[1] = uint8_t(id >> 8);
++  b[2] = uint8_t(id >> 16);
++  b[3] = uint8_t(id >> 24);
++  b[4] = type;
++  if (extra) {
++    const uint32_t n = uint32_t(data.size());
++    b[12] = uint8_t(n >> 24);
++    b[13] = uint8_t(n >> 16);
++    b[14] = uint8_t(n >> 8);
++    b[15] = uint8_t(n);
++    std::copy(data.begin(), data.end(), b.begin() + 20);
++  } else {
++    std::copy_n(data.begin(), std::min<size_t>(data.size(), 8), b.begin() + 12);
++  }
++  return "\"" + Base64(b) + "\"";
++}
++
++// A flat JSON object's values by key (numbers and strings, as text): enough for the server's
++// session objects. The array form gives one map per object.
++std::vector<std::map<std::string, std::string>> ParseObjects(const std::string& body) {
++  std::vector<std::map<std::string, std::string>> out;
++  size_t i = 0;
++  while ((i = body.find('{', i)) != std::string::npos) {
++    std::map<std::string, std::string> obj;
++    ++i;
++    while (i < body.size() && body[i] != '}') {
++      const size_t k0 = body.find('"', i);
++      if (k0 == std::string::npos) return out;
++      const size_t k1 = body.find('"', k0 + 1);
++      const size_t colon = body.find(':', k1);
++      if (k1 == std::string::npos || colon == std::string::npos) return out;
++      size_t v0 = colon + 1;
++      while (v0 < body.size() && body[v0] == ' ') ++v0;
++      size_t v1;
++      std::string value;
++      if (body[v0] == '"') {
++        v1 = body.find('"', v0 + 1);
++        value = body.substr(v0 + 1, v1 - v0 - 1);
++        ++v1;
++      } else if (body[v0] == '[' || body[v0] == '{') {  // skipped
++        int depth = 0;
++        for (v1 = v0; v1 < body.size(); ++v1) {
++          if (body[v1] == '[' || body[v1] == '{') ++depth;
++          if ((body[v1] == ']' || body[v1] == '}') && --depth == 0) break;
++        }
++        ++v1;
++      } else {
++        v1 = body.find_first_of(",}", v0);
++        value = body.substr(v0, v1 - v0);
++      }
++      obj[body.substr(k0 + 1, k1 - k0 - 1)] = value;
++      i = body.find_first_of(",}", v1);
++      if (i == std::string::npos) return out;
++      if (body[i] == ',') ++i;
++    }
++    out.push_back(std::move(obj));
++  }
++  return out;
++}
++
++uint32_t Number(const std::map<std::string, std::string>& o, const char* key) {
++  auto it = o.find(key);
++  return it == o.end() ? 0 : uint32_t(std::strtoul(it->second.c_str(), nullptr, 10));
++}
++
++uint32_t ParseIp(const std::string& s) {
++  uint32_t ip = 0, part = 0, parts = 0;
++  for (char c : s) {
++    if (c == '.') {
++      ip = (ip << 8) | (part & 0xFF);
++      part = 0;
++      ++parts;
++    } else if (c >= '0' && c <= '9') {
++      part = part * 10 + uint32_t(c - '0');
++    } else {
++      return 0;
++    }
++  }
++  return parts == 3 ? (ip << 8) | (part & 0xFF) : 0;
++}
++
++std::string Url(uint32_t title, const std::string& path) {
++  return system::xlive::ServerAddress() + fmt::format("title/{:08X}/sessions{}", title, path);
++}
++
++net::HttpResponse Request(const char* method, const std::string& url, const std::string& body = {}) {
++  auto r = net::HttpRequest(method, url, body, 3000);
++  if (!r.ok()) {
++    REXLOG_WARN("xlive: {} {}: {} {} {}", method, url, r.status, r.error, r.body.substr(0, 200));
++  }
++  return r;
++}
++
++uint64_t Id(const uint8_t* xnkid) {
++  uint64_t id = 0;
++  for (int i = 0; i < 8; ++i) id = (id << 8) | xnkid[i];
++  return id;
++}
++
++void PostProperties(uint32_t title, uint64_t id) {
++  std::string list;
++  bool have_hostname = false, have_context = false;
++  {
++    std::lock_guard lock(mutex);
++    have_context = !contexts.empty();
++    for (auto& [cid, value] : contexts) {
++      const std::vector<uint8_t> v = {uint8_t(value >> 24), uint8_t(value >> 16), uint8_t(value >> 8),
++                                      uint8_t(value)};
++      list += (list.empty() ? "" : ",") + EncodeProperty(cid, 0, v);
++    }
++    for (auto& [pid, data] : properties) {
++      const uint8_t type = uint8_t(pid >> 28);
++      if (type == 0 || type == 0xF) continue;
++      list += (list.empty() ? "" : ",") + EncodeProperty(pid, type, data);
++      have_hostname |= pid == 0x40008109;
++    }
++  }
++  // The server lists only sessions with a context and a property: a game type (standard) if the
++  // game set no context.
++  if (!have_context) {
++    list += (list.empty() ? "" : ",") + EncodeProperty(0x800A, 0, {0, 0, 0, 1});  // X_CONTEXT_GAME_TYPE
++  }
++  if (!have_hostname) {  // X_PROPERTY_GAMER_HOSTNAME: the host's gamertag
++    std::vector<uint8_t> name;
++    for (char c : system::xlive::Gamertag()) {
++      name.push_back(0);
++      name.push_back(uint8_t(c));
++    }
++    name.push_back(0);
++    name.push_back(0);
++    list += "," + EncodeProperty(0x40008109, 4, name);
++  }
++  Request("POST", Url(title, fmt::format("/{:016x}/properties", id)), "{\"properties\":[" + list + "]}");
++}
++
++// One search result per server session, written after the header; contexts, properties and
++// strings go in the rest of the game's buffer while it has room.
++uint32_t WriteResults(memory::Memory* mem, uint32_t title,
++                      const std::vector<std::map<std::string, std::string>>& found, uint32_t max_results,
++                      uint32_t buffer_size, uint32_t buffer_ptr) {
++  if (!buffer_ptr || buffer_size < 8) return 0x8007007A;  // ERROR_INSUFFICIENT_BUFFER
++  auto* header = mem->TranslateVirtual<uint8_t*>(buffer_ptr);
++  std::memset(header, 0, buffer_size);
++  uint32_t n = std::min<uint32_t>(uint32_t(found.size()), max_results ? max_results : 1000);
++  n = std::min<uint32_t>(n, (buffer_size - 8) / 0x5C);
++  memory::store_and_swap<uint32_t>(header + 0, n);
++  memory::store_and_swap<uint32_t>(header + 4, n ? buffer_ptr + 8 : 0);
++  uint32_t next = buffer_ptr + 8 + n * 0x5C;
++  const uint32_t end = buffer_ptr + buffer_size;
++  auto take = [&](uint32_t size) -> uint32_t {
++    size = (size + 7) & ~7u;
++    if (next + size > end) return 0;
++    const uint32_t at = next;
++    next += size;
++    return at;
++  };
++  for (uint32_t i = 0; i < n; ++i) {
++    const auto& s = found[i];
++    auto* r = header + 8 + i * 0x5C;
++    const uint64_t id = std::strtoull(s.count("id") ? s.at("id").c_str() : "0", nullptr, 16);
++    for (int b = 0; b < 8; ++b) r[b] = uint8_t(id >> (56 - 8 * b));
++    const uint32_t port = Number(s, "port");
++    const uint32_t slot = port >= kPortBase && port < kPortBase + kSlotStride * netplay::kMaxSlots &&
++                                  (port - kPortBase) % kSlotStride == 0
++                              ? (port - kPortBase) / kSlotStride
++                              : 0;
++    netplay::BuildXnAddr(ParseIp(s.count("hostAddress") ? s.at("hostAddress") : ""), slot, r + 8);
++    netplay::RandomBytes(r + 44, 16);  // key exchange key
++    memory::store_and_swap<uint32_t>(r + 60, Number(s, "openPublicSlotsCount"));
++    memory::store_and_swap<uint32_t>(r + 64, Number(s, "openPrivateSlotsCount"));
++    memory::store_and_swap<uint32_t>(r + 68, Number(s, "filledPublicSlotsCount"));
++    memory::store_and_swap<uint32_t>(r + 72, Number(s, "filledPrivateSlotsCount"));
++    // Its contexts and properties, as the host posted them.
++    const auto answer = Request("GET", Url(title, fmt::format("/{:016x}/properties", id)));
++    std::vector<std::vector<uint8_t>> ctx, props;
++    if (answer.ok()) {
++      size_t p = answer.body.find('[');
++      while (p != std::string::npos) {
++        const size_t q0 = answer.body.find('"', p + 1);
++        if (q0 == std::string::npos) break;
++        const size_t q1 = answer.body.find('"', q0 + 1);
++        if (q1 == std::string::npos) break;
++        auto raw = Unbase64(answer.body.substr(q0 + 1, q1 - q0 - 1));
++        if (raw.size() >= 20) (raw[4] == 0 ? ctx : props).push_back(std::move(raw));
++        p = q1 + 1;
++      }
++    }
++    if (const uint32_t at = ctx.empty() ? 0 : take(uint32_t(ctx.size()) * 8)) {
++      auto* c = mem->TranslateVirtual<uint8_t*>(at);
++      for (size_t k = 0; k < ctx.size(); ++k) {
++        const uint32_t cid = ctx[k][0] | ctx[k][1] << 8 | ctx[k][2] << 16 | uint32_t(ctx[k][3]) << 24;
++        memory::store_and_swap<uint32_t>(c + k * 8, cid);
++        std::memcpy(c + k * 8 + 4, ctx[k].data() + 12, 4);
++      }
++      memory::store_and_swap<uint32_t>(r + 80, uint32_t(ctx.size()));  // contexts count
++      memory::store_and_swap<uint32_t>(r + 88, at);                     // contexts pointer
++    }
++    // XUSER_PROPERTY: ID, padding, XUSER_DATA {type, padding, value or {size, pointer}}.
++    if (const uint32_t at = props.empty() ? 0 : take(uint32_t(props.size()) * 24)) {
++      auto* pr = mem->TranslateVirtual<uint8_t*>(at);
++      uint32_t written = 0;
++      for (auto& raw : props) {
++        auto* x = pr + written * 24;
++        const uint32_t pid = raw[0] | raw[1] << 8 | raw[2] << 16 | uint32_t(raw[3]) << 24;
++        memory::store_and_swap<uint32_t>(x, pid);
++        x[8] = raw[4];
++        if (raw[4] == 4 || raw[4] == 6) {
++          const uint32_t size = uint32_t(raw.size() - 20);
++          const uint32_t data = take(size);
++          if (!data) continue;
++          std::memcpy(mem->TranslateVirtual<uint8_t*>(data), raw.data() + 20, size);
++          memory::store_and_swap<uint32_t>(x + 16, size);
++          memory::store_and_swap<uint32_t>(x + 20, data);
++        } else {
++          std::memcpy(x + 16, raw.data() + 12, 8);
++        }
++        ++written;
++      }
++      memory::store_and_swap<uint32_t>(r + 76, written);  // properties count
++      memory::store_and_swap<uint32_t>(r + 84, at);       // properties pointer
++    }
++  }
++  return X_E_SUCCESS;
++}
++
++}  // namespace live
++
++
+ // http://mb.mirage.org/bugzilla/xliveless/main.c
+ 
+ X_HRESULT XgiApp::DispatchMessageSync(uint32_t message, uint32_t buffer_ptr,
+@@ -42,6 +352,10 @@ X_HRESULT XgiApp::DispatchMessageSync(uint32_t message, uint32_t buffer_ptr,
+       uint32_t context_value = memory::load_and_swap<uint32_t>(buffer + 20);
+       REXKRNL_DEBUG("XGIUserSetContextEx({:08X}, {:08X}, {:08X})", user_index, context_id,
+                     context_value);
++      {
++        std::lock_guard lock(live::mutex);
++        live::contexts[context_id] = context_value;  // posted with a Live session
++      }
+       return X_E_SUCCESS;
+     }
+     case 0x000B0007: {
+@@ -51,6 +365,11 @@ X_HRESULT XgiApp::DispatchMessageSync(uint32_t message, uint32_t buffer_ptr,
+       uint32_t value_ptr = memory::load_and_swap<uint32_t>(buffer + 24);
+       REXKRNL_DEBUG("XGIUserSetPropertyEx({:08X}, {:08X}, {}, {:08X})", user_index, property_id,
+                     value_size, value_ptr);
++      if (value_ptr && value_size && value_size <= 1024) {
++        auto* v = memory_->TranslateVirtual<uint8_t*>(value_ptr);
++        std::lock_guard lock(live::mutex);
++        live::properties[property_id].assign(v, v + value_size);  // posted with a Live session
++      }
+       return X_E_SUCCESS;
+     }
+     case 0x000B0008: {
+@@ -118,13 +437,41 @@ X_HRESULT XgiApp::DispatchMessageSync(uint32_t message, uint32_t buffer_ptr,
+       // (8 + 36 + 16 bytes) in its system link beacon. A joining title passes the host's
+       // info in, so leave it alone then.
+       constexpr uint32_t kCreateHost = 0x1;
++      const bool live_session = live::Use(flags);
+       if ((flags & kCreateHost) && session_info_ptr) {
+         auto* info = memory_->TranslateVirtual<uint8_t*>(session_info_ptr);
+         netplay::RandomBytes(info, 8);
+         info[0] &= 0x0F;  // system link XNKID
++        if (live_session) info[0] |= 0x80;  // online peer XNKID
+         netplay::BuildXnAddr(netplay::LocalIp(), netplay::Slot(), info + 8);
+         netplay::RandomBytes(info + 44, 16);
+       }
++      if (live_session && session_info_ptr) {
++        auto* info = memory_->TranslateVirtual<uint8_t*>(session_info_ptr);
++        const uint64_t id = live::Id(info);
++        const bool host = flags & kCreateHost;
++        {
++          std::lock_guard lock(live::mutex);
++          live::sessions[session_ptr] = {id, flags, host};
++        }
++        if (host) {
++          const uint32_t title = kernel_state_->title_id();
++          const std::string body = fmt::format(
++              "{{\"xuid\":\"{:016X}\",\"title\":\"{:08X}\",\"mediaId\":\"00000000\","
++              "\"version\":\"0\",\"sessionId\":\"{:016x}\",\"flags\":{},\"publicSlotsCount\":{},"
++              "\"privateSlotsCount\":{},\"hostAddress\":\"{}\",\"macAddress\":\"{:012X}\",\"port\":{}}}",
++              system::xlive::Xuid(), title, id, flags, num_slots_public, num_slots_private,
++              system::xlive::OnlineAddress(), system::xlive::Mac(),
++              live::kPortBase + live::kSlotStride * netplay::Slot());
++          if (live::Request("POST", live::Url(title, ""), body).ok()) {
++            live::PostProperties(title, id);
++            REXLOG_INFO("xlive: hosting session {:016X} (flags {:08X}, {} public / {} private slots)",
++                        id, flags, num_slots_public, num_slots_private);
++          }
++        } else {
++          REXLOG_INFO("xlive: in session {:016X} (flags {:08X})", id, flags);
++        }
++      }
+       if (nonce_ptr) {
+         netplay::RandomBytes(memory_->TranslateVirtual<uint8_t*>(nonce_ptr), 8);
+       }
+@@ -142,7 +489,19 @@ X_HRESULT XgiApp::DispatchMessageSync(uint32_t message, uint32_t buffer_ptr,
+       uint64_t session_nonce = memory::load_and_swap<uint64_t>(buffer + 8);
+ 
+       REXKRNL_DEBUG("XGISessionDelete({:08X}, {:08X}, {:016X})", obj_ptr, flags, session_nonce);
+-
++      live::Session session;
++      {
++        std::lock_guard lock(live::mutex);
++        auto it = live::sessions.find(obj_ptr);
++        if (it != live::sessions.end()) {
++          session = it->second;
++          live::sessions.erase(it);
++        }
++      }
++      if (session.id && session.host) {
++        live::Request("DELETE", live::Url(kernel_state_->title_id(), fmt::format("/{:016x}", session.id)));
++        REXLOG_INFO("xlive: session {:016X} closed", session.id);
++      }
+       return X_E_SUCCESS;
+     }
+     case 0x000B0012: {
+@@ -157,6 +516,7 @@ X_HRESULT XgiApp::DispatchMessageSync(uint32_t message, uint32_t buffer_ptr,
+       REXKRNL_DEBUG("{}({:08X}, {}, {}, {:08X}, {:08X})",
+                     is_local ? "XGISessionJoinLocal" : "XGISessionJoinRemote", session_ptr,
+                     user_count, xuid_array_ptr, user_index_array, private_slots_array);
++      LiveMembers(session_ptr, "join", user_count, xuid_array_ptr, private_slots_array);
+       return X_E_SUCCESS;
+     }
+     case 0x000B0013: {
+@@ -173,6 +533,7 @@ X_HRESULT XgiApp::DispatchMessageSync(uint32_t message, uint32_t buffer_ptr,
+       REXKRNL_DEBUG("{}({:08X}, {}, {:08X}, {:08X})",
+                     is_local ? "XGISessionLeaveLocal" : "XGISessionLeaveRemote", session_ptr,
+                     user_count, xuid_array_ptr, user_index_array);
++      LiveMembers(session_ptr, "leave", user_count, xuid_array_ptr, 0);
+       return X_E_SUCCESS;
+     }
+     case 0x000B0014: {
+@@ -214,7 +575,7 @@ X_HRESULT XgiApp::DispatchMessageSync(uint32_t message, uint32_t buffer_ptr,
+       REXKRNL_DEBUG("XSessionSearch({}, {}, {}, {}, {}, {:08X}, {:08X}, {}, {:08X})", proc_index,
+                     user_index, num_results, num_props, num_ctx, props_ptr, ctx_ptr,
+                     results_buffer_size, search_results_ptr);
+-      return X_E_SUCCESS;
++      return LiveSearch(proc_index, num_results, 1, results_buffer_size, search_results_ptr);
+     }
+     case 0x000B0018: {
+       assert_true(!buffer_length || buffer_length == 16);
+@@ -226,7 +587,21 @@ X_HRESULT XgiApp::DispatchMessageSync(uint32_t message, uint32_t buffer_ptr,
+ 
+       REXKRNL_DEBUG("XSessionModify({:08X}, {:08X}, {:08X}, {:08X})", obj_ptr, flags,
+                     maxPublicSlots, maxPrivateSlots);
+-
++      live::Session session;
++      {
++        std::lock_guard lock(live::mutex);
++        auto it = live::sessions.find(obj_ptr);
++        if (it != live::sessions.end()) {
++          it->second.flags = flags;
++          session = it->second;
++        }
++      }
++      if (session.id && session.host) {
++        live::Request("POST",
++                      live::Url(kernel_state_->title_id(), fmt::format("/{:016x}/modify", session.id)),
++                      fmt::format("{{\"flags\":{},\"publicSlotsCount\":{},\"privateSlotsCount\":{}}}", flags,
++                                  maxPublicSlots, memory::load_and_swap<uint32_t>(buffer + 12)));
++      }
+       return X_E_SUCCESS;
+     }
+     case 0x000B001C: {
+@@ -248,8 +623,7 @@ X_HRESULT XgiApp::DispatchMessageSync(uint32_t message, uint32_t buffer_ptr,
+       REXKRNL_DEBUG("XSessionSearchEx({}, {}, {}, {}, {}, {:08X}, {:08X}, {}, {:08X}, {})",
+                     proc_index, user_index, num_results, num_props, num_ctx, props_ptr, ctx_ptr,
+                     results_buffer_size, search_results_ptr, num_users);
+-
+-      return X_E_SUCCESS;
++      return LiveSearch(proc_index, num_results, num_users, results_buffer_size, search_results_ptr);
+     }
+     case 0x000B001D: {
+       assert_true(!buffer_length || buffer_length == 24);
+@@ -323,8 +697,7 @@ X_HRESULT XgiApp::DispatchMessageSync(uint32_t message, uint32_t buffer_ptr,
+       REXKRNL_DEBUG("XSessionSearchByID({}, {:08X}, {:08X}, {:08X}, {:08X}, {}, {}, {})",
+                     user_index, num_session_ids, session_ids_ptr, results_buffer_size,
+                     search_results_ptr, reserved1, reserved2, reserved3);
+-
+-      return X_E_SUCCESS;
++      return LiveSearchByIds(num_session_ids, session_ids_ptr, results_buffer_size, search_results_ptr);
+     }
+     case 0x000B001F: {
+       assert_true(!buffer_length || buffer_length == 24);
+@@ -444,8 +817,7 @@ X_HRESULT XgiApp::DispatchMessageSync(uint32_t message, uint32_t buffer_ptr,
+       REXKRNL_DEBUG("XSessionSearchByIds({:08X}, {:08X}, {:08X}, {:08X}, {:08X}, {}, {}, {})",
+                     user_index, num_session_ids, session_ids_ptr, results_buffer_size,
+                     search_results_ptr, reserved1, reserved2, reserved3);
+-
+-      return X_E_SUCCESS;
++      return LiveSearchByIds(num_session_ids, session_ids_ptr, results_buffer_size, search_results_ptr);
+     }
+     case 0x000B0065: {
+       assert_true(!buffer_length || buffer_length == 52);
+@@ -473,8 +845,7 @@ X_HRESULT XgiApp::DispatchMessageSync(uint32_t message, uint32_t buffer_ptr,
+           weighted_search_properties_ptr, weighted_search_contexts_ptr, num_props, num_ctx,
+           non_weighted_search_properties_ptr, non_weighted_search_contexts_ptr, results_buffer_size,
+           search_results_ptr, num_users, weighted_search);
+-
+-      return X_E_SUCCESS;
++      return LiveSearch(proc_index, num_results, num_users, results_buffer_size, search_results_ptr);
+     }
+     case 0x000B0071: {
+       REXKRNL_DEBUG("XGI 0x000B0071, unimplemented");
+@@ -488,6 +859,61 @@ X_HRESULT XgiApp::DispatchMessageSync(uint32_t message, uint32_t buffer_ptr,
+   return X_E_FAIL;
+ }
+ 
++void XgiApp::LiveMembers(uint32_t session_ptr, const char* action, uint32_t count, uint32_t xuids_ptr,
++                         uint32_t private_ptr) {
++  live::Session session;
++  {
++    std::lock_guard lock(live::mutex);
++    auto it = live::sessions.find(session_ptr);
++    if (it == live::sessions.end()) return;
++    session = it->second;
++  }
++  std::string xuids, slots;
++  for (uint32_t i = 0; i < std::min<uint32_t>(count, 16); ++i) {
++    const uint64_t xuid = xuids_ptr ? memory::load_and_swap<uint64_t>(
++                                          memory_->TranslateVirtual(xuids_ptr + i * 8))
++                                    : system::xlive::Xuid();
++    const bool is_private =
++        private_ptr && memory::load_and_swap<uint32_t>(memory_->TranslateVirtual(private_ptr + i * 4));
++    xuids += fmt::format("{}\"{:016X}\"", i ? "," : "", xuid);
++    slots += fmt::format("{}{}", i ? "," : "", is_private ? "true" : "false");
++  }
++  std::string body = "{\"xuids\":[" + xuids + "]";
++  if (std::strcmp(action, "join") == 0) body += ",\"privateSlots\":[" + slots + "]";
++  body += "}";
++  live::Request("POST",
++                live::Url(kernel_state_->title_id(), fmt::format("/{:016x}/{}", session.id, action)), body);
++}
++
++X_HRESULT XgiApp::LiveSearch(uint32_t proc_index, uint32_t num_results, uint32_t num_users,
++                             uint32_t results_size, uint32_t results_ptr) {
++  if (!system::xlive::Online()) return X_E_SUCCESS;  // System Link: nothing to search here
++  const uint32_t title = kernel_state_->title_id();
++  const auto answer = live::Request(
++      "POST", live::Url(title, "/search"),
++      fmt::format("{{\"searchIndex\":{},\"resultsCount\":{},\"numUsers\":{},\"searcher_xuid\":\"{:016X}\"}}",
++                  proc_index, num_results, num_users ? num_users : 1, system::xlive::Xuid()));
++  const auto found = answer.ok() ? live::ParseObjects(answer.body)
++                                 : std::vector<std::map<std::string, std::string>>{};
++  REXLOG_INFO("xlive: session search (query {}): {} found", proc_index, found.size());
++  return live::WriteResults(memory_, title, found, num_results, results_size, results_ptr);
++}
++
++X_HRESULT XgiApp::LiveSearchByIds(uint32_t count, uint32_t ids_ptr, uint32_t results_size,
++                                  uint32_t results_ptr) {
++  if (!system::xlive::Online() || !ids_ptr) return X_E_SUCCESS;
++  const uint32_t title = kernel_state_->title_id();
++  std::vector<std::map<std::string, std::string>> found;
++  for (uint32_t i = 0; i < std::min<uint32_t>(count, 16); ++i) {
++    const uint64_t id = live::Id(memory_->TranslateVirtual<uint8_t*>(ids_ptr + i * 8));
++    const auto answer = live::Request("GET", live::Url(title, fmt::format("/{:016x}", id)));
++    if (!answer.ok()) continue;
++    auto objects = live::ParseObjects(answer.body);
++    if (!objects.empty()) found.push_back(std::move(objects.front()));
++  }
++  return live::WriteResults(memory_, title, found, count, results_size, results_ptr);
++}
++
+ }  // namespace apps
+ }  // namespace xam
+ }  // namespace kernel
+diff --git a/src/system/xam/xlive_api.cpp b/src/system/xam/xlive_api.cpp
+index 40cbf6e..5c07473 100644
+--- a/src/system/xam/xlive_api.cpp
++++ b/src/system/xam/xlive_api.cpp
+@@ -31,6 +31,8 @@ std::condition_variable g_changed;
+ State g_state = State::kOff;
+ bool g_started = false;
+ std::string g_address;
++uint64_t g_xuid = 0, g_mac = 0;
++std::string g_gamertag;
+ 
+ void SetState(State state) {
+   {
+@@ -102,6 +104,9 @@ void Connect(uint64_t xuid, std::string gamertag) {
+   {
+     std::lock_guard<std::mutex> lock(g_mutex);
+     g_address = address;
++    g_xuid = xuid;
++    g_mac = mac;
++    g_gamertag = gamertag;
+   }
+   REXLOG_INFO("xlive: online as {} ({:016X}) from {}", gamertag, xuid, address);
+   SetState(State::kOnline);
+@@ -157,4 +162,21 @@ std::string OnlineAddress() {
+   return g_address;
+ }
+ 
++bool Online() { return GetState() == State::kOnline; }
++
++uint64_t Xuid() {
++  std::lock_guard<std::mutex> lock(g_mutex);
++  return g_xuid;
++}
++
++uint64_t Mac() {
++  std::lock_guard<std::mutex> lock(g_mutex);
++  return g_mac;
++}
++
++std::string Gamertag() {
++  std::lock_guard<std::mutex> lock(g_mutex);
++  return g_gamertag;
++}
++
+ }  // namespace rex::system::xlive

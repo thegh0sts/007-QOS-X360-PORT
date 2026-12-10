@@ -1,0 +1,218 @@
+From: thegh0sts
+Subject: Xbox LIVE through Xenia Web Services, step 1b: title storage downloads
+
+XLIVEBASE 0x00050009 (XStorageDownloadToMemory) fetches title storage files from the server
+(GET <server>xstorage/title/<title id>/<file>, the server's archive of each title's Live files),
+as xenia-canary's netplay fork does. Quantum of Solace's multiplayer asks for its playlists and
+stats as soon as it is signed in to Live; while the message was unimplemented it asked again
+every frame, leaking guest memory each time until an allocation failed (crash after about 20 s).
+A file the server doesn't have, and every per-user or game clip file, is answered
+X_ONLINE_E_STORAGE_FILE_NOT_FOUND. That reason reaches the game as the overlapped's extended
+error: XMsgStartIORequestEx now completes it with the error the handler set (xlive_api.h).
+
+diff --git a/include/rex/kernel/xam/apps/xlivebase_app.h b/include/rex/kernel/xam/apps/xlivebase_app.h
+index 4cd55a8..d2f3392 100644
+--- a/include/rex/kernel/xam/apps/xlivebase_app.h
++++ b/include/rex/kernel/xam/apps/xlivebase_app.h
+@@ -24,6 +24,10 @@ class XLiveBaseApp : public system::xam::App {
+ 
+   X_HRESULT DispatchMessageSync(uint32_t message, uint32_t buffer_ptr,
+                                 uint32_t buffer_length) override;
++
++ private:
++  // XLIVEBASE 0x00050009 (xlivebase_app.cpp).
++  X_HRESULT XStorageDownloadToMemory(uint32_t buffer_ptr);
+ };
+ 
+ }  // namespace apps
+diff --git a/include/rex/system/xam/xlive_api.h b/include/rex/system/xam/xlive_api.h
+index 245629a..b36409b 100644
+--- a/include/rex/system/xam/xlive_api.h
++++ b/include/rex/system/xam/xlive_api.h
+@@ -28,5 +28,9 @@ State GetState();
+ std::string OnlineAddress();
+ // The server's base address, ending in '/'.
+ std::string ServerAddress();
++// The extended error (XGetOverlappedExtendedError) of the XLIVEBASE request this thread is
++// handling: set by the handler, taken by XMsgStartIORequestEx when it completes the overlapped.
++void SetExtendedError(uint32_t error);
++uint32_t TakeExtendedError();
+ 
+ }  // namespace rex::system::xlive
+diff --git a/src/kernel/xam/apps/xlivebase_app.cpp b/src/kernel/xam/apps/xlivebase_app.cpp
+index 3909cc4..23c01ae 100644
+--- a/src/kernel/xam/apps/xlivebase_app.cpp
++++ b/src/kernel/xam/apps/xlivebase_app.cpp
+@@ -15,8 +15,15 @@
+ 
+ #include <fmt/format.h>
+ 
++#include <cctype>
++#include <cstring>
++#include <ctime>
++#include <mutex>
++#include <set>
+ #include <string>
+ #include <rex/thread.h>
++#include <rex/net_http.h>
++#include <rex/system/xam/xlive_api.h>
+ 
+ namespace rex {
+ namespace kernel {
+@@ -78,6 +85,19 @@ X_HRESULT XLiveBaseApp::DispatchMessageSync(uint32_t message, uint32_t buffer_pt
+       REXKRNL_DEBUG("XLiveBaseUnk58046({:08X}, {:08X}) unimplemented", buffer_ptr, buffer_length);
+       return X_E_SUCCESS;
+     }
++    case 0x00050009: {
++      // XStorageDownloadToMemory: a title storage file from the Xenia Web Services server
++      // (GET <server>xstorage/title/<title id>/<file>: the server's copy of the title's Live
++      // files, as Xenia Canary Netplay reads them). Quantum of Solace's multiplayer asks for its
++      // playlists and stats as soon as it is signed in to Live, and when that failed asked again
++      // every frame, leaking guest memory each time until it ran out (crash, user 10 Dec). A
++      // missing file is answered X_ONLINE_E_STORAGE_FILE_NOT_FOUND, as the fork does.
++      // buffer: XLIVEBASE_ASYNC_MESSAGE, its task (XLIVE_ASYNC_TASK) at +0; the task's marshalled
++      // request (+0x18 ptr, +0x1C size): user index, path length in characters, the path
++      // (UTF-16 BE), buffer size, buffer address; results (+0x2C ptr, +0x30 size): bytes, owner
++      // XUID, creation FILETIME (0x14 bytes).
++      return XStorageDownloadToMemory(buffer_ptr);
++    }
+     case 0x00058035: {
+       // XStorageBuildServerPath (Xbox LIVE storage): Quantum of Solace's multiplayer asks for it as
+       // soon as the profile is signed in to Live, and quit at start when it failed. Builds the path
+@@ -151,6 +171,85 @@ X_HRESULT XLiveBaseApp::DispatchMessageSync(uint32_t message, uint32_t buffer_pt
+   return X_E_FAIL;
+ }
+ 
++X_HRESULT XLiveBaseApp::XStorageDownloadToMemory(uint32_t buffer_ptr) {
++  namespace xlive = rex::system::xlive;
++  const auto fail = [](uint32_t extended) {
++    xlive::SetExtendedError(extended);
++    return X_HRESULT(X_ERROR_FUNCTION_FAILED);
++  };
++  if (!buffer_ptr) return X_E_INVALIDARG;
++  auto ld32 = [&](uint32_t address) {
++    return memory::load_and_swap<uint32_t>(memory_->TranslateVirtual(address));
++  };
++  const uint32_t task = ld32(buffer_ptr);
++  if (!task) return X_E_INVALIDARG;
++  const uint32_t request = ld32(task + 0x18), request_size = ld32(task + 0x1C);
++  const uint32_t results = ld32(task + 0x2C), results_size = ld32(task + 0x30);
++  if (!request || request_size < 16 || !results || results_size < 0x14) return X_E_INVALIDARG;
++  const uint32_t path_chars = ld32(request + 4);
++  if (!path_chars || path_chars > 1024 || 8 + path_chars * 2 + 8 > request_size) return X_E_INVALIDARG;
++  std::string path;
++  const auto* c = memory_->TranslateVirtual<uint8_t*>(request + 8);
++  for (uint32_t i = 0; i < path_chars; ++i, c += 2) {
++    const uint16_t ch = uint16_t(c[0] << 8 | c[1]);
++    if (!ch) break;
++    path += ch < 0x80 ? char(ch) : '_';
++  }
++  const uint32_t buffer_size = ld32(request + 8 + path_chars * 2);
++  const uint32_t buffer_address = ld32(request + 12 + path_chars * 2);
++  auto* out = memory_->TranslateVirtual<uint8_t*>(results);
++  std::memset(out, 0, 0x14);
++  if (!buffer_address) return X_E_INVALIDARG;
++
++  // //title.<id>/t:<id>/<file> or //title/t:<id>/<file> -> title/<ID>/<file>; per-user files
++  // (//tuser...) and game clips stay local in the fork by default: not found here.
++  std::string host;
++  const std::string lower = [&] {
++    std::string l = path;
++    for (auto& ch : l) ch = char(std::tolower(uint8_t(ch)));
++    return l;
++  }();
++  const size_t t = lower.find("/t:");
++  if (lower.starts_with("//title") && t != std::string::npos && t + 12 <= path.size() &&
++      path[t + 11] == '/') {
++    std::string id = path.substr(t + 3, 8);
++    for (auto& ch : id) ch = char(std::toupper(uint8_t(ch)));
++    host = "title/" + id + "/" + path.substr(t + 12);
++  }
++  // Logged once per file (the game may ask again and again).
++  static std::mutex logged_mutex;
++  static std::set<std::string> logged;
++  bool first;
++  {
++    std::lock_guard lock(logged_mutex);
++    first = logged.insert(path).second;
++  }
++  if (host.empty() || !xlive::Enabled()) {
++    if (first) REXLOG_INFO("xlive: storage {}: not on the server (not a title file)", path);
++    return fail(0x8015C004);  // X_ONLINE_E_STORAGE_FILE_NOT_FOUND
++  }
++  const auto answer = rex::net::HttpRequest("GET", xlive::ServerAddress() + "xstorage/" + host);
++  if (!answer.ok() || answer.body.empty()) {
++    if (first) {
++      REXLOG_INFO("xlive: storage {}: not on the server ({} {})", path, answer.status,
++                  answer.status ? std::string("from the server") : answer.error);
++    }
++    return fail(0x8015C004);
++  }
++  if (answer.body.size() > buffer_size) {
++    REXLOG_WARN("xlive: storage {}: {} bytes, the game's buffer holds {}", path, answer.body.size(),
++                buffer_size);
++    return fail(0x8007007A);  // ERROR_INSUFFICIENT_BUFFER
++  }
++  std::memcpy(memory_->TranslateVirtual(buffer_address), answer.body.data(), answer.body.size());
++  memory::store_and_swap<uint32_t>(out + 0, uint32_t(answer.body.size()));
++  // owner XUID 0 (a title file); created: now, as a FILETIME
++  const uint64_t filetime = (uint64_t(std::time(nullptr)) + 11644473600ull) * 10000000ull;
++  memory::store_and_swap<uint64_t>(out + 12, filetime);
++  if (first) REXLOG_INFO("xlive: storage {}: {} bytes from the server", path, answer.body.size());
++  return X_E_SUCCESS;
++}
++
+ }  // namespace apps
+ }  // namespace xam
+ }  // namespace kernel
+diff --git a/src/kernel/xam/xam_msg.cpp b/src/kernel/xam/xam_msg.cpp
+index 704eb0c..ce35a97 100644
+--- a/src/kernel/xam/xam_msg.cpp
++++ b/src/kernel/xam/xam_msg.cpp
+@@ -18,6 +18,7 @@
+ #include <rex/hook.h>
+ #include <rex/types.h>
+ #include <rex/system/kernel_state.h>
++#include <rex/system/xam/xlive_api.h>
+ #include <rex/system/xevent.h>
+ #include <rex/system/xio.h>
+ #include <rex/system/xthread.h>
+@@ -61,8 +62,14 @@ X_HRESULT xeXMsgStartIORequestEx(uint32_t app, uint32_t message, uint32_t overla
+     result = X_E_INVALIDARG;
+     XThread::SetLastError(X_ERROR_NOT_FOUND);
+   }
++  // A failed Xbox LIVE request carries its reason as the extended error (xlive_api.h).
++  const uint32_t extended_error = rex::system::xlive::TakeExtendedError();
+   if (overlapped_ptr) {
+-    REX_KERNEL_STATE()->CompleteOverlappedImmediate(overlapped_ptr, result);
++    if (extended_error) {
++      REX_KERNEL_STATE()->CompleteOverlappedImmediateEx(overlapped_ptr, result, extended_error, 0);
++    } else {
++      REX_KERNEL_STATE()->CompleteOverlappedImmediate(overlapped_ptr, result);
++    }
+     result = X_ERROR_IO_PENDING;
+   }
+   if (result == X_ERROR_SUCCESS || result == X_ERROR_IO_PENDING) {
+diff --git a/src/system/xam/xlive_api.cpp b/src/system/xam/xlive_api.cpp
+index 3b80281..40cbf6e 100644
+--- a/src/system/xam/xlive_api.cpp
++++ b/src/system/xam/xlive_api.cpp
+@@ -111,6 +111,18 @@ void Connect(uint64_t xuid, std::string gamertag) {
+ 
+ bool Enabled() { return !REXCVAR_GET(live_server).empty(); }
+ 
++namespace {
++thread_local uint32_t extended_error = 0;
++}  // namespace
++
++void SetExtendedError(uint32_t error) { extended_error = error; }
++
++uint32_t TakeExtendedError() {
++  const uint32_t error = extended_error;
++  extended_error = 0;
++  return error;
++}
++
+ std::string ServerAddress() {
+   std::string s = REXCVAR_GET(live_server);
+   if (!s.empty() && s.find("://") == std::string::npos) s = "http://" + s;

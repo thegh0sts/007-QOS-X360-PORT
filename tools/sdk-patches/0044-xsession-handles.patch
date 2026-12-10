@@ -1,0 +1,61 @@
+From: thegh0sts
+Subject: One handle and object per XSession
+
+XamSessionCreateHandle gave every session the handle 0xCAFEDEAD and XamSessionRefObjByHandle
+the object 0xDEADF00D, so all of a title's sessions were one object to the XGI messages. The
+Xbox LIVE session code (patch 0041) keeps each session's ID by its object: Quantum of Solace's
+party, party presence and game sessions overwrote each other, deleting one removed another from
+the Xenia Web Services server, and the rest stayed listed after the match. Each session now gets
+its own handle (0xCAFE0001 up) and object (a small zeroed block of guest memory).
+
+diff --git a/src/kernel/xam/xam_user.cpp b/src/kernel/xam/xam_user.cpp
+index d550164..20c55d0 100644
+--- a/src/kernel/xam/xam_user.cpp
++++ b/src/kernel/xam/xam_user.cpp
+@@ -17,6 +17,7 @@
+ #include <set>
+ #include <string>
+ 
++#include <unordered_map>
+ #include <rex/cvar.h>
+ #include <rex/kernel/xam/private.h>
+ #include <rex/logging.h>
+@@ -731,16 +732,33 @@ u32 XamWriteGamerTile_entry(u32 arg1, u32 arg2, u32 arg3, u32 arg4, u32 arg5, u3
+   return X_ERROR_SUCCESS;
+ }
+ 
++// One handle and object per session (they were 0xCAFEDEAD / 0xDEADF00D for all of them): XGI
++// messages name a session by its object, and the Xbox LIVE session code (xgi_app.cpp, SDK patch
++// 0041) keeps each session's ID by it. With one object for all, Quantum of Solace's party,
++// party presence and game sessions overwrote each other, and closing one removed another from the
++// Xenia Web Services server while the rest stayed listed (user, 10 Dec). Each object is a small
++// zeroed block of guest memory, so a title that reads it finds memory there.
++std::mutex session_handles_mutex;
++std::unordered_map<uint32_t, uint32_t> session_objects;  // handle -> object
++uint32_t next_session_handle = 0xCAFE0001;
++
+ u32 XamSessionCreateHandle_entry(mapped_u32 handle_ptr) {
+-  *handle_ptr = 0xCAFEDEAD;
++  std::lock_guard<std::mutex> lock(session_handles_mutex);
++  const uint32_t handle = next_session_handle;
++  next_session_handle = next_session_handle == 0xCAFEFFFF ? 0xCAFE0001 : next_session_handle + 1;
++  uint32_t& obj = session_objects[handle];
++  if (!obj) {
++    obj = REX_KERNEL_MEMORY()->SystemHeapAlloc(0x40);
++    if (obj) std::memset(REX_KERNEL_MEMORY()->TranslateVirtual(obj), 0, 0x40);
++  }
++  *handle_ptr = handle;
+   return X_ERROR_SUCCESS;
+ }
+ 
+ u32 XamSessionRefObjByHandle_entry(u32 handle, mapped_u32 obj_ptr) {
+-  assert_true(handle == 0xCAFEDEAD);
+-  // TODO(PermaNull): Implement this properly,
+-  // For the time being returning 0xDEADF00D will prevent crashing.
+-  *obj_ptr = 0xDEADF00D;
++  std::lock_guard<std::mutex> lock(session_handles_mutex);
++  auto it = session_objects.find(handle);
++  *obj_ptr = it != session_objects.end() && it->second ? it->second : 0xDEADF00D;
+   return X_ERROR_SUCCESS;
+ }
+ 
