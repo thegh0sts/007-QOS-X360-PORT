@@ -2,3 +2,5 @@
 # whatever core.autocrlf says.
 *.patch text eol=lf
 *.sh text eol=lf
+# Batch files: CRLF in checkouts and GitHub downloads (cmd can misread labels in LF batch files).
+*.bat text eol=crlf
