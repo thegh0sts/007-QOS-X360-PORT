@@ -11,4 +11,6 @@ they first run. The full guide, including letting other players use the server, 
 - `windows\setup.bat`, then `windows\start.bat`: Windows without Docker (Docker Desktop hides
   players' addresses from the server).
 
+Tested so far: TrueNAS and the Windows scripts. Docker on Linux hasn't been tested yet.
+
 Then put `<server address>:36000` in the launcher's Multiplayer tab, **Xbox LIVE server**.

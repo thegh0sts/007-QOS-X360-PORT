@@ -1,10 +1,15 @@
 # Xbox LIVE server (Xenia Web Services)
 
-**Status: in progress.** With a server address set, multiplayer signs in to Xbox LIVE through
+With a server address set, multiplayer signs in to Xbox LIVE through
 [Xenia Web Services](https://github.com/AdrianCassar/Xenia-WebServices), the server written for Xenia Canary
-Netplay, and downloads the game's original Xbox LIVE files (playlists, message of the day) from it. Hosting and
-joining Xbox LIVE matches through the server comes later: until then, play over System Link
-([Multiplayer](multiplayer.md)).
+Netplay, and downloads the game's original Xbox LIVE files (playlists, message of the day) from it. Find Game
+matches players into public matches, and private matches are joined from **Party Invite**: it lists the games other
+players on the server are hosting; pick the host's. There's no friends list (everyone on the server sees every
+joinable game) and the host can't send invites.
+
+Most playlists need at least 4 players (Teamwork 6) before a Find Game match starts. Private matches have no minimum.
+
+**Tested so far:** the TrueNAS setup below and the Windows scripts. Docker on Linux hasn't been tested yet.
 
 The server only introduces players to each other. The matches themselves go directly between the players' PCs.
 
@@ -22,7 +27,8 @@ The server only introduces players to each other. The matches themselves go dire
 
 The [server](../server) folder has ready-made setup files: `compose.yaml` for Docker (Linux, WSL 2 with mirrored
 networking, a NAS) and `windows\setup.bat` / `windows\start.bat` for Windows without Docker. They download the server
-at the version this port is tested with; the server itself isn't part of this project.
+at the version this port is tested with; the server itself isn't part of this project. The TrueNAS setup and the
+Windows scripts have been tested; Docker on Linux hasn't yet.
 
 ## Setting it up on TrueNAS (25.10)
 

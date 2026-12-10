@@ -55,3 +55,7 @@ spirv/
 mp/generated/default/
 mp/out/
 qosmp.toml
+
+# Xbox LIVE server downloaded by server/windows/setup.bat, and compose.yaml data
+server/windows/xenia-ws/
+server/data/
