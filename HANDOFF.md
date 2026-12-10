@@ -1848,6 +1848,50 @@ players/presence; choosing one stores it and broadcasts XN_LIVE_INVITE_ACCEPTED;
 fFromGameInvite = 1 (a private match has only private slots). Test: host creates a private match; the other player in
 the Xbox LIVE menu picks Party Invite, then the host's game.
 
+**Windows server tested (user, 10 Dec 22:06-22:22)**: server\windows\setup.bat ran through (winget Node.js, MongoDB,
+Git; clone, archive, npm ci, build, firewall rule). start.bat failed first ("'node' is not recognized"): a Command
+Prompt opened before the Node.js install lacks it on PATH; start.bat now adds %ProgramFiles%\nodejs and checks for
+node (setup.bat already did). Then both Find Game (playlist minimums lowered to 2 in the local test copy,
+server\windows\xenia-ws\src\xstorage\title\415607FF\playlists.info, original beside it as .orig; not in git) and
+Party Invite (0047) worked against it. Docs: TrueNAS and Windows tested, Docker on Linux not yet. .gitignore:
+server/windows/xenia-ws/ and server/data/.
+
+**HTTPS (asked 22:13)**: nothing to do on the server (it speaks HTTP only). On a LAN or Tailscale plain http is fine;
+open to the internet, a tunnel (Cloudflare Tunnel, Tailscale Funnel) or a reverse proxy (Caddy, Nginx Proxy Manager,
+Let's Encrypt) adds it, with nginx "true" so the server reads X-Forwarded-For. The client's net::HttpRequest is WinHTTP
+(https:// works, WINHTTP_FLAG_SECURE; certificates must be trusted by Windows: no self-signed). On Linux
+net_http.cpp is a stub ("Xbox LIVE (Xenia Web Services) is Windows-only for now"): Linux builds can't sign in.
+To do: a Linux HttpRequest (libcurl or sockets), and a line about it in docs/xbox-live-server.md.
+
+**The server's "Enable QoS Systemlink" patch (asked 22:22), not added**: Xenia-WebServices
+patches/415607FF - Quantum of Solace.patch.toml NOPs 0x8228FA5C and 0x8228FA68 (default_mp, hash BC3F3CCCF880F4EC).
+That is SV_ConnectionlessPacket (0x8228F950): on "getinfo" it sets the reply address's type to 3 only when the
+sender's address starts 0.0 (an XNet-style address); Xenia's peers have real IPs, so without the patch the host
+doesn't answer getinfo there. Our System Link (own UDP transport) already works between copies of the port, so it's
+not needed for that. Options put to the user: cross-play with Xenia Canary (much more: our transport isn't Xenia's),
+System Link over the internet through the server (Xbox LIVE already covers it), or the patch behind an off-by-default
+setting for a two-PC getinfo failure. User's answer: players run their own private servers (Xbox LIVE); no choice
+made on the patch.
+
+**Xbox LIVE state (10 Dec 22:24)**: own servers on TrueNAS / Windows / Docker; sign-in, title storage, Find Game,
+private matches joined from Party Invite (games on the server listed; no friends list, host can't send invites),
+sessions cleaned up. Next: the separate server release (non-"v" tag, server/ files zipped, SDK patches; no server
+code), Linux HttpRequest, a two-PC test, UPnP, host-sent invites, controller navigation of the join list (untested).
+
+**Server release 0.1.0-server (10 Dec 22:33-22:38)**: server/ split into windows/, truenas/ (xenia-ws.yaml with <pool>
+paths, the NAS's setup) and linux/ (compose.yaml), each with a README (fb4158f). Three zips (each folder + the guide;
+.bat with CRLF) and notes in installer\dist\server-release on the PC; the user publishes with gh release create
+0.1.0-server --target fb4158f... --latest=false (this session can't create releases or push tags). Notes say it needs
+game 0.4.0 or later (the next update was renamed from 0.3.1 to 0.4.0, user 22:38). e113c4d ("updated handoff.", from
+the PC) had dropped the *.bat eol=crlf rule and these HANDOFF notes; restored with the 0.4.0 release commit.
+
+**Release 0.4.0 prepared (10 Dec 22:40, user: "release the launcher as 0.4.0 for windows and linux")**: QOS_RELEASE,
+launcher VERSION and GAME_VERSION 0.4.0 (installs rebuild), SDK bundle qos26 (SDK own47: Xbox LIVE patches
+0040-0047), notes docs/releases/0.4.0.md. The Windows build on GitHub takes the bundle from the "sdk" release, which
+had qos18 at most: qos26 must be uploaded there first (gh release upload sdk payload\sdk\rexglue-sdk-0.10.1-qos26-
+win-amd64.zip). Then the user pushes tag v0.4.0, waits for launcher.yml and linux.yml, checks the draft, publishes.
+Linux: Xbox LIVE can't sign in there (net_http.cpp stub), said in the notes.
+
 ## Resume here
 
 - **Display mode selector (7 Dec, user, from Wanted's launcher):** Display > Window's Fullscreen switch is now one

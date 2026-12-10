@@ -1,8 +1,8 @@
 # Multiplayer (System Link)
 
 007: Quantum of Solace's multiplayer runs in this port as **System Link**: games between PCs on the same network, as
-between Xbox 360s on a LAN. Xbox LIVE matches don't work yet: signing in to a Xenia Web Services server is being
-worked on ([Xbox LIVE server](xbox-live-server.md)).
+between Xbox 360s on a LAN. On Windows it also runs over **Xbox LIVE** through a server your group runs yourselves
+(Find Game and private matches): see [Xbox LIVE server](xbox-live-server.md).
 
 > Multiplayer has been tested with two copies of the game on one PC. Games between two PCs should work the same way,
 > but haven't been tested yet: if you try it, please report how it went.
