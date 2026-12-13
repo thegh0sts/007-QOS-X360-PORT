@@ -7,14 +7,16 @@ rem
 rem The SDK folder is a ReXGlue SDK install made by ..\tools\build_native.bat (our SDK patches and
 rem Skullburglar's native Vulkan renderer with this project's patches, native-plugin\patches). It's
 rem zipped into the exe, so the installer needs no SDK download. Default:
-rem C:\rexglue-src-007\rexglue-sdk\out\install\win-amd64 if it exists (007's own SDK folder; the Bourne
+rem <QOS_SDK_WORK, else C:\rexglue-src-007>\rexglue-sdk\out\install\win-amd64 if it exists (007's own SDK folder; the Bourne
 rem and Eat Lead ports build theirs in C:\rexglue-src). SDK_ZIP (environment) names a ready-made bundle zip
 rem to use instead (GitHub's build, ..\.github\workflows\launcher.yml, takes it from the "sdk" release).
 setlocal
 cd /d "%~dp0"
 
 set "SDK_FOLDER=%~1"
-if "%SDK_FOLDER%"=="" if exist "C:\rexglue-src-007\rexglue-sdk\out\install\win-amd64\lib\cmake\rexglue" set "SDK_FOLDER=C:\rexglue-src-007\rexglue-sdk\out\install\win-amd64"
+set "SDK_WORK=%QOS_SDK_WORK%"
+if "%SDK_WORK%"=="" set "SDK_WORK=C:\rexglue-src-007"
+if "%SDK_FOLDER%"=="" if exist "%SDK_WORK%\rexglue-sdk\out\install\win-amd64\lib\cmake\rexglue" set "SDK_FOLDER=%SDK_WORK%\rexglue-sdk\out\install\win-amd64"
 rem Name of the bundled SDK: bump the suffix whenever the SDK or the native renderer's patches change,
 rem so existing installs replace their SDK on the next install.
 set "SDK_BUNDLE=rexglue-sdk-0.10.1-qos26-win-amd64.zip"

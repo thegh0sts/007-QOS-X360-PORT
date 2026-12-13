@@ -1,7 +1,7 @@
 # 007: Quantum of Solace (Xbox 360) - handoff
 
 ReXGlue recompilation of *007: Quantum of Solace* (Treyarch, 2008, Call of Duty 4 engine). Project name `qos`.
-Folder `%USERPROFILE%\source\repos\007qol`, repository thegh0sts/007-QOS-X360-PORT (first push 2026-11-20). Started 2026-11-11, paused 13-14 Nov,
+Folder: the user's clone (was `%USERPROFILE%\source\repos\007qol`; moved to another drive 13 Dec), repository thegh0sts/007-QOS-X360-PORT (first push 2026-11-20). Started 2026-11-11, paused 13-14 Nov,
 resumed 2026-11-19. **This file is how work resumes after a context reset:** update it (here and the project
 copy `007/HANDOFF.md`) whenever something is found, decided or changed, not only at the end of a session, and
 keep "Resume here" current.
@@ -1891,6 +1891,16 @@ launcher VERSION and GAME_VERSION 0.4.0 (installs rebuild), SDK bundle qos26 (SD
 had qos18 at most: qos26 must be uploaded there first (gh release upload sdk payload\sdk\rexglue-sdk-0.10.1-qos26-
 win-amd64.zip). Then the user pushes tag v0.4.0, waits for launcher.yml and linux.yml, checks the draft, publishes.
 Linux: Xbox LIVE can't sign in there (net_http.cpp stub), said in the notes.
+**0.4.0 and 0.1.0-server released (user, by 13 Dec):** v0.4.0 with QuantumOfSolace.exe and both Linux files; the
+server release with its three zips; qos26 on the "sdk" release.
+
+**Repo and SDK moved (user, 13 Dec):** the clone and 007's SDK work folder moved to another drive (paths not kept
+here). tools\build_sdk.bat / build_native.bat and installer\build_installer.bat take the SDK work folder from the
+QOS_SDK_WORK environment variable (setx once), else C:\rexglue-src-007 as before; build_sdk.bat restarts the SDK's
+build folder when its CMakeCache names another source folder (a moved work folder). After a move: delete the game's
+out\build\win-amd64-relwithdebinfo\CMakeCache.txt and mp's, reconfigure with -DCMAKE_PREFIX_PATH=<work
+folder>/rexglue-sdk/out/install/win-amd64. Done on the PC: both games build against the moved SDK (its files, a
+copy of the own47 build, weren't rebuilt).
 
 ## Resume here
 

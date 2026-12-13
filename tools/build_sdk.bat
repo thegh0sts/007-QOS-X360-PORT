@@ -5,7 +5,10 @@ rem
 rem Run from an "x64 Native Tools Command Prompt for VS" (it provides clang, cmake and ninja).
 rem Needs git and an internet connection. Takes a while: the SDK is a large build.
 rem
-rem   tools\build_sdk.bat [work folder]      (default C:\rexglue-src-007)
+rem   tools\build_sdk.bat [work folder]      (default %QOS_SDK_WORK%, else C:\rexglue-src-007)
+rem
+rem To keep the SDK somewhere else, set it once: setx QOS_SDK_WORK D:\some\folder (new Command Prompts
+rem see it). build_installer.bat looks there too.
 rem
 rem 007 has its own work folder: the Bourne and Eat Lead ports build their own patch sets in
 rem C:\rexglue-src, and a shared folder made each project's build replace the others' renderer.
@@ -32,6 +35,7 @@ set "OWN_PATCHES=own47"
 set "PATCH_SET=%PATCHES% %OWN_PATCHES%"
 
 set "WORK=%~1"
+if "%WORK%"=="" set "WORK=%QOS_SDK_WORK%"
 if "%WORK%"=="" set "WORK=C:\rexglue-src-007"
 set "SDK=%WORK%\rexglue-sdk"
 set "SKULL=%WORK%\skullburglar"
@@ -111,6 +115,15 @@ if "%TBC_NATIVE%"=="1" (
   set "EXTRA=-DREXGLUE_USE_VULKAN=ON -DREXGLUE_BUILD_XENOS=OFF -DREXGLUE_EXTRA_GPU_PLUGINS=%NATIVE_DIR% -DTBC_SKULL_DIR=%SKULL_FWD%"
 ) else (
   set "EXTRA=-DREXGLUE_USE_VULKAN=OFF -DREXGLUE_BUILD_XENOS=ON -DREXGLUE_EXTRA_GPU_PLUGINS="
+)
+rem A build folder made before the work folder was moved still names the old source folder, and CMake
+rem refuses it: the build starts again from scratch.
+set "SDK_CACHE=%SDK%\out\build\win-amd64\CMakeCache.txt"
+if exist "%SDK_CACHE%" (
+  findstr /i /c:"CMAKE_HOME_DIRECTORY:INTERNAL=%SDK:\=/%" "%SDK_CACHE%" >nul || (
+    echo The SDK folder has moved since its last build: building it from scratch.
+    rmdir /s /q "%SDK%\out\build\win-amd64"
+  )
 )
 pushd "%SDK%"
 cmake --preset win-amd64 -DREXGLUE_ENABLE_FIDELITYFX=ON !EXTRA! || (popd & exit /b 1)
