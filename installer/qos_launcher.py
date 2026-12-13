@@ -234,6 +234,9 @@ DEFAULTS = {
     "dark_mode": False,
     # The graphics card, by name (vulkan_gpus()), or Auto: the SDK's pick, a dedicated card first (user, 7 Dec).
     "gpu": "Auto",
+    # The screen the game opens on (the SDK's monitor, as text: a choice's value): "0" the main screen, "2" the second...
+    # (user, 13 Dec, from Wanted: Weapons of Fate).
+    "monitor": "0",
     # Renderer status lines every 10 s instead of every minute (BOTS_GFX_STATS_FRAMES, native 0122).
     "detailed_logs": False,
     # The launcher's own language (launcher_text.py): the game's (launcher_language(); English was a backup choice
@@ -261,6 +264,12 @@ DEFAULTS = {
     "aim_stick": True,
     "aim_snap": True,
     "kbm_aim_snap": True,
+    # Gyro aiming with a controller that has a gyro (src/gyro_aim.cpp; user, 13 Dec): on = --gyro_aim 1, plus only
+    # while aiming down the sights (L2) = --gyro_aim 2. Sensitivity in % (100 turns the view as far as the pad).
+    "gyro_enabled": False,
+    "gyro_ads": False,
+    "gyro_sensitivity": 100,
+    "gyro_invert": False,
     # Skip the start-up logo videos; the legal screen stays (src/skip_intro.cpp, --skip_intro).
     "skip_intro": False,
     # Cheats (src/cheats.cpp): the engine's own no death / god mode / infinite ammo / notarget, held while on;
@@ -357,6 +366,9 @@ def load_settings():
         s.pop("slow_motion_speed", None)
     if s.get("aa") == "FXAA (strong)":
         s["aa"] = "FXAA"
+    gyro_aim = s.pop("gyro_aim", None)  # 13 Dec, briefly: one Off / Always / While aiming choice
+    if gyro_aim in ("Always", "While aiming") and not (isinstance(stored, dict) and "gyro_enabled" in stored):
+        s["gyro_enabled"], s["gyro_ads"] = True, gyro_aim == "While aiming"
     if not isinstance(stored, dict) or "display_mode" not in stored:  # before 7 Dec: a Fullscreen switch
         s["display_mode"] = "Windowed" if isinstance(stored, dict) and stored.get("fullscreen") is False \
             else "Borderless"
@@ -370,11 +382,13 @@ def load_settings():
             s[key] = DEFAULTS[key]
     if not isinstance(stored, dict) or "mp_fov" not in stored:  # 0.3.0: multiplayer's own, from the shared one
         s["mp_fov"] = s.get("fov", 65)
-    for key, lo, hi in (("brightness", 50, 200), ("deadzone", 0, 40), ("fov", 65, 110), ("mp_fov", 65, 110)):
+    for key, lo, hi in (("brightness", 50, 200), ("deadzone", 0, 40), ("fov", 65, 110), ("mp_fov", 65, 110),
+                        ("monitor", 0, 16), ("gyro_sensitivity", 50, 300)):
         try:
             s[key] = min(hi, max(lo, int(s[key])))
         except (TypeError, ValueError):
             s[key] = DEFAULTS[key]
+    s["monitor"] = str(s["monitor"])  # a choice: compared as text
     if not isinstance(s.get("dlc_removed"), list):
         s["dlc_removed"] = []
     s["dlc_removed"] = sorted({str(n) for n in s["dlc_removed"] if re.fullmatch(r"[0-9A-Za-z_.\-]{1,42}", str(n))})
@@ -820,6 +834,15 @@ def game_args(s, screen=None):
     return args
 
 
+def monitor_count():
+    """How many screens Windows has (SM_CMONITORS); 1 elsewhere or if it can't tell. (From Wanted: Weapons of Fate.)"""
+    try:
+        import ctypes
+        return max(1, int(ctypes.windll.user32.GetSystemMetrics(80)))
+    except (AttributeError, OSError, ValueError):
+        return 1
+
+
 _GPUS = None
 
 
@@ -885,6 +908,7 @@ def game_cvars(s, screen=None) -> dict:
     # it's used full screen only; windowed, the game's output size and the window size are set separately.
     full = s.get("display_mode") != "Windowed"
     c["vulkan_device"] = gpu_index(s.get("gpu"))  # the graphics card (user, 7 Dec)
+    c["monitor"] = int(s.get("monitor", 0))  # the screen the game opens on (user, 13 Dec)
     c["fullscreen"] = full
     c["fullscreen_exclusive"] = s.get("display_mode") == "Fullscreen"
     c["resolution"] = RES_FLAG[s["resolution"]] if full and s["resolution"] in RES_FLAG else ""
@@ -943,6 +967,15 @@ def game_cvars(s, screen=None) -> dict:
         c["aim_target_follow"] = 1 if s.get("aim_follow") else 0
         c["aim_target_stick"] = 1 if s.get("aim_stick", True) else 0
         c["aim_target_snap"] = 1 if s.get("aim_snap", True) else 0
+    # Gyro aiming: the SDK turns the controllers' gyro on (pad_gyro) and the game adds its turning as mouse movement.
+    # Off with keyboard and mouse or an Xbox controller picked (no gyro there; the section is hidden).
+    gyro = 0
+    if s.get("gyro_enabled") and device in ("Auto", "PlayStation controller"):
+        gyro = 2 if s.get("gyro_ads") else 1
+    c["pad_gyro"] = gyro != 0
+    c["gyro_aim"] = gyro
+    c["gyro_sensitivity"] = int(s.get("gyro_sensitivity", 100)) / 100
+    c["gyro_invert"] = bool(s.get("gyro_invert", False))
     # input_backend none (SDK patch 0026): no controller driver, so a connected pad does nothing.
     c["mnk_mode"] = kbm
     c["mnk_mouse"] = kbm
@@ -1057,6 +1090,7 @@ _DISPLAY_CVARS = ("fullscreen", "resolution", "video_mode_width", "video_mode_he
 _AIM_CVARS = ("aim_target_follow", "aim_target_stick", "aim_target_snap")
 _INPUT_CVARS = ("pad_prompts", "mnk_mode", "mnk_mouse", "input_backend", "mouse_sensitivity", "mouse_invert") + _AIM_CVARS
 LAUNCHER_CVARS = {
+    "monitor": ("monitor",),
     "gpu": ("vulkan_device",),
     "display_mode": _DISPLAY_CVARS,
     "resolution": _DISPLAY_CVARS,
@@ -1092,6 +1126,10 @@ LAUNCHER_CVARS = {
     "aim_stick": _AIM_CVARS,
     "aim_snap": _AIM_CVARS,
     "kbm_aim_snap": _AIM_CVARS,
+    "gyro_enabled": ("pad_gyro", "gyro_aim"),
+    "gyro_ads": ("gyro_aim",),
+    "gyro_sensitivity": ("gyro_sensitivity",),
+    "gyro_invert": ("gyro_invert",),
     "mouse_sensitivity": ("mouse_sensitivity",),
     "mouse_invert": ("mouse_invert",),
 }
@@ -1595,19 +1633,31 @@ class SettingsView(tk.Frame):
         note(box, 2, "Fullscreen switches your screen to the output resolution: the screen may go black for a moment "
                      "at the start and on Alt+Tab. Borderless covers the screen and keeps your desktop's resolution: "
                      "quick to Alt+Tab out of. Windowed plays in a window the size of the output resolution.")
-        self._choice(box, 3, "resolution", "Output resolution", RESOLUTIONS, ["720p", "1080p", "1440p", "4K"])
-        self._toggle(box, 4, "vsync", "V-sync")
-        note(box, 5, "Off can smooth heavy scenes at 60 FPS, with some tearing.")
-        self._subheading(box, 6, "Picture")
-        self._choice(box, 7, "render_scale", "Render resolution (sharper, slower)", SCALES,
+        row = 3
+        # The screen (the SDK's monitor; user, 13 Dec, from Wanted: Weapons of Fate): shown when Windows has more
+        # than one, or one was picked before. 1 isn't offered: the SDK's 1 is the primary screen, as 0 is.
+        screens = monitor_count()
+        saved_screen = int(self.s.get("monitor", "0"))
+        if screens > 1 or saved_screen > 1:
+            values = ["0"] + [str(n) for n in range(2, max(screens, saved_screen) + 1)]
+            labels = [tr("Main")] + [tr("Screen {n}", n=n) for n in values[1:]]
+            self._choice(box, row, "monitor", "Screen", values, labels)
+            note(box, row + 1, "The screen the game opens on, in Windows' order (Settings > System > Display "
+                               "numbers them).")
+            row += 2
+        self._choice(box, row, "resolution", "Output resolution", RESOLUTIONS, ["720p", "1080p", "1440p", "4K"])
+        self._toggle(box, row + 1, "vsync", "V-sync")
+        note(box, row + 2, "Off can smooth heavy scenes at 60 FPS, with some tearing.")
+        self._subheading(box, row + 3, "Picture")
+        self._choice(box, row + 4, "render_scale", "Render resolution (sharper, slower)", SCALES,
                      ["720p", "1080p", "1440p", "2160p"])
-        note(box, 8, "The game draws at 720p; the render resolution is what the native renderer draws it at. "
-                     "Output resolution is the size of the picture on your screen.")
-        self._choice(box, 9, "aa", "Anti-aliasing", AA, ["Off", "SMAA", "FXAA"])
+        note(box, row + 5, "The game draws at 720p; the render resolution is what the native renderer draws it at. "
+                           "Output resolution is the size of the picture on your screen.")
+        self._choice(box, row + 6, "aa", "Anti-aliasing", AA, ["Off", "SMAA", "FXAA"])
         if IS_WINDOWS:  # the Linux SDK is built without FidelityFX (tools/build_sdk.sh)
-            self._choice(box, 10, "upscaling", "Upscaling", UPSCALING, ["Bilinear", "FSR 1", "CAS"])
-            note(box, 11, "How the picture is scaled to your screen. FSR 1 upscales with sharper edges than bilinear: "
-                          "best with a render resolution below the output (e.g. 1440p on a 4K screen).")
+            self._choice(box, row + 7, "upscaling", "Upscaling", UPSCALING, ["Bilinear", "FSR 1", "CAS"])
+            note(box, row + 8, "How the picture is scaled to your screen. FSR 1 upscales with sharper edges than "
+                               "bilinear: best with a render resolution below the output (e.g. 1440p on a 4K screen).")
         self._subheading(right, 0, "Frame rate and view")
         self._choice(right, 1, "fps", "Frame rate", FPS, ["30", "40", "50", "60", "90", "120"])
         note(right, 2, "30 is the original. The game runs at normal speed at any rate, but some scripted moments may "
@@ -1714,6 +1764,35 @@ class SettingsView(tk.Frame):
         note(left, 9, aim_note)
         self._toggle(left, 10, "aim_snap", "Target Snap")
         note(left, 11, aim_note)
+        # Gyro aiming (user, 13 Dec): src/gyro_aim.cpp, SDK patch 0048. Its own block, so it can go with an Xbox
+        # controller picked (Xbox pads have no gyro) and say "PS only" under Auto (_input_device_changed).
+        gyro = make_compact(tk.Frame(left, bg=PANEL), box.hint)
+        gyro.grid(row=12, column=0, columnspan=2, sticky="new")
+        self.gyro_block = gyro
+        self.gyro_heading = tk.Label(gyro, text=tr("Gyro aiming"), font=("Segoe UI Semibold", 12), fg=ACCENT,
+                                     bg=PANEL)
+        self.gyro_heading.grid(row=0, column=0, columnspan=2, sticky="w", pady=(16, 4))
+        gyro.setting_cells, gyro.setting_names = {}, {0: tr("Gyro aiming")}
+        self._toggle(gyro, 1, "gyro_enabled", "Gyro aiming")
+        note(gyro, 2, "Aim by turning the controller: a DualShock 4 or DualSense (Xbox controllers have no gyro). "
+                      "If Steam is running, turn Steam Input off for the game, or Steam keeps the gyro.")
+        # The other gyro settings show only while Gyro aiming is on (user, 13 Dec).
+        more = make_compact(tk.Frame(gyro, bg=PANEL), box.hint)
+        more.grid(row=3, column=0, columnspan=2, sticky="new")
+        more.setting_cells, more.setting_names = {}, {}
+        self._toggle(more, 0, "gyro_ads", "Only while aiming down sights")
+        note(more, 1, "The gyro turns the view only while L2 is held.")
+        self._slider(more, 2, "gyro_sensitivity", "Gyro sensitivity (%)", 50, 300, 10)
+        note(more, 3, "100 turns the view as far as the controller turns (less while zoomed in).")
+        self._toggle(more, 4, "gyro_invert", "Invert gyro up/down")
+
+        def gyro_shown(*_):
+            if self.vars["gyro_enabled"].get():
+                more.grid()
+            else:
+                more.grid_remove()
+        self.vars["gyro_enabled"].trace_add("write", gyro_shown)
+        gyro_shown()
         self._subheading(board, 0, "Controller map")
         self.pad_map = tk.Frame(board, bg=PANEL)
         self.pad_map.grid(row=1, column=0, columnspan=2, sticky="ew")
@@ -2494,6 +2573,12 @@ class SettingsView(tk.Frame):
             frame.grid_remove()
         for frame in shown:
             frame.grid()
+        # Gyro aiming: PlayStation pads only (user, 13 Dec): hidden for Xbox, labelled "PS only" under Auto.
+        if device == "Xbox controller":
+            self.gyro_block.grid_remove()
+        else:
+            self.gyro_block.grid()
+            self.gyro_heading.configure(text=tr("Gyro aiming (PS only)") if device == "Auto" else tr("Gyro aiming"))
 
     # actions --------------------------------------------------------------
     def collect(self):

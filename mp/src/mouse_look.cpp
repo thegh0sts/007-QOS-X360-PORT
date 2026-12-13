@@ -11,6 +11,8 @@
 
 #include "generated/default/qosmp_pch.h"
 
+#include "gyro_aim.h"  // single player's src/ (target_include_directories)
+
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -100,6 +102,14 @@ extern "C" REX_FUNC(sub_821BF478) {
     } else if (!fresh) {
       g.rest_x = g.rest_y = 0.0;
     }
+  }
+  // Gyro aiming (src/gyro_aim.cpp): the controller's turning as more mouse counts, with or without mouse look.
+  int32_t gx = 0, gy = 0;
+  if (qos::gyro::TakeCounts(&gx, &gy)) {
+    const uint32_t cl = kCl + (ctx.r3.u32 & 3) * kClStride;
+    const uint32_t index = Load(base, cl + kMouseIndex) & 1;
+    Add(base, cl + kMouseDx + index * 4, gx);
+    Add(base, cl + kMouseDy + index * 4, gy);
   }
   __imp__sub_821BF478(ctx, base);
 }

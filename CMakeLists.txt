@@ -44,6 +44,7 @@ set(QOS_SOURCES
     src/audio_options.cpp
     src/pad_prompts.cpp
     src/mouse_look.cpp
+    src/gyro_aim.cpp
     src/kbm_binds.cpp
     src/takedown_keys.cpp
     src/menu_keys.cpp

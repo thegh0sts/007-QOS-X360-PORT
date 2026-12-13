@@ -2710,3 +2710,21 @@ handling: see the Bourne project's handoff before starting).
    (hint shows after 0.4 s; B quits; B on the main menu still goes back; idle 90 s for the demo: B ends it, no quit).
 2. Play further on native; compare with Xenos.
 3. Then: frame rate above 30 (see the Xenia patch note), launcher (from Eat Lead's), leak-scan git hooks.
+
+**Launcher Screen option (13 Dec, user, from WWOF; not committed):** Display > Window "Screen" (SDK monitor: "0"
+main, "2", "3"... as text; shown with 2+ screens, GetSystemMetrics(SM_CMONITORS), or a saved second screen); written
+into both tomls. WWOF's translations.
+
+**Gyro aiming (13 Dec, user): works (user 21:01: Always and While aiming, PlayStation pad, dev build):** SDK patch 0048-pad-gyro (own48, bundle qos27): --pad_gyro turns
+on SDL3's gyro sensor on controllers that have one; SDL_EVENT_GAMEPAD_SENSOR_UPDATE is integrated in the event watch
+(not queued; per-pad sensor_timestamp, gaps over 50 ms dropped) into degrees; rex::input::ConsumeGyroDelta /
+GyroAvailable / GyroLeftTrigger (pad_style.h, input_system.cpp). src/gyro_aim.cpp (both programs): --gyro_aim 0 off /
+1 always / 2 while aiming (left trigger >= 0.3), --gyro_sensitivity (1 = the view turns as far as the pad: counts =
+degrees / 0.11, the game's sensitivity 5 x m_yaw 0.022), --gyro_invert; mouse_look.cpp (SP sub_821B8908, MP
+sub_821BF478) adds the counts to cl.mouseDx/Dy before CL_MouseMove, so aiming's zoom slows it like a mouse. No new
+game addresses (editions unaffected). Launcher Controls > controller > its own block (user 21:08): "Gyro aiming"
+(gyro_enabled -> --gyro_aim 1), "Only while aiming down sights" (gyro_ads, L2 -> --gyro_aim 2), "Gyro sensitivity
+(%)" 50-300, "Invert gyro up/down"; pad_gyro on with it. Hidden (and off) for Xbox controller, heading "Gyro aiming
+(PS only)" under Auto; the brief Off/Always/While aiming choice migrates. The other three show only while Gyro aiming is on.
+Test: build_native (own48), game build, PlayStation pad: log "SDL Controller: has a gyro (on...)", "gyro aim: turned
+N degrees...", both modes, SP and MP; Steam Input may take the gyro.

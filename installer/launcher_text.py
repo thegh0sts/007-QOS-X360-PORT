@@ -3269,4 +3269,18 @@ TEXT = {
         'Auto usa una tarjeta gráfica dedicada antes que una integrada. Elige una si el juego arranca en la tarjeta equivocada (portátiles con dos).',
         'Auto usa una scheda grafica dedicata prima di una integrata. Scegline una se il gioco parte sulla scheda sbagliata (portatili con due).',
     ),
+    # The screen the game opens on (user, 13 Dec): from Wanted: Weapons of Fate's launcher.
+    'Main': ('Hauptbildschirm', 'Principal', 'Principal', 'Principale'),
+    'Screen': ('Bildschirm', 'Écran', 'Pantalla', 'Schermo'),
+    'Screen {n}': ('Bildschirm {n}', 'Écran {n}', 'Pantalla {n}', 'Schermo {n}'),
+    "The screen the game opens on, in Windows' order (Settings > System > Display numbers them).": ('Der Bildschirm, auf dem das Spiel startet, in der Reihenfolge von Windows (Einstellungen > System > Bildschirm nummeriert sie).', "L'écran sur lequel le jeu s'ouvre, dans l'ordre de Windows (Paramètres > Système > Écran les numérote).", 'La pantalla en la que se abre el juego, en el orden de Windows (Configuración > Sistema > Pantalla las numera).', "Lo schermo su cui si apre il gioco, nell'ordine di Windows (Impostazioni > Sistema > Schermo li numera)."),
+    # Gyro aiming (user, 13 Dec).
+    'Gyro aiming': ('Gyro-Zielen', 'Visée gyroscopique', 'Apuntado con giroscopio', 'Mira giroscopica'),
+    'Gyro sensitivity (%)': ('Gyro-Empfindlichkeit (%)', 'Sensibilité du gyroscope (%)', 'Sensibilidad del giroscopio (%)', 'Sensibilità giroscopio (%)'),
+    'Invert gyro up/down': ('Gyro oben/unten umkehren', 'Inverser le gyroscope haut/bas', 'Invertir giroscopio arriba/abajo', 'Inverti giroscopio su/giù'),
+    '100 turns the view as far as the controller turns (less while zoomed in).': ('Bei 100 dreht sich die Sicht so weit wie der Controller (beim Heranzoomen weniger).', 'À 100, la vue tourne autant que la manette (moins en zoomant).', 'Con 100 la vista gira tanto como el mando (menos con zoom).', 'A 100 la visuale ruota quanto il controller (meno con lo zoom).'),
+    'Gyro aiming (PS only)': ('Gyro-Zielen (nur PS)', 'Visée gyroscopique (PS uniquement)', 'Apuntado con giroscopio (solo PS)', 'Mira giroscopica (solo PS)'),
+    'Only while aiming down sights': ('Nur beim Zielen über Kimme und Korn', 'Seulement en visant', 'Solo al apuntar con la mira', 'Solo mirando con il mirino'),
+    'The gyro turns the view only while L2 is held.': ('Das Gyroskop dreht die Sicht nur, solange L2 gedrückt ist.', 'Le gyroscope ne tourne la vue que tant que L2 est enfoncée.', 'El giroscopio solo gira la vista mientras mantienes L2.', 'Il giroscopio ruota la visuale solo mentre tieni premuto L2.'),
+    "Aim by turning the controller: a DualShock 4 or DualSense (Xbox controllers have no gyro). If Steam is running, turn Steam Input off for the game, or Steam keeps the gyro.": ('Ziele, indem du den Controller drehst: mit einem DualShock 4 oder DualSense (Xbox-Controller haben kein Gyroskop). Läuft Steam, schalte Steam Input für das Spiel aus, sonst behält Steam das Gyroskop.', "Visez en tournant la manette : une DualShock 4 ou une DualSense (les manettes Xbox n'ont pas de gyroscope). Si Steam est lancé, désactivez Steam Input pour le jeu, sinon Steam garde le gyroscope.", 'Apunta girando el mando: un DualShock 4 o DualSense (los mandos de Xbox no tienen giroscopio). Si Steam está abierto, desactiva Steam Input para el juego o Steam se quedará el giroscopio.', 'Mira ruotando il controller: un DualShock 4 o un DualSense (i controller Xbox non hanno il giroscopio). Se Steam è aperto, disattiva Steam Input per il gioco, altrimenti Steam si tiene il giroscopio.'),
 }
