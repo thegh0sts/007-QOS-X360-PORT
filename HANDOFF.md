@@ -1230,7 +1230,7 @@ lines every 10 s / 60 s), game.previous.log after a second Play, crash report co
 Was the plan (kept for reference):
 
 Launcher, installer and SDK changes made and tested in Bourne (thegh0sts/bourne-conspiracy-x360-recomp, repo
-`C:\Users\kshla\source\repos\tbc-test`) for 0.3.8. Bring each one over; Bourne's files are the reference. Details of
+another folder) for 0.3.8. Bring each one over; Bourne's files are the reference. Details of
 the Bourne side: project doc `claude/player-feedback-fixes.md` (items 40, 42, 44). Order below = suggested order.
 
 1. **The launcher writes its settings into `qos.toml` (Bourne 8bcfc5b; works, user tested a hand edit surviving).**
@@ -1304,7 +1304,7 @@ the Bourne side: project doc `claude/player-feedback-fixes.md` (items 40, 42, 44
 
 ## Italian edition (3 Dec, user: "how can i support another version of the game?")
 
-The user's Italian disc (C:\Users\kshla\source\repos\007qol\qos-it-game, not in git): same title ID 415607FF, media
+The user's Italian disc (extracted outside the repo, not in git): same title ID 415607FF, media
 44C47D22, region 00FF0000 (PAL; US: media 06DD88A0, region FFFFFFFF), only an `italian` language folder. A different
 build of the same code (PE timestamps 0x48dd6be6 vs 0x48d0c2ca, both "Sep 16 2008"): SP 15,730 functions in .pdata vs
 15,727, 15,556 identical; functions moved by small shifts. Some .ff files differ by a few bytes (own shader refs needed).
@@ -2728,3 +2728,41 @@ game addresses (editions unaffected). Launcher Controls > controller > its own b
 (PS only)" under Auto; the brief Off/Always/While aiming choice migrates. The other three show only while Gyro aiming is on.
 Test: build_native (own48), game build, PlayStation pad: log "SDL Controller: has a gyro (on...)", "gyro aim: turned
 N degrees...", both modes, SP and MP; Steam Input may take the gyro.
+
+**Launcher mockup (13 Dec, user liked VODKA's launcher):** design canvas "QoS launcher: settings in rows"
+(https://claude.ai/artifact/FxXw4wCh6JstQF71uWRgso): sidebar (Play, Settings, Saves, Achievements, Multiplayer,
+Credits, version + Check for updates), Settings with underlined sub-tabs, search, "Saved" + Reset tab, one column of
+rows with the description always shown, footer status + Play MP / Play SP. Dark frame with VODKA's controls
+(segmented, drop-downs, switches), light frame with our arrow selectors. Not decided / not built.
+
+**Discord Rich Presence (13 Dec, user: on by default, mission + difficulty; written, not built):** SDK patch
+0049-presence-contexts (own49, bundle qos28): xgi_app.h presence::Contexts() = the XUserSetContext values (XGI
+0xB0006; X_CONTEXT_PRESENCE 0x8001 the mode). The title's XLAST (XDBF block XSRC, gzip'd UTF-16 XML) has the presence
+modes (0 main menu, 1 playing_mp "Playing {c7} in {c0}", 2 playing_sp "{c2}", 3 lobby, 4 party, 5 watching) and the
+context values: 0 mp map, 2 sp mission, 7 base game type, 6 playlists, 0x800A ranked/standard. tools/make_discord_strings.py
+(decrypted default.img) writes src/discord_strings.h (those texts in en/de/fr/es/it). src/discord_presence.cpp (both
+programs): Discord IPC (named pipe \\.\pipe\discord-ipc-N / Unix socket), handshake + SET_ACTIVITY (details, state,
+start time, large_image "logo"), resent on change or every 60 s, reconnect every 15 s; started from Com_Frame
+(qos::discord::Frame: SP fps_unlock.cpp reads g_gameskill, dvar pointer 0x83724478 (it: 83724578, edition_map rerun),
+MP frame_rate_fov.cpp passes -1). Cvars --discord_presence (on), --discord_app_id (empty = off: the user's Discord
+application, its ID to fill in as the default). Launcher Game Setup "Discord activity" (on). Needs: the Discord app
+(name "007: Quantum of Solace", art asset "logo"), then a test with Discord running.
+
+**Launcher redesign built (13 Dec, user picked: build now, VODKA controls, dark):** installer/qos_launcher.py's
+SettingsView rewritten after the mockup: sidebar (title, PC PORT, Play / Settings / Saves / Achievements / Multiplayer /
+Credits, version box with Check for updates or the update notice), the page on a card, footer (status dot + message,
+last save, Play MP outline, Play SP copper). Settings: sub-tabs (SubTab, underline), search (_filter: every tab, counts
+in the tab names, skips to a tab with matches), Saved mark, Reset tab (asks). Rows (_row): name + description always
+shown, control on the right: Segmented (<= 4 short choices), Dropdown, Switch, slider, PillButton; Group blocks for the
+controller / keyboard / gyro settings. Saved half a second after each change (_autosave; no Save settings / Quit /
+Defaults buttons; closing saves a pending change). Theme: dark by default, migrated once (settings "layout": 2),
+Light on Game Setup > Launcher theme. Close launcher when the game starts moved to Game Setup > Launcher. Play page:
+the poster header, last save card, update card, shortcuts. Window 1000x780. Tested only against a stand-in Tk (no Tk
+in the cloud): every page, search, update, device switch built in en/de/fr, dark and light; not yet seen on screen.
+Later on 13 Dec (user): Play page without the poster: last save, then Quick settings (display mode, output and render
+resolution, SP frame rate, input device; the same variables as the Settings rows: _choice/_toggle/_slider reuse an
+existing var) and a line about the PC (game_gpu(): the card the game uses and its VRAM from Vulkan, the game folder,
+the build). Display: Single player and Multiplayer headings, each with Frame rate and Field of view (MP's moved from
+the Multiplayer page). Control maps: a Settings tab of its own, the controller map with Xbox and PlayStation names side
+by side, then the keyboard's. Two hangs fixed on real Tk: descriptions now wrap at a fixed width (wrapping(), ROW_WIDTH)
+and scroll bars keep their room (a <Configure> rewrap loop stopped the window from ever drawing).
