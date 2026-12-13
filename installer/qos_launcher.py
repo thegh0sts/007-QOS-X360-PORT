@@ -59,7 +59,7 @@ RELEASES_URL = "https://github.com/thegh0sts/007-QOS-X360-PORT/releases/latest"
 UPDATE_ASSET = "QuantumOfSolace.exe" if IS_WINDOWS else "QuantumOfSolace-linux-x86_64"
 SETTINGS_PATH = LAUNCHER_HOME / "settings.json"
 
-TABS = ("Game files", "Display", "Graphics", "Audio", "Controls", "Cheats", "Multiplayer", "Saves", "Achievements", "Credits")
+TABS = ("Game Setup", "Display", "Graphics", "Audio", "Controls", "Cheats", "Multiplayer", "Saves", "Achievements", "Credits")
 # The Credits tab: (name, what it gave the port, website or None). Names aren't translated; the texts are.
 CREDITS = [
     ("ReXGlue SDK", "The recompiler and runtime that turn the Xbox 360 game into a PC program, built from the Xenia "
@@ -554,7 +554,7 @@ def user_data_dir(info) -> Path:
 
 
 def install_summary(s, info) -> str:
-    """The Game files tab's line under the install's folder: which disc it was installed from and the game's language
+    """The Game Setup tab's line under the install's folder: which disc it was installed from and the game's language
     (user, 4 Dec: helps with bug reports now that there are several discs). Empty for an unknown disc."""
     edition = install_edition(info)
     if not edition:
@@ -1478,10 +1478,10 @@ class SettingsView(tk.Frame):
                             text=tr("Launcher language"), font=("Segoe UI", 9), fill=DIM, anchor="e")
             self.head_top = 24 + group.winfo_reqheight() + 14
         # Play SP and Play MP in the poster's empty space at the right (user, 6 Dec; on the ground until then), the
-        # update notice just above them (its details on the Game files tab), the launcher's version under them.
+        # update notice just above them (its details on the Game Setup tab), the launcher's version under them.
         self.update_item = head.text_right(36, self.head_top, text="", font=("Segoe UI", 8, "bold"),
                                            fill=ACCENT_HOVER)
-        head.tag_bind(self.update_item, "<Button-1>", lambda _e: self.show_tab("Game files"))
+        head.tag_bind(self.update_item, "<Button-1>", lambda _e: self.show_tab("Game Setup"))
         head.tag_bind(self.update_item, "<Enter>", lambda _e: head.configure(cursor="hand2"))
         head.tag_bind(self.update_item, "<Leave>", lambda _e: head.configure(cursor=""))
         play = tk.Frame(head, bg=BG)
@@ -1534,15 +1534,16 @@ class SettingsView(tk.Frame):
             font = tkfont.Font(self, font=("Segoe UI", size, "bold"))
             if sum(font.measure(tr(n)) + 2 * padx + 2 for n in TABS) <= room:
                 break
+        # The row as wide as the page under it (user, 13 Dec): each tab grows by the same amount past its name.
         for name in TABS:
             b = RoundedTab(nav, tr(name), lambda n=name: self.show_tab(n), font=("Segoe UI", size, "bold"), padx=padx)
-            b.pack(side="left", anchor="s", padx=(0, 2))
+            b.pack(side="left", anchor="s", fill="x", expand=True, padx=(0, 0 if name == TABS[-1] else 2))
             self.tab_buttons[name] = b
 
         # The tabs in two columns of groups (user, 6 Dec, mockup "Launcher tabs: two columns, grouped"): each page's
         # box is its left column, box.right its right one; a note describes the row above it in the page's bottom
         # line (compact boxes, note()).
-        box = self._page("Game files")
+        box = self._page("Game Setup")
         right = box.right
         self._subheading(box, 0, "Install")
         setting_name(box, 1, "Install location")
@@ -1569,20 +1570,22 @@ class SettingsView(tk.Frame):
         note(right, 4, "Multiplayer keeps its own, built the same way at its first start.")
         self._toggle(right, 5, "skip_intro", "Skip intro")
         note(right, 6, "Skips the Activision, Treyarch and MGM logo videos at start-up. The legal screen stays.")
-        setting_name(right, 7, "Game settings file (qos.toml)")
-        self._button_stack(right, 7, [(tr("Use the launcher's settings"), self.use_launcher_settings)])
-        note(right, 8, "A setting changed in qos.toml or in the game's debug menu is kept until you change it here; "
+        # Moved here from Display's Overlays (user, 13 Dec).
+        self._toggle(right, 7, "hide_achievements", "Achievement pop-ups", invert=True)
+        setting_name(right, 9, "Game settings file (qos.toml)")
+        self._button_stack(right, 9, [(tr("Use the launcher's settings"), self.use_launcher_settings)])
+        note(right, 10, "A setting changed in qos.toml or in the game's debug menu is kept until you change it here; "
                        "the setting shows a note while it is. This puts all of the launcher's settings back into it "
                        "(and qosmp.toml) at the next Play.")
         # Check for updates in a section of its own, under Game (user, 6 Dec), with the version it would replace.
-        self._subheading(right, 9, "Updates")
+        self._subheading(right, 11, "Updates")
         tk.Label(right, text=tr("Launcher {version}", version=VERSION).upper(), font=("Segoe UI", 8, "bold"), fg=FG,
-                 bg=PANEL).grid(row=10, column=0, sticky="e", padx=(0, 14), pady=4)
-        self._button_stack(right, 10, [(tr("Check for updates"), lambda: self.check_updates(manual=True))])
+                 bg=PANEL).grid(row=12, column=0, sticky="e", padx=(0, 14), pady=4)
+        self._button_stack(right, 12, [(tr("Check for updates"), lambda: self.check_updates(manual=True))])
         # An update's details (user, 6 Dec): the new version, Download and update, What's new; the header's notice
         # opens this tab.
         self.update_row = tk.Frame(right, bg=PANEL)
-        self.update_row.grid(row=11, column=1, sticky="ew", pady=(2, 0))
+        self.update_row.grid(row=13, column=1, sticky="ew", pady=(2, 0))
 
         box = self._page("Display")
         right = box.right
@@ -1615,9 +1618,8 @@ class SettingsView(tk.Frame):
                        "Multiplayer has its own, on the Multiplayer tab, as it does its frame rate.")
         self._subheading(right, 5, "Overlays")
         self._choice(right, 6, "fps_counter", "FPS counter", FPS_COUNTER, ["Off", "FPS", "Detailed"])
-        self._toggle(right, 7, "hide_achievements", "Achievement pop-ups", invert=True)
-        self._toggle(right, 8, "cutscene_letterbox", "Black bars in in-game cutscenes")
-        note(right, 9, "Off: in-game cutscenes stay full screen. Video cutscenes keep their own bars.")
+        self._toggle(right, 7, "cutscene_letterbox", "Black bars in in-game cutscenes")
+        note(right, 8, "Off: in-game cutscenes stay full screen. Video cutscenes keep their own bars.")
 
         box = self._page("Graphics")
         right = box.right
@@ -1800,7 +1802,7 @@ class SettingsView(tk.Frame):
                        "be an advantage over players with a narrower view.")
         self._subheading(right, 5, "Downloadable content")
         v = self.vars["dlc_folder"] = tk.StringVar(value=self.s.get("dlc_folder", ""))
-        # Laid out like Game files (user, 27 Nov): the folder, what's in it and the note on the left, the buttons on
+        # Laid out like Game Setup (user, 27 Nov): the folder, what's in it and the note on the left, the buttons on
         # the right.
         setting_name(right, 13, "DLC folder")
         # The folder and its packs under the row, across the column (the name column is narrow).
@@ -1855,7 +1857,7 @@ class SettingsView(tk.Frame):
                      "installs it again.")
         self._button_stack(right, 13, [(tr("Choose folder..."), self.choose_dlc_folder), (tr("Clear"), lambda: v.set(""))])
 
-        # The same two columns as Game files: what's there on the left, the buttons on the right (user, 27 Nov).
+        # The same two columns as Game Setup: what's there on the left, the buttons on the right (user, 27 Nov).
         # Laid out as the mockup (user, 6 Dec): a copper heading, the summary on the left with the four buttons
         # beside it on the right, then the saves as a plain striped table with copper column headings.
         box = self._page("Saves", scroll=False)
@@ -1920,7 +1922,7 @@ class SettingsView(tk.Frame):
                                               "affiliated with or endorsed by Activision, Treyarch, MGM, Danjaq or "
                                               "Microsoft."), font=("Segoe UI", 8), fg=DIM, bg=PANEL)).grid(
             row=1, column=0, columnspan=2, sticky="ew", pady=(16, 0))
-        self.show_tab("Game files")  # always opens here, whichever tab was open last time
+        self.show_tab("Game Setup")  # always opens here, whichever tab was open last time
 
         # The ground (user, 6 Dec): one row since Play moved to the header. Save settings and Quit on the left, the
         # status line, then "Close launcher when the game starts" and Defaults on the right.
@@ -2298,13 +2300,17 @@ class SettingsView(tk.Frame):
                       lambda: values.index(v.get()) if v.get() in values else 0,
                       lambda i: v.set(values[i]), v).grid(row=row, column=1, sticky="ew", pady=2)
 
-    def _toggle(self, box, row, key, text, invert=False):
-        """A settings row: its name on the left, the switch on the right (like the drop-downs)."""
+    def _toggle(self, box, row, key, text, invert=False, switch=False):
+        """A settings row for an on/off setting: its name on the left; on the right a horizontal option selector,
+        Enabled / Disabled, across the column like the other choices (user, 13 Dec: every settings switch), or with
+        switch the slide switch."""
         v = self.vars[key] = tk.BooleanVar(value=self.s[key])
         setting_name(box, row, text)
         self.name_cells[key] = box.setting_cells[row]
-        # A plain on/off switch (user, 6 Dec; an Enabled | Disabled button group until then).
-        self._slide_switch(box, v, PANEL, invert=invert).grid(row=row, column=1, sticky="w", pady=2)
+        if switch:
+            self._slide_switch(box, v, PANEL, invert=invert).grid(row=row, column=1, sticky="w", pady=2)
+        else:
+            self._switch(box, v, PANEL, invert=invert).grid(row=row, column=1, sticky="ew", pady=2)
 
     def _combo(self, box, row, key, text, values):
         """A settings row with a drop-down, styled and sized like the toggle button groups (user, 27 Nov)."""
@@ -2561,7 +2567,7 @@ class SettingsView(tk.Frame):
             if found and version_key(found[0]) > version_key(VERSION):
                 self._show_update(*found)
                 if manual:
-                    self.status.set(tr("Version {version} is out: \"Download and update\" on the Game files tab.",
+                    self.status.set(tr("Version {version} is out: \"Download and update\" on the Game Setup tab.",
                                        version=found[0].lstrip('vV')))
             else:
                 if manual:
@@ -2571,7 +2577,7 @@ class SettingsView(tk.Frame):
             pass
 
     def _show_update(self, tag, url, exe_url=None):
-        """An update (user, 6 Dec): a small notice in the header above Play, which opens the Game files tab; there,
+        """An update (user, 6 Dec): a small notice in the header above Play, which opens the Game Setup tab; there,
         under Check for updates, the new version, Download and update and What's new."""
         if self._update_shown:
             return
@@ -2935,7 +2941,7 @@ class SettingsView(tk.Frame):
             exe = next((c for c in candidates if c.is_file()), candidates[0])
             if not exe.is_file():
                 messagebox.showerror(tr("Play MP"), tr("Multiplayer (qosmp.exe) isn't in this install yet. Reinstall "
-                                                       "the game (Game files) to build it."))
+                                                       "the game (Game Setup) to build it."))
                 return
         if not any(exe.parent.glob(plugin_glob("native"))):
             messagebox.showerror(tr("Play"), tr("The native renderer (rexgpu-native) isn't next to qos.exe. "

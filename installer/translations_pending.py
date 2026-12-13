@@ -26,8 +26,8 @@ JA = {
         'ダウンロードしてアップデート',
     "What's new":
         '更新内容',
-    'Game files':
-        'ゲームファイル',
+    'Game Setup':
+        'ゲーム設定',
     'Display':
         '画面',
     'Graphics':
@@ -476,8 +476,8 @@ JA = {
         'マルチプレイ',
     'Settings are saved with Save settings, or when you press Play SP or Play MP.':
         '設定は「設定を保存」を押すか、「シングルプレイ」または「マルチプレイ」を押したときに保存されます。',
-    "Multiplayer (qosmp.exe) isn't in this install yet. Reinstall the game (Game files) to build it.":
-        'このインストールにはまだマルチプレイ(qosmp.exe)がありません。ゲームを再インストール(ゲームファイル)してビルドしてください。',
+    "Multiplayer (qosmp.exe) isn't in this install yet. Reinstall the game (Game Setup) to build it.":
+        'このインストールにはまだマルチプレイ(qosmp.exe)がありません。ゲームを再インストール(ゲーム設定)してビルドしてください。',
     'SP shader cache':
         'シングルプレイのシェーダーキャッシュ',
     'MP shader cache':

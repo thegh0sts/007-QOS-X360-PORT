@@ -130,11 +130,11 @@ TEXT = {
         'Nouveautés',
         'Novedades',
         'Novità'),
-    'Game files': (
-        'Spieldateien',
-        'Fichiers du jeu',
-        'Archivos del juego',
-        'File di gioco'),
+    'Game Setup': (
+        'Spieleinrichtung',
+        'Configuration du jeu',
+        'Configuración del juego',
+        'Configurazione del gioco'),
     'Display': (
         'Anzeige',
         'Affichage',
@@ -1865,11 +1865,11 @@ TEXT = {
         'System Link sur votre réseau local : lancez-le avec Multijoueur. Les réglages d\'affichage et de manette sont communs avec le mode solo.',
         'System Link por tu red local: inícialo con Multijugador. Los ajustes de pantalla y de mando son los mismos que en un jugador.',
         'System Link sulla tua rete locale: avvialo con Multigiocatore. Le impostazioni di schermo e controller sono le stesse del giocatore singolo.'),
-    "Multiplayer (qosmp.exe) isn't in this install yet. Reinstall the game (Game files) to build it.": (
-        'Der Mehrspieler (qosmp.exe) ist in dieser Installation noch nicht enthalten. Installiere das Spiel neu (Spieldateien), um ihn zu erstellen.',
-        'Le multijoueur (qosmp.exe) n\'est pas encore dans cette installation. Réinstallez le jeu (Fichiers du jeu) pour le construire.',
-        'El multijugador (qosmp.exe) aún no está en esta instalación. Reinstala el juego (Archivos del juego) para crearlo.',
-        'Il multigiocatore (qosmp.exe) non è ancora in questa installazione. Reinstalla il gioco (File di gioco) per crearlo.'),
+    "Multiplayer (qosmp.exe) isn't in this install yet. Reinstall the game (Game Setup) to build it.": (
+        'Der Mehrspieler (qosmp.exe) ist in dieser Installation noch nicht enthalten. Installiere das Spiel neu (Spieleinrichtung), um ihn zu erstellen.',
+        'Le multijoueur (qosmp.exe) n\'est pas encore dans cette installation. Réinstallez le jeu (Configuration du jeu) pour le construire.',
+        'El multijugador (qosmp.exe) aún no está en esta instalación. Reinstala el juego (Configuración del juego) para crearlo.',
+        'Il multigiocatore (qosmp.exe) non è ancora in questa installazione. Reinstalla il gioco (Configurazione del gioco) per crearlo.'),
     'SP shader cache': (
         'Shader-Cache (Einzelspieler)',
         'Cache des shaders (solo)',
@@ -3236,11 +3236,11 @@ TEXT = {
         '{version} disponible (tienes la {current})',
         '{version} disponibile (hai la {current})',
     ),
-    'Version {version} is out: "Download and update" on the Game files tab.': (
-        'Version {version} ist da: „Herunterladen und aktualisieren“ im Tab Spieldateien.',
-        "La version {version} est sortie : « Télécharger et mettre à jour » dans l'onglet Fichiers du jeu.",
-        'Ya está la versión {version}: «Descargar y actualizar» en la pestaña Archivos del juego.',
-        'È uscita la versione {version}: «Scarica e aggiorna» nella scheda File di gioco.',
+    'Version {version} is out: "Download and update" on the Game Setup tab.': (
+        'Version {version} ist da: „Herunterladen und aktualisieren“ im Tab Spieleinrichtung.',
+        "La version {version} est sortie : « Télécharger et mettre à jour » dans l'onglet Configuration du jeu.",
+        'Ya está la versión {version}: «Descargar y actualizar» en la pestaña Configuración del juego.',
+        'È uscita la versione {version}: «Scarica e aggiorna» nella scheda Configurazione del gioco.',
     ),
     "The language of the game's speech, menus and subtitles, and of the launcher.": (
         'Die Sprache der Sprachausgabe, Menüs und Untertitel des Spiels und des Launchers.',
