@@ -29,6 +29,7 @@ set(QOS_MP_SOURCES
     ${QOS_SP_DIR}/src/kbm_binds.cpp
     ${QOS_SP_DIR}/src/pad_prompts.cpp
     ${QOS_SP_DIR}/src/gyro_aim.cpp
+    ${QOS_SP_DIR}/src/discord_presence.cpp
     ${QOS_SP_DIR}/src/dof.cpp
     ${QOS_SP_DIR}/src/motion_blur.cpp
     ${QOS_SP_DIR}/src/effects.cpp

@@ -46,6 +46,8 @@ void Update();  // ../src/pad_prompts.cpp: which button pictures the renderer sh
 #include <cstdint>
 #include <cstring>
 
+#include "discord_presence.h"  // single player's src/
+
 #include <rex/cvar.h>
 #include <rex/logging.h>
 
@@ -151,6 +153,7 @@ extern "C" REX_FUNC(sub_822BBEB8) {
 }
 
 extern "C" REX_FUNC(sub_8225E8B8) {
+  qos::discord::Frame(-1);  // Discord (src/discord_presence.cpp); multiplayer has no difficulty
   if (const uint32_t dvar = g_maxfps.load()) {
     const int32_t fps = FrameRate();
     uint8_t* value = base + dvar + 12;

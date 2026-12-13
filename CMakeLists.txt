@@ -45,6 +45,7 @@ set(QOS_SOURCES
     src/pad_prompts.cpp
     src/mouse_look.cpp
     src/gyro_aim.cpp
+    src/discord_presence.cpp
     src/kbm_binds.cpp
     src/takedown_keys.cpp
     src/menu_keys.cpp

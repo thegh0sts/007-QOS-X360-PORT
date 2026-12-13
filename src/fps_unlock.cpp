@@ -29,6 +29,8 @@
 #include <cstdint>
 #include <cstring>
 
+#include "discord_presence.h"
+
 #include <rex/cvar.h>
 #include <rex/logging.h>
 
@@ -113,6 +115,11 @@ extern "C" REX_FUNC(sub_822E4188) {
 }
 
 extern "C" REX_FUNC(sub_8229B7C0) {
+  // Discord (src/discord_presence.cpp): the difficulty, g_gameskill (0-3; dvar pointer 0x83724478, int at +12).
+  {
+    const uint32_t skill = LoadBE32(base + 0x83724478);
+    qos::discord::Frame(skill ? int32_t(LoadBE32(base + skill + 12)) : -1);
+  }
   if (const uint32_t dvar = g_maxfps.load()) {
     const int32_t fps = FrameRate();
     uint8_t* value = base + dvar + 12;
