@@ -2769,3 +2769,9 @@ and scroll bars keep their room (a <Configure> rewrap loop stopped the window fr
 Discord application created (user, 14 Dec): Application ID 1581912794272497756 is now --discord_app_id's default (art
 asset "logo" = the launcher icon at 1024 px). Footer status (14 Dec): "Reinstall needed" (red, Reinstall now link) when
 the game is older than the launcher or the wrong qos.exe, an available update otherwise, else "Ready to play".
+
+**Release 0.4.1 prepared (14 Dec, user: "release as 0.4.1")**: QOS_RELEASE, launcher VERSION and GAME_VERSION 0.4.1
+(installs rebuild: gyro, Discord, SDK own49), SDK bundle qos28 (own49: 0048 pad gyro, 0049 presence contexts), notes
+docs/releases/0.4.1.md. qos28 must be uploaded to the "sdk" release before the tag (gh release upload sdk
+payload\sdk\rexglue-sdk-0.10.1-qos28-win-amd64.zip, after build_installer.bat). Then tag v0.4.1, wait for
+launcher.yml and linux.yml, check the draft, publish.
