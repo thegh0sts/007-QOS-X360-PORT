@@ -2766,3 +2766,6 @@ the build). Display: Single player and Multiplayer headings, each with Frame rat
 the Multiplayer page). Control maps: a Settings tab of its own, the controller map with Xbox and PlayStation names side
 by side, then the keyboard's. Two hangs fixed on real Tk: descriptions now wrap at a fixed width (wrapping(), ROW_WIDTH)
 and scroll bars keep their room (a <Configure> rewrap loop stopped the window from ever drawing).
+Discord application created (user, 14 Dec): Application ID 1581912794272497756 is now --discord_app_id's default (art
+asset "logo" = the launcher icon at 1024 px). Footer status (14 Dec): "Reinstall needed" (red, Reinstall now link) when
+the game is older than the launcher or the wrong qos.exe, an available update otherwise, else "Ready to play".

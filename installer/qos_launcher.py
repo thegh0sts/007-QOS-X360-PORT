@@ -1851,9 +1851,12 @@ class SettingsView(tk.Frame):
         choices = launcher_choices(self.s, info)
         self.s["language"] = game_language(self.s, info)
         self.vars["launcher_language"] = tk.StringVar(value=launcher_language(self.s, info))
-        self.status = tk.StringVar(value=tr("Ready to play"))
         self.needs_rebuild = version_key(built_version(info)) < version_key(GAME_VERSION)
         self.exe_mismatch = None if self.needs_rebuild else exe_mismatch(info)
+        # The footer's resting status (user, 14 Dec): "Reinstall needed" while the game is older than this launcher
+        # (a new version installed) or isn't this install's qos.exe, else "Ready to play".
+        self.idle_status = tr("Reinstall needed") if self.needs_rebuild or self.exe_mismatch else tr("Ready to play")
+        self.status = tk.StringVar(value=self.idle_status)
         self._update_shown = False
 
         # The footer: the status and the last save on the left, Play MP and Play SP on the right.
@@ -1875,13 +1878,18 @@ class SettingsView(tk.Frame):
         status = tk.Label(line, textvariable=self.status, font=("Segoe UI", 10), fg=FG, bg=BG, anchor="w",
                           justify="left", wraplength=470)
         status.pack(side="left")
+        if self.needs_rebuild or self.exe_mismatch:
+            text_link(line, tr("Reinstall now"), on_reinstall, bg=BG, font=("Segoe UI", 10, "underline")).pack(
+                side="left", padx=(12, 0))
         self.last_save_label = tk.Label(left, text="", font=("Segoe UI", 9), fg=DIM, bg=BG, anchor="w")
         self.last_save_label.pack(side="top", anchor="w", padx=(19, 0), pady=(2, 0))
 
         def show_status(*_):
-            ready = self.status.get() == tr("Ready to play")
+            text = self.status.get()
+            colour = ready_colour() if text == tr("Ready to play") else WARN if text == tr("Reinstall needed") \
+                else ACCENT
             dot.delete("all")
-            dot.create_oval(1, 1, 9, 9, fill=ready_colour() if ready else ACCENT, outline="")
+            dot.create_oval(1, 1, 9, 9, fill=colour, outline="")
             # A long message takes the last save's line.
             status.configure(font=("Segoe UI", 10) if len(self.status.get()) < 70 else ("Segoe UI", 9))
         self.status.trace_add("write", show_status)
@@ -3080,6 +3088,10 @@ class SettingsView(tk.Frame):
             return
         self._update_shown = True
         version = tag.lstrip("vV")
+        if self.idle_status == tr("Ready to play"):
+            self.idle_status = tr("{version} available (you have {current})", version=version, current=VERSION)
+            if self.status.get() == tr("Ready to play"):
+                self.status.set(self.idle_status)
         self.update_link.configure(text=tr("Update available") + f": {version}", font=("Segoe UI", 9, "bold"))
         self.update_link.bind("<Button-1>", lambda _e: self.show_tab("Game Setup"))
         for row, bg in ((self.update_row, PANEL), (self.play_update, PANEL)):

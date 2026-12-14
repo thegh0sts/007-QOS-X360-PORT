@@ -47,7 +47,9 @@
 
 REXCVAR_DEFINE_BOOL(discord_presence, true, "Discord",
                     "Show what you're doing in the game on your Discord profile while Discord is running");
-REXCVAR_DEFINE_STRING(discord_app_id, "", "Discord",
+// The port's Discord application (user, 14 Dec): "007: Quantum of Solace", art asset "logo". An Application ID is
+// public (Discord shows it to everyone), so it's fine in the source.
+REXCVAR_DEFINE_STRING(discord_app_id, "1581912794272497756", "Discord",
                       "The Discord application the activity is shown as (its Application ID)");
 
 namespace qos::discord {
