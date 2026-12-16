@@ -2841,3 +2841,16 @@ btn_left shows the game's 748B7606A1F93C3C (xbox.txt)". With a loaded save the g
 the sprint hint fell back to x_ls; 0125 now also looks for an unseen source in guest memory within 4 MiB of the slot
 (readable pages only, QueryProtect; once per slot address; log "the game's ... found at ... near ..."). Tested on the
 PC 16 Dec: the Xbox sprint hint shows the game's left stick, switching to the keyboard shows Shift.
+
+## Player report: first-person gun flickering in the Mitchell chase (16 Dec, open)
+A player reports the gun appearing and disappearing rapidly at certain points of the Siena rooftops chase (renders at
+4K; their screenshot, SAF with ARO scope, looks like the default FOV 65). siena_rooftops.gsc only hides the view model
+during two camera moves (event_5_to_6_camera, hideviewmodel / showviewmodel), nothing repeated; src/lod.cpp's FOV
+correction only matters above 65. Not reproduced on the PC (16 Dec, the user's own save copied to a test root, render
+scale 1 and 3). Waiting on the player's version, GPU and driver, settings, OS, a video and a log.
+
+**Release 0.4.2 prepared (16 Dec, user: "release as 0.4.2 for both windows and linux")**: QOS_RELEASE, launcher
+VERSION and GAME_VERSION 0.4.2 (installs rebuild: KBM in Auto, hint pictures, native 0124-0125), SDK bundle qos29,
+notes docs/releases/0.4.2.md. qos29 must be uploaded to the "sdk" release before the tag (gh release upload sdk
+payload\sdk\rexglue-sdk-0.10.1-qos29-win-amd64.zip, after build_installer.bat; Linux builds its own in linux.yml).
+Then tag v0.4.2, wait for launcher.yml and linux.yml, check the draft, publish.
