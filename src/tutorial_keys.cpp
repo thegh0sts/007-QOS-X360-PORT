@@ -13,17 +13,16 @@
 // (scaleform/CmSharedPlatform.gfx), which also holds btn_left, btn_right, btn_navigate_h/v/all.
 //
 // So two commands on one pad button get one picture: "move" and "+dash" both the left stick, "+stance" the menus'
-// B. The keyboard prompts (prompts/keyboard.txt) swap pictures by texture, so they can't tell them apart. While
-// keyboard prompts are on, this hook gives such commands a picture of their own from the library's unused ones,
-// which keyboard.txt then shows as the right key:
+// B. The prompt lists (prompts/*.txt) swap pictures by texture, so they can't tell them apart. This hook gives such
+// commands a picture of their own from the library's unused ones, in every mode (14 Dec), which each list then shows
+// as its device's button (keyboard.txt the key, playstation.txt and xbox.txt the pad's):
 //   +dash   -> btn_left   (Shift: sprint)
 //   +stance -> btn_right  (C: stance)
 //   +cover  -> btn_navigate_h (E: cover; the menus' A picture, btn_accept, then shows Enter like the title screen)
 //   +cover  -> btn_navigate_h (E)
-// Some hints are reworded for keyboard too (user, 24 Nov), in sub_823D5480's call of sub_822C7298
+// Some hints are reworded (user, 24 Nov; for every device since 16 Dec), in sub_823D5480's call of sub_822C7298
 // (SEH_LocalizeTextMessage: localized text for the string id; hooked only while sub_823D5480 runs):
-//   "Click [[{+dash}]] while pushing forward to sprint"  -> "Holding [[{+dash}]] while pressing [[{kbm_w}]] to sprint"
-//   "Press [[{weapnext}]] to switch weapons"              -> "Press [[{weapnext}]] / [[{kbm_2}]] to switch weapons"
+//   (sprint and weapons: no longer reworded since 16 Dec, the game's own words with every device)
 //   "Press up on the D-Pad to change the fire mode"       -> "Press [[{nextfiretype}]] to change the fire mode"
 //   "Press Down on the D-Pad to attach/remove ..."        -> "Press [[{togglesilencer}]] to attach/remove ..."
 // with more pictures from the library: kbm_w -> btn_navigate_all (W), kbm_2 -> btn_navigate_v (2), nextfiretype ->
@@ -66,6 +65,7 @@ REXCVAR_DEFINE_BOOL(tutorial_keys_html, true, "Input",
 
 namespace qos::pad_prompts {
 bool Keyboard();
+bool PlayStation();
 }  // namespace qos::pad_prompts
 
 namespace {
@@ -73,11 +73,15 @@ namespace {
 struct Swap {
   const char* command;
   const char* image;
+  // Also with Xbox buttons. All of them since 16 Dec: xbox.txt shows the spare pictures as copies of the game's own
+  // left stick, B and A (native patch 0125, "from="), so a hint shown on the Xbox pad still has a picture of its own
+  // that the keyboard list shows as Shift, C or E after a switch (with the game's shared left stick it showed S).
+  bool xbox = true;
   uint32_t guest = 0;  // the image name as a wide (UTF-16BE) string in guest memory
 };
 Swap g_swaps[] = {{"+dash", "btn_left"},          {"+stance", "btn_right"},        {"+cover", "btn_navigate_h"},
-                  {"kbm_w", "btn_navigate_all"},   {"kbm_2", "btn_navigate_v"},     {"nextfiretype", "btn_nav_up"},
-                  {"togglesilencer", "btn_nav_down"},
+                  {"kbm_w", "btn_navigate_all"},   {"kbm_2", "btn_navigate_v"},     {"nextfiretype", "btn_nav_up", true},
+                  {"togglesilencer", "btn_nav_down", true},
                   // tutorial_keys_test: the spare pictures, one each
                   {"kbm_t1", "btn_left"},          {"kbm_t2", "btn_right"},         {"kbm_t3", "btn_navigate_h"},
                   {"kbm_t4", "btn_navigate_v"},    {"kbm_t5", "btn_navigate_all"},  {"kbm_t6", "btn_nav_up"},
@@ -89,12 +93,18 @@ uint32_t g_test_text = 0;
 struct Reword {
   const char* find;
   const char* replace;
+  // With every device (user, 16 Dec): the fire mode and silencer hints show the D-pad's picture on the pad too (the
+  // game's own btn_nav_up / btn_nav_down, which no pad list replaces), as on the Xbox 360, instead of "up on the
+  // D-Pad" in words; and a hint shown on one device then reads right on the other.
+  bool every_device;
 };
 constexpr Reword kRewords[] = {
-    {"Click [[{+dash}]] while pushing forward to sprint", "Holding [[{+dash}]] while pressing [[{kbm_w}]] to sprint"},
-    {"Press [[{weapnext}]] to switch weapons", "Press [[{weapnext}]] / [[{kbm_2}]] to switch weapons"},
-    {"Press up on the D-Pad to change the fire mode", "Press [[{nextfiretype}]] to change the fire mode"},
-    {"Press Down on the D-Pad to attach/remove", "Press [[{togglesilencer}]] to attach/remove"},
+    // The sprint and weapons hints keep the game's own words with every device (user, 16 Dec: one picture each, as on
+    // the consoles, so a hint reads right after switching device): "Click [[{+dash}]] while pushing forward to
+    // sprint", "Press [[{weapnext}]] to switch weapons". Until then the keyboard had "Holding [[{+dash}]] while
+    // pressing [[{kbm_w}]] to sprint" and "Press [[{weapnext}]] / [[{kbm_2}]] to switch weapons".
+    {"Press up on the D-Pad to change the fire mode", "Press [[{nextfiretype}]] to change the fire mode", true},
+    {"Press Down on the D-Pad to attach/remove", "Press [[{togglesilencer}]] to attach/remove", true},
 };
 thread_local bool t_in_translate = false;  // inside sub_823D3A08
 struct TranslateReword {
@@ -109,7 +119,7 @@ constexpr TranslateReword kTranslateRewords[] = {
     {"Press up on the D-Pad", "btn_nav_up", "X"},
 };
 thread_local bool t_in_hint = false;  // inside sub_823D5480 (hint text with [[{cmd}]] tokens)
-std::unordered_map<std::string, uint32_t> g_reworded;  // original text -> reworded copy in guest memory
+std::unordered_map<std::string, uint32_t> g_reworded;  // "k:" or "p:" + original text -> reworded copy (guest)
 int g_reworded_logged = 0;
 
 uint32_t GuestText(uint8_t* base, const std::string& text) {
@@ -137,13 +147,19 @@ extern "C" REX_FUNC(sub_823D4580) {
   char command[64] = {};
   const char* src = reinterpret_cast<const char*>(base + ctx.r4.u32);
   for (int i = 0; i < 63 && src[i]; ++i) command[i] = src[i];
-  const bool keys = REXCVAR_GET(tutorial_keys) && qos::pad_prompts::Keyboard();
+  // In every mode since 14 Dec (keyboard and mouse part of Auto): a hint picks its pictures once, when it's shown,
+  // so a picture of its own per command lets each prompt list (xbox.txt, playstation.txt, keyboard.txt) show it as
+  // that device's button, and a hint that's up when the player switches device changes with the rest. The rewording
+  // below stays keyboard-only (it's text, chosen when the hint is shown).
+  const bool keys = REXCVAR_GET(tutorial_keys);
+  const bool xbox = !qos::pad_prompts::Keyboard() && !qos::pad_prompts::PlayStation();
   uint32_t swap = 0;
   {
     std::lock_guard<std::mutex> lock(g_mutex);
     if (keys) {
       for (Swap& s : g_swaps) {
         if (std::strcmp(command, s.command) != 0) continue;
+        if (xbox && !s.xbox) break;  // the game's own Xbox picture
         if (!s.guest) s.guest = GuestWide(base, s.image);
         swap = s.guest;
         break;
@@ -207,23 +223,26 @@ extern "C" REX_FUNC(sub_822C7298) {
     TranslateLocalized(ctx, base);
     return;
   }
-  if (!t_in_hint || !ctx.r3.u32 || !REXCVAR_GET(tutorial_keys) || !qos::pad_prompts::Keyboard()) return;
+  if (!t_in_hint || !ctx.r3.u32 || !REXCVAR_GET(tutorial_keys)) return;
+  const bool keyboard = qos::pad_prompts::Keyboard();
   const std::string text(reinterpret_cast<const char*>(base + ctx.r3.u32));
   std::lock_guard<std::mutex> lock(g_mutex);
-  if (REXCVAR_GET(tutorial_keys_test)) {
+  if (REXCVAR_GET(tutorial_keys_test) && keyboard) {
     if (!g_test_text) g_test_text = GuestText(base, kTestText);
     if (g_test_text) ctx.r3.u64 = g_test_text;
     return;
   }
-  auto it = g_reworded.find(text);
+  const std::string key = (keyboard ? "k:" : "p:") + text;  // the keyboard's rewording and the pad's differ
+  auto it = g_reworded.find(key);
   if (it == g_reworded.end()) {
     std::string out = text;
     for (const Reword& r : kRewords) {
+      if (!keyboard && !r.every_device) continue;
       const size_t at = out.find(r.find);
       if (at != std::string::npos) out.replace(at, std::strlen(r.find), r.replace);
     }
     const uint32_t guest = out == text ? 0 : GuestText(base, out);
-    it = g_reworded.emplace(text, guest).first;
+    it = g_reworded.emplace(key, guest).first;
     if (guest && g_reworded_logged < 16) {
       ++g_reworded_logged;
       REXLOG_INFO("tutorial keys: \"{}\" -> \"{}\"", text, out);

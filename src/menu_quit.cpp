@@ -10,8 +10,8 @@
 // - The dvar ui_reachedIIS: "Has the player reached the PRESS START IIS? 0 not yet, 1-2 there now (normal=1/
 //   brightness=2), 3 past it". Registered through Dvar_RegisterInt (sub_822E4188, hooked in fps_unlock.cpp, which
 //   passes every registration to OnDvarRegistered here); its current value is the big-endian int at dvar + 12.
-//   1 and 2 are both the title screen (2 when the brightness setup follows it, as at a first start: seen on the PC
-//   2026-11-20, the Press Start screen showed with 2); 3 is past it.
+//   In practice 2 is the Press Start screen (seen on the PC 2026-11-20 and 13 Dec) and 1 a new profile's brightness
+//   setup at its first start (16 Dec), so only 2 counts; 3 is past it.
 // - Attract mode: after com_attractmodeduration (90 s) without input, the title screen plays a demo. sub_821AF8C8
 //   starts it ("InAttract") and sets the byte at 0x827CDD8C to 1; sub_821AF7B8 clears it when the demo ends. While it
 //   is set, B is left to the game (it ends the demo) and no hint shows (the demo is a video too: see below).
@@ -179,7 +179,10 @@ void OnPad(uint8_t* base, uint32_t user, uint16_t buttons) {
       REXLOG_INFO("menu_b_quit: video {}{}", name[0] ? name : "(none)", background ? " (menu background)" : "");
       std::memcpy(s.video_name_logged, name, sizeof(name));
     }
-    const bool title = (reached == 1 || reached == 2) && !attract && !video;
+    // Only 2 (user, 16 Dec): a new profile's first start shows the brightness setup with ui_reachedIIS 1 (and the
+    // menu background bink_bkg_loop_0), and the prompts showed over it; the Press Start screen is 2 (bink_bkg_loop_1),
+    // whatever the dvar's description says ("normal=1/brightness=2").
+    const bool title = reached == 2 && !attract && !video;
     if (title != s.title) {
       s.title = title;
       s.since = now;

@@ -108,9 +108,10 @@ ANISOTROPY = {TEXTURE_FILTERING[1]: 4, TEXTURE_FILTERING[2]: 8, TEXTURE_FILTERIN
 FPS = ["30 (original)", "40", "50", "60", "90", "120"]
 FPS_RATE = {FPS[0]: 30, FPS[1]: 40, FPS[2]: 50, FPS[3]: 60, FPS[4]: 90, FPS[5]: 120}
 FPS_COUNTER = ["Off", "FPS", "Detailed (frame times, GPU, CPU, memory)"]
-# Input device (Controls tab). Auto: controllers only, with Xbox or PlayStation prompts to match the one connected
-# (keyboard and mouse off, user 24 Nov). The others pick one device and fix the prompts to it
-# (src/pad_prompts.cpp --pad_prompts); keyboard and mouse is on only for "Keyboard and mouse".
+# Input device (Controls tab). Auto: the controllers and the keyboard and mouse, whichever was used last, the prompts
+# following it (Xbox or PlayStation buttons to match the pad; user 14 Dec, once the tutorial hints could change
+# their pictures with the device: src/tutorial_keys.cpp, prompts/xbox.txt). The others pick one device and fix the
+# prompts to it (src/pad_prompts.cpp --pad_prompts); "Keyboard and mouse" turns the controllers off.
 INPUT_DEVICES = ["Auto", "Keyboard and mouse", "Xbox controller", "PlayStation controller"]
 INPUT_PROMPTS = {"Auto": "auto", "Keyboard and mouse": "keyboard", "Xbox controller": "xbox",
                  "PlayStation controller": "playstation"}
@@ -986,16 +987,20 @@ def game_cvars(s, screen=None) -> dict:
     c["right_stick_deadzone_percentage"] = deadzone
     c["vibration"] = bool(s.get("vibration", True))
     device = s.get("input_device", "Auto")
-    kbm = device == "Keyboard and mouse"
+    kbm_only = device == "Keyboard and mouse"
+    kbm = kbm_only or device == "Auto"  # the keyboard and mouse work (Auto: beside the controllers)
     c["pad_prompts"] = INPUT_PROMPTS.get(device, "auto")
-    # Aim assist: controller all three, keyboard and mouse Target Snap only (the game holds Follow and Stick off).
-    if kbm:
+    # Aim assist: controller all three, keyboard and mouse Target Snap only (the game holds Follow and Stick off while
+    # the keyboard and mouse are in use: src/aim_assist.cpp; aim_kbm_target_snap is Snap's value then, for Auto).
+    if kbm_only:
         c["aim_target_follow"], c["aim_target_stick"] = -1, -1
         c["aim_target_snap"] = 1 if s.get("kbm_aim_snap", True) else 0
+        c["aim_kbm_target_snap"] = -1
     else:
         c["aim_target_follow"] = 1 if s.get("aim_follow") else 0
         c["aim_target_stick"] = 1 if s.get("aim_stick", True) else 0
         c["aim_target_snap"] = 1 if s.get("aim_snap", True) else 0
+        c["aim_kbm_target_snap"] = (1 if s.get("kbm_aim_snap", True) else 0) if kbm else -1
     # Gyro aiming: the SDK turns the controllers' gyro on (pad_gyro) and the game adds its turning as mouse movement.
     # Off with keyboard and mouse or an Xbox controller picked (no gyro there; the section is hidden).
     gyro = 0
@@ -1009,7 +1014,7 @@ def game_cvars(s, screen=None) -> dict:
     # input_backend none (SDK patch 0026): no controller driver, so a connected pad does nothing.
     c["mnk_mode"] = kbm
     c["mnk_mouse"] = kbm
-    c["input_backend"] = "none" if kbm else "sdl"
+    c["input_backend"] = "none" if kbm_only else "sdl"
     c["mouse_sensitivity"] = int(s.get("mouse_sensitivity", 100)) / 100 if kbm else 1.0
     c["mouse_invert"] = bool(s.get("mouse_invert")) and kbm
     return c
@@ -1117,7 +1122,7 @@ def exe_mismatch(info):
 # the toml is shown under the launcher setting it belongs to. (From Bourne 0.3.10.)
 _DISPLAY_CVARS = ("fullscreen", "resolution", "video_mode_width", "video_mode_height", "window_width", "window_height",
                   "fullscreen_exclusive")
-_AIM_CVARS = ("aim_target_follow", "aim_target_stick", "aim_target_snap")
+_AIM_CVARS = ("aim_target_follow", "aim_target_stick", "aim_target_snap", "aim_kbm_target_snap")
 _INPUT_CVARS = ("pad_prompts", "mnk_mode", "mnk_mouse", "input_backend", "mouse_sensitivity", "mouse_invert") + _AIM_CVARS
 LAUNCHER_CVARS = {
     "monitor": ("monitor",),
@@ -2151,7 +2156,7 @@ class SettingsView(tk.Frame):
         self._choice(quick, "fps", "Single player frame rate", FPS, ["30", "40", "50", "60", "90", "120"],
                      listed=True, desc="30 is the original. 90 and 120 are experimental.")
         self._choice(quick, "input_device", "Input device", INPUT_DEVICES, ["Auto", "KBM", "XBOX", "PS"],
-                     desc="Auto matches the buttons on screen to your controller.")
+                     desc="Auto: a controller or the keyboard and mouse, the buttons on screen following the one you use.")
 
     def _settings_page(self, name):
         holder, inner, canvas = self._scroll_area(self.settings_area, name)
@@ -2363,7 +2368,8 @@ class SettingsView(tk.Frame):
         page = self._settings_page("Controls")
         self._section(page, "Input")
         self._choice(page, "input_device", "Input device", INPUT_DEVICES, ["Auto", "KBM", "XBOX", "PS"],
-                     desc="Auto plays with a controller, with Xbox or PlayStation buttons to match the one connected.")
+                     desc="Auto plays with a controller or the keyboard and mouse, whichever you use: the buttons on "
+                          "screen follow it, Xbox or PlayStation to match the controller.")
         # Only the settings of the chosen device are shown: controller ones for Auto, Xbox and PlayStation, keyboard
         # ones for keyboard and mouse; each with its map under it.
         pad = self._group(page)
@@ -2987,8 +2993,10 @@ class SettingsView(tk.Frame):
 
     def _input_device_changed(self):
         device = self.vars["input_device"].get()
-        keyboard = device == "Keyboard and mouse"
-        shown, hidden = (self.kbm_settings, self.pad_settings) if keyboard else (self.pad_settings, self.kbm_settings)
+        # Auto has both the controllers and the keyboard and mouse (14 Dec), so both their settings.
+        shown = {"Auto": self.pad_settings + self.kbm_settings, "Keyboard and mouse": self.kbm_settings}.get(
+            device, self.pad_settings)
+        hidden = [f for f in self.pad_settings + self.kbm_settings if f not in shown]
         for frame in hidden:
             frame.grid_remove()
         for frame in shown:

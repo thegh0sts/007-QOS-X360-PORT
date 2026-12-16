@@ -2775,3 +2775,69 @@ the game is older than the launcher or the wrong qos.exe, an available update ot
 docs/releases/0.4.1.md. qos28 must be uploaded to the "sdk" release before the tag (gh release upload sdk
 payload\sdk\rexglue-sdk-0.10.1-qos28-win-amd64.zip, after build_installer.bat). Then tag v0.4.1, wait for
 launcher.yml and linux.yml, check the draft, publish.
+
+**Title screen prompts during the first start's setup (user, 15 Dec, Steam Deck):** "A SELECT / B QUIT (HOLD)" showed
+on the brightness setup and the other first-start screens after Press Start, which keep ui_reachedIIS at 2 (and holding
+B there would have quit). First try (A or Start on the title screen marks it left) didn't help: logs qos_308/309
+(fresh --user_data_root, 16 Dec) show the brightness setup comes up straight after the intro with ui_reachedIIS **1**
+and background bink_bkg_loop_0, while the Press Start screen is ui_reachedIIS **2** with bink_bkg_loop_1 (qos_306).
+src/menu_quit.cpp now counts only 2 as the title screen. (UiContext's menu stack, 0x83725CD0 +0x134/+0x174, read
+nothing here: the front end isn't CoD menus on that stack.) Not enough (user, 16 Dec, fresh --user_data_root on the PC: ENTER SELECT /
+ESC QUIT (HOLD) over the brightness screen, which comes up with ui_reachedIIS 2, no press before it). Now also the UI's
+top menu (UiContext 0x83725CD0, it 0x83725DD8: menuStack +0x134, openMenuCount +0x174, from UI_SetActiveMenu
+sub_822CF7C0 -> Menus_OpenByName sub_822D69F8 -> sub_822D6850; menuDef_t's first word is its name): no hint on a menu
+with "bright" in its name. Log "menu_b_quit: top menu <name>" (first 40 changes) shows the names: if the brightness
+menu isn't named so, or is a Scaleform movie inside the same menu, it shows there.
+
+**Parked (user, 15 Dec):** written 14-15 Dec, not built or committed, kept out of main for now: Steam Deck / read-only Linux build container (qos_installer setup_box / relaunch_in_box,
+docs/linux.md section); SDK 0050-renderdoc-noload (own50: RenderDoc's overlay and cost on the Deck when merely
+installed); render resolutions 854x480 / 960x540. On the PC: git stash "parked 15 Dec ..." (git stash list).
+Findings kept: the Deck is CPU-bound (YouTube Siena: GPU 12 of 29 ms); Deck controls need starting through Steam
+(Steam Input); a minimal Arch container needs fontconfig + fonts for the launcher.
+
+**Auto with keyboard and mouse, unparked (user, 16 Dec; not built yet):** Auto passes mnk_mode / mnk_mouse with
+input_backend sdl (controllers and keyboard both work, the prompts follow the last used); the Controls tab shows the
+controller's and the keyboard's settings under Auto; src/aim_assist.cpp holds keyboard aim assist (Follow/Stick off,
+--aim_kbm_target_snap) only while KeyboardMouseActive(). Tutorial hints: src/tutorial_keys.cpp gives +dash, +stance and
++cover their spare library pictures (btn_left, btn_right, btn_navigate_h; btn_navigate_all for the keyboard's sprint
+rewording) in every mode, and each prompt list shows them as its device's button: keyboard.txt keys, playstation.txt
+t_l3 / ps_circle / ps_cross / t_l, new prompts/xbox.txt x_ls / x_b / x_a / x_ls (art: tools/make_ps_buttons.py). Mode 0
+had no list: native 0124-xbox-prompt-list reads xbox.txt for it (the "any list" query is kAnyPromptMode -1). Bundle
+qos29 (native changed; SDK own49 as released). The rewording itself (sprint, weapons, fire mode, silencer, the long
+boxes' text) is still chosen when a hint is shown. Test: build_native, game; Auto: Xbox pad cover/stance/sprint hints
+A/B/LS; a hint up, press a key: E/C/Ctrl, touch the pad: back; DualSense cross/circle/L3; log "...xbox.txt: 0
+textures, 0 images, 4 replaced textures".
+Fire mode and silencer hints on the pad (user, 16 Dec, from footage of the hint with a D-pad picture): the reworded
+"Press [[{nextfiretype}]] to change the fire mode" and "Press [[{togglesilencer}]] to attach/remove" are now used with
+every device (kRewords every_device; the cache is keyed per keyboard / pad), so the pad shows the game's own
+btn_nav_up / btn_nav_down D-pad pictures (no pad list replaces them) instead of "up/Down on the D-Pad" in words, and
+the keyboard the X / 4 keys. Sprint and weapons rewording stays keyboard-only.
+PlayStation D-pad for those two hints (user, 16 Dec: the fire mode hint kept the game's Xbox-style D-pad with the
+DualSense): playstation.txt replaces btn_nav_up / btn_nav_down with t_dpad_up / t_dpad_down (tools/make_ps_buttons.py
+dpad(): four PS arrow keys, the pressed one lit).
+Xbox D-pad for those hints (user, 16 Dec: blank with the Xbox pad, so the library's btn_nav_up / btn_nav_down have no
+art of their own): xbox.txt replaces them with x_dpad_up / x_dpad_down (make_ps_buttons.py xdpad(): a plus-shaped pad,
+the pressed arm and arrow lit).
+Xbox keeps the game's own pictures for sprint, stance and cover (user, 16 Dec: our LS block instead of the game's LS
+in the sprint hint): src/tutorial_keys.cpp swaps them only with PlayStation or keyboard prompts (Swap::xbox false);
+the D-pad ones (nextfiretype, togglesilencer) swap with Xbox too. Trade-off: a hint shown with the Xbox pad and then
+switched to the keyboard shows the game's picture's keyboard key (tutorial_ls -> S, not Ctrl) until the next hint.
+xbox.txt's x_ls / x_b / x_a stay for the other way round (shown on keyboard or PS, then switched to Xbox).
+Sprint rewording (user, 16 Dec: shown on the keyboard, switched to the Xbox pad, it read "Holding LS while pressing
+LS"): now "Holding [[{+dash}]] while moving forward to sprint" (no kbm_w picture), which reads right on either device.
+The weapons rewording "Press [[{weapnext}]] / [[{kbm_2}]]" still has a keyboard-only second picture.
+Then (user, 16 Dec): sprint and weapons hints not reworded at all any more, the game's own words with every device
+("Click [[{+dash}]] while pushing forward to sprint", "Press [[{weapnext}]] to switch weapons"), one picture each as
+on the consoles. Only fire mode and silencer are reworded (words -> D-pad picture), for every device. kbm_w / kbm_2
+and their pictures are now unused.
+Slot B for Xbox too (user, 16 Dec, after the sprint hint showed S on the keyboard when it had come up on the Xbox pad
+with the game's shared tutorial_ls): native patch 0125-prompt-copy-texture: "replace ... from=<hash>" shows another
+of the game's own textures in a texture's place (same size and format; NoteTexture remembers where each from-texture
+was loaded, CopySource gives it when the bytes and format match and the memory still hashes to it; LoadTexture then
+decodes from there, base_page swapped; single-level only). xbox.txt: btn_left from tutorial_ls, btn_right from
+btn_back, btn_navigate_h from btn_accept (fallback x_ls / x_b / x_a until the game has loaded them).
+src/tutorial_keys.cpp swaps sprint / stance / cover with Xbox prompts again (Swap::xbox true). Log "pad prompts:
+btn_left shows the game's 748B7606A1F93C3C (xbox.txt)". With a loaded save the game hadn't drawn tutorial_ls yet, so
+the sprint hint fell back to x_ls; 0125 now also looks for an unseen source in guest memory within 4 MiB of the slot
+(readable pages only, QueryProtect; once per slot address; log "the game's ... found at ... near ..."). Tested on the
+PC 16 Dec: the Xbox sprint hint shows the game's left stick, switching to the keyboard shows Shift.

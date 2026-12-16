@@ -35,7 +35,13 @@ def symbol_mask(kind, dx=0.0, dy=0.0, k=1.0):
     m = Image.new("L", (N * S, N * S), 0)
     g = ImageDraw.Draw(m)
     cx, cy = C + dx, C + dy
-    if kind == "cross":
+    if kind.startswith("letter:"):  # an Xbox face button's letter (xbox.txt's pictures)
+        from PIL import ImageFont
+        f = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", int(27 * k * S))
+        text = kind.split(":", 1)[1]
+        b = g.textbbox((0, 0), text, font=f)
+        g.text((cx * S - (b[0] + b[2]) / 2, cy * S - (b[1] + b[3]) / 2), text, font=f, fill=255)
+    elif kind == "cross":
         a, t = 10.0 * k, 5.2 * k  # half extent, stroke width
         for sx in (-1, 1):
             g.line(((cx - a) * S, (cy - a * sx) * S, (cx + a) * S, (cy + a * sx) * S), fill=255, width=int(t * S))
@@ -179,6 +185,70 @@ def dark_pill(text, out):
     print(out)
 
 
+def dpad(lit, out):
+    # A PlayStation D-pad for the tutorial hints (16 Dec: the fire mode and silencer hints' btn_nav_up / btn_nav_down,
+    # which otherwise show the game's Xbox-style D-pad): four separate arrow keys pointing out from the middle, the
+    # pressed one (lit: "up" or "down") light grey like the dark_pill letters, the others dark, with the tutorial
+    # pictures' black edge and soft shadow.
+    n = 64 * S
+    c, w, tip, end = 32 * S, 8 * S, 6 * S, 29 * S  # middle, half width, gap to the middle, length from the middle
+
+    def key(direction):
+        # The up key, then turned: a rectangle out from the middle with a point towards it.
+        pts = [(-w, -end), (w, -end), (w, -tip - w), (0, -tip), (-w, -tip - w)]
+        turn = {"up": lambda x, y: (x, y), "down": lambda x, y: (x, -y), "left": lambda x, y: (y, x),
+                "right": lambda x, y: (-y, x)}[direction]
+        return [(c + turn(x, y)[0], c + turn(x, y)[1]) for x, y in pts]
+
+    img = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    sh = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    for d in ("up", "down", "left", "right"):
+        ImageDraw.Draw(sh).polygon([(x + S, y + 2 * S) for x, y in key(d)], fill=(0, 0, 0, 150))
+    img.alpha_composite(sh.filter(ImageFilter.GaussianBlur(S * 2)))
+    g = ImageDraw.Draw(img)
+    for d in ("up", "down", "left", "right"):
+        g.polygon(key(d), fill=(197, 198, 197, 255) if d == lit else (88, 89, 88, 255), outline=(30, 32, 30, 255),
+                  width=2 * S)
+    img.resize((64, 64), Image.LANCZOS).save(out)
+    print(out)
+
+
+def xdpad(lit, out):
+    # An Xbox D-pad for the same hints (xbox.txt; the game's own btn_nav_up / btn_nav_down turned out blank with an Xbox
+    # pad, 16 Dec): one plus-shaped pad in the tutorial pictures' dark grey with a black edge, a small arrow on each
+    # arm, the pressed direction's arm and arrow lit.
+    n = 64 * S
+    c, w, end = 32 * S, 9 * S, 27 * S
+    img = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    sh = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    gs = ImageDraw.Draw(sh)
+    gs.rounded_rectangle((c - w + S, c - end + 2 * S, c + w + S, c + end + 2 * S), radius=3 * S, fill=(0, 0, 0, 150))
+    gs.rounded_rectangle((c - end + S, c - w + 2 * S, c + end + S, c + w + 2 * S), radius=3 * S, fill=(0, 0, 0, 150))
+    img.alpha_composite(sh.filter(ImageFilter.GaussianBlur(S * 2)))
+    g = ImageDraw.Draw(img)
+    edge, body, light = (30, 32, 30, 255), (88, 89, 88, 255), (197, 198, 197, 255)
+    for box in ((c - w, c - end, c + w, c + end), (c - end, c - w, c + end, c + w)):
+        g.rounded_rectangle(box, radius=3 * S, fill=edge)
+    inner = 2 * S
+    g.rounded_rectangle((c - w + inner, c - end + inner, c + w - inner, c + end - inner), radius=2 * S, fill=body)
+    g.rounded_rectangle((c - end + inner, c - w + inner, c + end - inner, c + w - inner), radius=2 * S, fill=body)
+    arm = {"up": (c - w + inner, c - end + inner, c + w - inner, c - w), "down": (c - w + inner, c + w, c + w - inner,
+           c + end - inner)}[lit]
+    g.rectangle(arm, fill=(150, 151, 150, 255))
+    a, d = 5 * S, 19 * S  # arrow half width, its distance from the middle
+
+    def arrow(direction, colour):
+        tip = {"up": (0, -d - a), "down": (0, d + a), "left": (-d - a, 0), "right": (d + a, 0)}[direction]
+        base = {"up": [(-a, -d + a), (a, -d + a)], "down": [(-a, d - a), (a, d - a)],
+                "left": [(-d + a, -a), (-d + a, a)], "right": [(d - a, -a), (d - a, a)]}[direction]
+        g.polygon([(c + tip[0], c + tip[1])] + [(c + x, c + y) for x, y in base], fill=colour)
+
+    for dname in ("up", "down", "left", "right"):
+        arrow(dname, light if dname == lit else (60, 61, 60, 255))
+    img.resize((64, 64), Image.LANCZOS).save(out)
+    print(out)
+
+
 def pill(text, out, w=64, h=46):
     # LB/RB-style: a light grey rounded box with the label in dark grey (the game's (218,219,218) / (131,129,131)).
     from PIL import ImageFont
@@ -220,3 +290,15 @@ if __name__ == "__main__":
     for t in ("L1", "L2", "R2", "R1"):
         dark_pill(t, out + "/t_" + t.lower() + ".png")
     grey_disc("touchpad", out + "/t_touchpad.png", dark=True)  # the tutorial's dark BACK disc
+    # The tutorial hints' own pictures (src/tutorial_keys.cpp gives sprint, stance and cover spare library pictures in
+    # every mode, so a hint shown before the player switches device still reads right): PlayStation L3 for sprint
+    # (t_l3), L for "push forward" (t_l), and for Xbox (prompts/xbox.txt) A and B like the menus' discs and an LS block.
+    dark_pill("L3", out + "/t_l3.png")
+    dark_pill("L", out + "/t_l.png")
+    dpad("up", out + "/t_dpad_up.png")
+    dpad("down", out + "/t_dpad_down.png")
+    xdpad("up", out + "/x_dpad_up.png")
+    xdpad("down", out + "/x_dpad_down.png")
+    dark_pill("LS", out + "/x_ls.png")
+    button("letter:A", **GREEN, outer_shadow=False, out=out + "/x_a.png")
+    button("letter:B", **RED, outer_shadow=True, out=out + "/x_b.png")

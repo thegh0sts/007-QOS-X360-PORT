@@ -72,3 +72,14 @@ draw 432 424 446 438 g_options fit clear
 draw 450 424 464 438 g_touchpad fit clear
 draw 20 426 34 441 g_l2 fit clear
 draw 38 426 52 441 g_r2 fit clear
+
+# The tutorial hints' own pictures (src/tutorial_keys.cpp, as in xbox.txt): sprint L3, stance circle, cover cross, and
+# the keyboard's reworded sprint hint's "push forward" ([[{kbm_w}]]) the left stick.
+replace btn_left         64 64 02836603EC40E4E1 t_l3
+replace btn_right        64 64 63408C2EDB77A49B ps_circle
+replace btn_navigate_h   64 64 C9B83BD6DF60188B ps_cross
+replace btn_navigate_all 64 64 FAEF750EA28E92AC t_l
+# The fire mode and silencer hints' D-pad (src/tutorial_keys.cpp rewords them for every device; 16 Dec): the game's own
+# pictures are an Xbox-style D-pad, so a PlayStation one with the pressed direction lit.
+replace btn_nav_up       64 64 210B1F6745121A4F t_dpad_up
+replace btn_nav_down     64 64 BA4F5117256B7585 t_dpad_down

@@ -1,0 +1,20 @@
+# Xbox button pictures for 007: Quantum of Solace, read by the native renderer
+# (native-plugin/patches/0124-xbox-prompt-list.patch) while --pad_prompts_active is 0 (an Xbox controller, or Auto
+# with no PlayStation pad). Same syntax as playstation.txt. Everything not listed here stays the game's own art.
+#
+# from=<hash> (native patch 0125): the game's own texture with that hash in its place once the game has loaded it
+# (tutorial_ls, btn_back, btn_accept: the game's left stick, B and A), our picture until then (user, 16 Dec: the
+# original Xbox look). The tutorial hints' own pictures (src/tutorial_keys.cpp): sprint, stance and cover get spare pictures from the shared
+# platform library in every mode, so each list shows them as its own device's button and a hint that is up when the
+# player switches between the controller and the keyboard changes its pictures with the rest (user, 14 Dec: keyboard
+# and mouse part of Auto). The game's own pictures for these would be the left stick, B and A. Our art:
+# tools/make_ps_buttons.py.
+replace btn_left         64 64 02836603EC40E4E1 x_ls from=748B7606A1F93C3C
+replace btn_right        64 64 63408C2EDB77A49B x_b from=09784A4CD20751E1
+replace btn_navigate_h   64 64 C9B83BD6DF60188B x_a from=FFC0169EA80A8F57
+# "Push forward" in the keyboard's reworded sprint hint ([[{kbm_w}]]): the left stick.
+replace btn_navigate_all 64 64 FAEF750EA28E92AC x_ls
+# The fire mode and silencer hints' D-pad (src/tutorial_keys.cpp rewords them for every device): the game's own
+# btn_nav_up / btn_nav_down showed nothing with an Xbox pad (user, 16 Dec), so our Xbox D-pad, the pressed arm lit.
+replace btn_nav_up       64 64 210B1F6745121A4F x_dpad_up
+replace btn_nav_down     64 64 BA4F5117256B7585 x_dpad_down

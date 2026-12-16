@@ -16,11 +16,14 @@
 #include <cstdint>
 
 #include <rex/cvar.h>
+#include <rex/input/pad_style.h>
 #include <rex/logging.h>
 
 REXCVAR_DEFINE_INT32(aim_target_follow, -1, "Game", "Aim assist Target Follow (lock-on): 1 on, 0 off, -1 the game's");
 REXCVAR_DEFINE_INT32(aim_target_stick, -1, "Game", "Aim assist Target Stick (slowdown): 1 on, 0 off, -1 the game's");
 REXCVAR_DEFINE_INT32(aim_target_snap, -1, "Game", "Aim assist Target Snap (auto-aim): 1 on, 0 off, -1 the game's");
+REXCVAR_DEFINE_INT32(aim_kbm_target_snap, -1, "Game",
+                     "Aim assist Target Snap while keyboard and mouse is in use: 1 on, 0 off, -1 as --aim_target_snap");
 REXCVAR_DEFINE_BOOL(kbm_aim_assist_snap_only, true, "Game",
                     "With keyboard and mouse, Target Follow and Target Stick off (only Target Snap)");
 
@@ -52,11 +55,16 @@ void Hold(uint8_t* base, uint32_t pointer, int32_t want, const char* name) {
 
 // From Com_Frame.
 void OnFrame(uint8_t* base) {
-  static const bool kbm = REXCVAR_QUERY(bool, mnk_mode);
+  // Keyboard and mouse: only while it's what player 1 uses (since 14 Dec Auto has both the controllers and the
+  // keyboard, and the settings follow whichever was used last, as the button prompts do).
+  static const bool mnk = REXCVAR_QUERY(bool, mnk_mode);
+  const bool kbm = mnk && rex::input::KeyboardMouseActive();
   const bool snap_only = kbm && REXCVAR_GET(kbm_aim_assist_snap_only);
+  const int32_t snap = kbm && REXCVAR_GET(aim_kbm_target_snap) >= 0 ? REXCVAR_GET(aim_kbm_target_snap)
+                                                                       : REXCVAR_GET(aim_target_snap);
   Hold(base, kLockonPointer, snap_only ? 0 : REXCVAR_GET(aim_target_follow), "Target Follow (aim_lockon_enabled)");
   Hold(base, kSlowdownPointer, snap_only ? 0 : REXCVAR_GET(aim_target_stick), "Target Stick (aim_slowdown_enabled)");
-  Hold(base, kAutoaimPointer, REXCVAR_GET(aim_target_snap), "Target Snap (aim_autoaim_enabled)");
+  Hold(base, kAutoaimPointer, snap, "Target Snap (aim_autoaim_enabled)");
 }
 
 }  // namespace qos::aim_assist

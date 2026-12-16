@@ -1,0 +1,173 @@
+qos: an Xbox prompt list (prompts/xbox.txt) for pad_prompts_active 0.
+
+Until now mode 0 showed the game's own textures, so a picture the game draws only for something else (the tutorial
+hints' spare platform-library pictures that src/tutorial_keys.cpp gives sprint, stance and cover) couldn't show the
+Xbox button. Mode 0 now reads xbox.txt like the other lists; the "any list" question that marks a texture for
+reloading on a mode change is kAnyPromptMode (-1) instead of 0. No xbox.txt: the game's own textures, as before.
+
+diff --git a/src/gfx/prompt_atlas.cpp b/src/gfx/prompt_atlas.cpp
+index 37fefbd..5205aac 100644
+--- a/src/gfx/prompt_atlas.cpp
++++ b/src/gfx/prompt_atlas.cpp
+@@ -312,11 +312,15 @@ std::vector<std::filesystem::path> PromptDirs() {
+   return dirs;
+ }
+ 
+-// qos: one list per prompt mode: 1 PlayStation (playstation.txt), 2 keyboard and mouse (keyboard.txt), 3 keyboard
+-// and mouse with the phone up: keyboard_phone.txt's lines first (they win: the first match counts), then
+-// keyboard.txt's.
++// qos: one list per prompt mode: 0 Xbox (xbox.txt: only the pictures the game has no Xbox art of its own for, such as
++// the tutorial hints' spare library pictures; everything else stays the game's), 1 PlayStation (playstation.txt), 2
++// keyboard and mouse (keyboard.txt), 3 keyboard and mouse with the phone up: keyboard_phone.txt's lines first (they
++// win: the first match counts), then keyboard.txt's.
+ const char* ListFile(int mode) {
+-  return mode == 3 ? "keyboard_phone.txt + keyboard.txt" : mode == 2 ? "keyboard.txt" : "playstation.txt";
++  return mode == 3 ? "keyboard_phone.txt + keyboard.txt"
++         : mode == 2 ? "keyboard.txt"
++         : mode == 1 ? "playstation.txt"
++                     : "xbox.txt";
+ }
+ constexpr int kModes = 3;
+ 
+@@ -406,7 +410,7 @@ PadConfig LoadConfigFile(const char* list_file) {
+ }
+ 
+ PadConfig LoadConfig(int mode) {
+-  if (mode != 3) return LoadConfigFile(mode == 2 ? "keyboard.txt" : "playstation.txt");
++  if (mode != 3) return LoadConfigFile(ListFile(mode));
+   PadConfig c = LoadConfigFile("keyboard_phone.txt");
+   PadConfig k = LoadConfigFile("keyboard.txt");
+   for (auto& [name, image] : k.images) c.images.emplace(name, std::move(image));
+@@ -416,16 +420,16 @@ PadConfig LoadConfig(int mode) {
+ }
+ 
+ const PadConfig& Config(int mode) {
+-  static const PadConfig playstation = LoadConfig(1), keyboard = LoadConfig(2), phone = LoadConfig(3);
+-  return mode == 3 ? phone : mode == 2 ? keyboard : playstation;
++  static const PadConfig xbox = LoadConfig(0), playstation = LoadConfig(1), keyboard = LoadConfig(2),
++                         phone = LoadConfig(3);
++  return mode == 3 ? phone : mode == 2 ? keyboard : mode == 1 ? playstation : xbox;
+ }
+ 
+-// Mode 0 (the game's own buttons) asks about every list: a texture any of them changes must be reloaded when the
+-// mode changes.
++// kAnyPromptMode asks about every list: a texture any of them changes must be reloaded when the mode changes.
+ template <typename F>
+ int FirstMatch(int mode, F&& find) {
+-  if (mode != 0) return find(Config(mode));
+-  for (int m = 1; m <= kModes; ++m)
++  if (mode != kAnyPromptMode) return find(Config(mode));
++  for (int m = 0; m <= kModes; ++m)
+     if (find(Config(m)) >= 0) return 0;
+   return -1;
+ }
+@@ -539,7 +543,7 @@ std::vector<uint8_t> UntileDxt5(const uint8_t* guest, uint32_t width, uint32_t h
+ }  // namespace
+ 
+ bool PadSheetSize(uint32_t width, uint32_t height) {
+-  for (int m = 1; m <= kModes; ++m)
++  for (int m = 0; m <= kModes; ++m)
+     for (const PadSheet& s : Config(m).sheets)
+       if (!s.dxt5 && s.width == width && s.height == height) return true;
+   return false;
+@@ -554,7 +558,7 @@ int FindPadSheet(int mode, const uint8_t* guest, uint32_t width, uint32_t height
+     return -1;
+   });
+   static int logged = 0;  // what didn't match, for a new sheet or another release of the game
+-  if (found < 0 && mode == 0 && logged < 16) {
++  if (found < 0 && mode == kAnyPromptMode && logged < 16) {
+     ++logged;
+     REXLOG_INFO("pad prompts: a {}x{} ARGB texture, hash {:016X}, isn't described", width, height, hash);
+   }
+@@ -576,7 +580,7 @@ std::vector<uint8_t> BuildPadSheet(int mode, int sheet, const uint8_t* guest) {
+ }
+ 
+ bool ReplaceSize(uint32_t width, uint32_t height) {
+-  for (int m = 1; m <= kModes; ++m)
++  for (int m = 0; m <= kModes; ++m)
+     for (const Replacement& r : Config(m).replacements)
+       if (r.width == width && r.height == height) return true;
+   return false;
+@@ -605,7 +609,7 @@ const std::vector<uint8_t>& ReplacementPixels(int mode, int index, bool& bgr) {
+ }
+ 
+ bool DxtSheetSize(uint32_t width, uint32_t height) {
+-  for (int m = 1; m <= kModes; ++m)
++  for (int m = 0; m <= kModes; ++m)
+     for (const PadSheet& s : Config(m).sheets)
+       if (s.dxt5 && s.width == width && s.height == height) return true;
+   return false;
+diff --git a/src/gfx/prompt_atlas.h b/src/gfx/prompt_atlas.h
+index 76b07b9..2fbf637 100644
+--- a/src/gfx/prompt_atlas.h
++++ b/src/gfx/prompt_atlas.h
+@@ -52,11 +52,12 @@ const std::vector<uint8_t>& ReplacementPixels(int mode, int index, bool& bgr);
+ 
+ // qos: "texture <name> <w> <h> <hash> dxt5": a tiled DXT5 texture (007's font, whose atlas holds the button glyphs),
+ // hashed like "replace" (its base level as the guest has it), decoded and painted on like the ARGB sheets.
+-// qos: every Find/Build/ReplacementPixels takes the prompt mode (pad_prompts_active): 1 PlayStation, from
+-// playstation.txt; 2 keyboard and mouse, from keyboard.txt (same syntax); 3 the same with the phone up
+-// (keyboard_phone.txt first, then keyboard.txt). A Find with mode 0 says whether any list
+-// has the texture (>= 0), so it is reloaded when the mode changes; a Find with mode 1 or 2 gives the index in that
+-// mode's list, or -1 when that list leaves the texture as it is.
++// qos: every Find/Build/ReplacementPixels takes the prompt mode (pad_prompts_active): 0 Xbox, from xbox.txt (only
++// pictures the game has no Xbox art of its own for); 1 PlayStation, from playstation.txt; 2 keyboard and mouse, from
++// keyboard.txt (same syntax); 3 the same with the phone up (keyboard_phone.txt first, then keyboard.txt). A Find with
++// kAnyPromptMode says whether any list has the texture (>= 0), so it is reloaded when the mode changes; a Find with a
++// mode gives the index in that mode's list, or -1 when that list leaves the texture as it is.
++constexpr int kAnyPromptMode = -1;
+ bool DxtSheetSize(uint32_t width, uint32_t height);
+ int FindDxtSheet(int mode, uint64_t hash, uint32_t width, uint32_t height);  // or -1
+ // pitch in texels (the fetch constant's pitch x 32). RGBA8 rows; empty on failure.
+diff --git a/src/gfx/vk/texture.cpp b/src/gfx/vk/texture.cpp
+index 0818ef0..1d74edb 100644
+--- a/src/gfx/vk/texture.cpp
++++ b/src/gfx/vk/texture.cpp
+@@ -532,11 +532,11 @@ void Renderer::LoadTexture(const rg::xenos::xe_gpu_texture_fetch_t& fetch, Guest
+   if (depth == 1 && base_page && fetch.tiled && fetch.format == xe::TextureFormat::k_8_8_8_8 &&
+       bots::prompts::PadSheetSize(width, height)) {
+     const uint32_t address = base_page << 12;
+-    if (bots::prompts::FindPadSheet(0, memory_(address), width, height) >= 0) {
++    if (bots::prompts::FindPadSheet(bots::prompts::kAnyPromptMode, memory_(address), width, height) >= 0) {
+       texture.pad_sheet = true;
+       texture.prompt_generation = pad_prompt_mode_;
+       const int mode = int(pad_prompt_mode_);
+-      const int sheet = mode ? bots::prompts::FindPadSheet(mode, memory_(address), width, height) : -1;
++      const int sheet = bots::prompts::FindPadSheet(mode, memory_(address), width, height);
+       if (sheet >= 0) {
+         std::vector<uint8_t> pixels = bots::prompts::BuildPadSheet(mode, sheet, memory_(address));
+         // In the byte order the guest texture reaches the host in (its ARGB words as little-endian dwords: B G R A),
+@@ -552,11 +552,11 @@ void Renderer::LoadTexture(const rg::xenos::xe_gpu_texture_fetch_t& fetch, Guest
+       bots::prompts::DxtSheetSize(width, height) && layout.base.level_data_extent_bytes) {
+     const uint32_t address = base_page << 12, bytes = layout.base.level_data_extent_bytes;
+     const uint64_t hash = bots::prompts::Hash(memory_(address), bytes);
+-    if (bots::prompts::FindDxtSheet(0, hash, width, height) >= 0) {
++    if (bots::prompts::FindDxtSheet(bots::prompts::kAnyPromptMode, hash, width, height) >= 0) {
+       texture.pad_sheet = true;  // reloaded when the mode changes
+       texture.prompt_generation = pad_prompt_mode_;
+       const int mode = int(pad_prompt_mode_);
+-      const int sheet = mode ? bots::prompts::FindDxtSheet(mode, hash, width, height) : -1;
++      const int sheet = bots::prompts::FindDxtSheet(mode, hash, width, height);
+       if (sheet >= 0) {
+         std::vector<uint8_t> pixels =
+             bots::prompts::BuildDxtSheet(mode, sheet, memory_(address), uint32_t(fetch.pitch) * 32);
+@@ -564,16 +564,16 @@ void Renderer::LoadTexture(const rg::xenos::xe_gpu_texture_fetch_t& fetch, Guest
+       }
+     }
+   }
+-  // qos: a texture replaced whole by a picture (prompts/playstation.txt or keyboard.txt "replace") in modes 1 and 2.
++  // qos: a texture replaced whole by a picture (a prompt list's "replace": xbox.txt, playstation.txt, keyboard.txt).
+   if (depth == 1 && base_page && !cube && !is_3d && bots::prompts::ReplaceSize(width, height) &&
+       layout.base.level_data_extent_bytes) {
+     const uint32_t address = base_page << 12, bytes = layout.base.level_data_extent_bytes;
+     const uint64_t hash = bots::prompts::Hash(memory_(address), bytes);
+-    if (bots::prompts::FindReplacement(0, hash, width, height) >= 0) {
++    if (bots::prompts::FindReplacement(bots::prompts::kAnyPromptMode, hash, width, height) >= 0) {
+       texture.pad_sheet = true;  // reloaded when the mode changes
+       texture.prompt_generation = pad_prompt_mode_;
+       const int mode = int(pad_prompt_mode_);
+-      const int index = mode ? bots::prompts::FindReplacement(mode, hash, width, height) : -1;
++      const int index = bots::prompts::FindReplacement(mode, hash, width, height);
+       if (index >= 0) {
+         bool bgr = false;
+         std::vector<uint8_t> pixels = bots::prompts::ReplacementPixels(mode, index, bgr);

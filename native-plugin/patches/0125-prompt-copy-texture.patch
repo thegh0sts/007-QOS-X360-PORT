@@ -1,0 +1,173 @@
+qos: a prompt list's "replace" can take "from=<hash>": show another of the game's own textures in that texture's
+place (same size and format, decoded from where the game last loaded it; checked by its hash), with the picture as
+the fallback until that texture has been found. xbox.txt uses it so the tutorial hints' own sprint, stance and cover
+pictures look like the game's left stick, B and A on an Xbox pad, while staying separate pictures that the keyboard
+and PlayStation lists show as their own keys (16 Dec). When the game hasn't drawn the source yet (a loaded save skips
+the hint that first shows the left stick), it's looked for in readable guest memory within 4 MiB of the slot, once
+per slot: the pictures of one Flash file are loaded together.
+
+diff --git a/src/gfx/prompt_atlas.cpp b/src/gfx/prompt_atlas.cpp
+index 5205aac..552192d 100644
+--- a/src/gfx/prompt_atlas.cpp
++++ b/src/gfx/prompt_atlas.cpp
+@@ -8,6 +8,8 @@
+ #include <cstring>
+ #include <string>
+ #include <string_view>
++#include <mutex>
++#include <unordered_set>
+ #include <unordered_map>
+ #include <filesystem>
+ #include <fstream>
+@@ -276,6 +278,10 @@ struct Replacement {
+   uint32_t width = 0, height = 0;
+   uint64_t hash = 0;
+   bool bgr = false;
++  // qos: "from=<hash>": show another texture of the game's own instead (the same size and format), once it has been
++  // seen; the picture is the fallback until then. xbox.txt: the tutorial hints' sprint picture is the game's left
++  // stick (16 Dec).
++  uint64_t from = 0;
+   std::vector<uint8_t> rgba;  // width x height, the image stretched to it
+ };
+ 
+@@ -349,7 +355,10 @@ PadConfig LoadConfigFile(const char* list_file) {
+           std::string hash, image, extra;
+           if (!(in >> r.name >> r.width >> r.height >> hash >> image) || !r.width || !r.height) continue;
+           r.hash = std::strtoull(hash.c_str(), nullptr, 16);
+-          while (in >> extra) r.bgr |= extra == "bgr";
++          while (in >> extra) {
++            r.bgr |= extra == "bgr";
++            if (extra.rfind("from=", 0) == 0) r.from = std::strtoull(extra.c_str() + 5, nullptr, 16);
++          }
+           const PadImage png = LoadPng(dir, image);
+           if (png.rgba.empty()) {
+             REXLOG_WARN("pad prompts: {}/{}.png didn't load", dir.string(), image);
+@@ -595,6 +604,48 @@ int FindReplacement(int mode, uint64_t hash, uint32_t width, uint32_t height) {
+   });
+ }
+ 
++namespace {
++struct Seen {
++  uint32_t address = 0, bytes = 0, format = 0;
++};
++std::mutex g_seen_mutex;
++std::unordered_map<uint64_t, Seen> g_seen;  // the "from=" textures, where they were last loaded from
++}  // namespace
++
++void NoteTexture(uint64_t hash, uint32_t address, uint32_t bytes, uint32_t format) {
++  bool wanted = false;
++  for (int m = 0; m <= kModes && !wanted; ++m)
++    for (const Replacement& r : Config(m).replacements) wanted |= r.from == hash;
++  if (!wanted) return;
++  std::lock_guard<std::mutex> lock(g_seen_mutex);
++  g_seen[hash] = {address, bytes, format};
++}
++
++uint64_t SourceToSearch(int mode, int index, uint32_t address) {
++  const auto& list = Config(mode).replacements;
++  if (index < 0 || size_t(index) >= list.size() || !list[index].from) return 0;
++  static std::unordered_set<uint64_t> searched;  // (hash of the source, slot address) pairs
++  std::lock_guard<std::mutex> lock(g_seen_mutex);
++  if (g_seen.count(list[index].from)) return 0;
++  if (!searched.insert(list[index].from ^ (uint64_t(address) * 0x9E3779B97F4A7C15ull)).second) return 0;
++  return list[index].from;
++}
++
++uint64_t CopySource(int mode, int index, uint32_t bytes, uint32_t format, uint32_t* address) {
++  const auto& list = Config(mode).replacements;
++  if (index < 0 || size_t(index) >= list.size() || !list[index].from) return 0;
++  std::lock_guard<std::mutex> lock(g_seen_mutex);
++  const auto it = g_seen.find(list[index].from);
++  if (it == g_seen.end() || it->second.bytes != bytes || it->second.format != format) return 0;
++  *address = it->second.address;
++  static std::unordered_map<int, bool> logged;
++  if (!logged[mode * 1000 + index]) {
++    logged[mode * 1000 + index] = true;
++    REXLOG_INFO("pad prompts: {} shows the game's {:016X} ({})", list[index].name, list[index].from, ListFile(mode));
++  }
++  return list[index].from;
++}
++
+ const std::vector<uint8_t>& ReplacementPixels(int mode, int index, bool& bgr) {
+   static const std::vector<uint8_t> none;
+   const auto& list = Config(mode).replacements;
+diff --git a/src/gfx/prompt_atlas.h b/src/gfx/prompt_atlas.h
+index 2fbf637..f6e4ea8 100644
+--- a/src/gfx/prompt_atlas.h
++++ b/src/gfx/prompt_atlas.h
+@@ -49,6 +49,15 @@ bool ReplaceSize(uint32_t width, uint32_t height);  // some replaced texture has
+ int FindReplacement(int mode, uint64_t hash, uint32_t width, uint32_t height);  // or -1
+ // Its picture as RGBA8 rows, width x height; empty for a bad index.
+ const std::vector<uint8_t>& ReplacementPixels(int mode, int index, bool& bgr);
++// qos: a replacement with "from=<hash>": remember where each such source texture was loaded from (NoteTexture, every
++// texture of a replaced size), and CopySource gives its address (and its hash, to check the memory still holds it)
++// when one of this size and format has been seen; 0 when the picture should be used.
++void NoteTexture(uint64_t hash, uint32_t address, uint32_t bytes, uint32_t format);
++uint64_t CopySource(int mode, int index, uint32_t bytes, uint32_t format, uint32_t* address);
++// The "from=" hash a replacement wants when its source hasn't been seen yet and this slot address hasn't been searched
++// for it (then marked searched); 0 otherwise. The renderer then looks for it in guest memory near the slot: the game's
++// pictures of one Flash file are loaded together, so a source the game hasn't drawn yet is usually close by.
++uint64_t SourceToSearch(int mode, int index, uint32_t address);
+ 
+ // qos: "texture <name> <w> <h> <hash> dxt5": a tiled DXT5 texture (007's font, whose atlas holds the button glyphs),
+ // hashed like "replace" (its base level as the guest has it), decoded and painted on like the ARGB sheets.
+diff --git a/src/gfx/vk/texture.cpp b/src/gfx/vk/texture.cpp
+index 1d74edb..5e3c44e 100644
+--- a/src/gfx/vk/texture.cpp
++++ b/src/gfx/vk/texture.cpp
+@@ -569,12 +569,54 @@ void Renderer::LoadTexture(const rg::xenos::xe_gpu_texture_fetch_t& fetch, Guest
+       layout.base.level_data_extent_bytes) {
+     const uint32_t address = base_page << 12, bytes = layout.base.level_data_extent_bytes;
+     const uint64_t hash = bots::prompts::Hash(memory_(address), bytes);
++    bots::prompts::NoteTexture(hash, address, bytes, uint32_t(fetch.format));
+     if (bots::prompts::FindReplacement(bots::prompts::kAnyPromptMode, hash, width, height) >= 0) {
+       texture.pad_sheet = true;  // reloaded when the mode changes
+       texture.prompt_generation = pad_prompt_mode_;
+       const int mode = int(pad_prompt_mode_);
+       const int index = bots::prompts::FindReplacement(mode, hash, width, height);
+-      if (index >= 0) {
++      uint32_t from = 0;
++      const bool copyable = index >= 0 && mip_max == 0 && !mip_page;
++      if (copyable) {
++        if (const uint64_t want = bots::prompts::SourceToSearch(mode, index, address)) {
++          // qos: the game hasn't drawn the source yet (a loaded save skips the hint that first shows it): look for it
++          // within 4 MiB of this texture, page by page, once per slot address.
++          constexpr uint32_t kWindow = 4u << 20, kPhysical = 0x20000000u;
++          const uint32_t low = (address > kWindow ? address - kWindow : 0) & ~0xFFFu;
++          const uint32_t high = std::min<uint32_t>(address + kWindow, kPhysical - bytes);
++          // Only pages the host can read (QueryProtect, a run of pages with the same access at a time).
++          uint32_t run_end = low;  // pages before this are known: readable up to it when run_readable
++          bool run_readable = false;
++          auto readable = [&](uint32_t at, uint32_t size) {
++            while (size) {
++              if (at >= run_end) {
++                size_t length = 0;
++                rex::memory::PageAccess access = rex::memory::PageAccess::kNoAccess;
++                const bool ok = rex::memory::QueryProtect(const_cast<uint8_t*>(memory_(at)), length, access);
++                run_readable = ok && (uint32_t(access) & uint32_t(rex::memory::PageAccess::kReadOnly));
++                run_end = at + uint32_t(std::clamp<size_t>(length & ~size_t(0xFFF), 0x1000, kWindow * 2));
++              }
++              if (!run_readable) return false;
++              if (uint64_t(run_end) >= uint64_t(at) + size) return true;
++              size -= run_end - at;
++              at = run_end;
++            }
++            return true;
++          };
++          uint32_t found = 0;
++          for (uint32_t at = low; at <= high && !found; at += 0x1000)
++            if (at != address && readable(at, bytes) && bots::prompts::Hash(memory_(at), bytes) == want) found = at;
++          if (found) bots::prompts::NoteTexture(want, found, bytes, uint32_t(fetch.format));
++          REXLOG_INFO("pad prompts: the game's {:016X} {} near {:08X}", want,
++                      found ? fmt::format("found at {:08X}", found) : std::string("not found"), address);
++        }
++      }
++      const uint64_t source =
++          copyable ? bots::prompts::CopySource(mode, index, bytes, uint32_t(fetch.format), &from) : 0;
++      if (source && from != address && bots::prompts::Hash(memory_(from), bytes) == source) {
++        // qos: another of the game's own textures in its place ("from="): decoded from there as usual below.
++        base_page = from >> 12;
++      } else if (index >= 0) {
+         bool bgr = false;
+         std::vector<uint8_t> pixels = bots::prompts::ReplacementPixels(mode, index, bgr);
+         if (bgr)
