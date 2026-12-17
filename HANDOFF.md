@@ -2894,3 +2894,8 @@ animations step at 30 Hz (smooth with the fix off, Casino Royale ledges). sub_82
 the player's move (calls Pmove); sub_82227BE0 the server's (from sub_822282E8 / sub_822C1D18). traversal_fix.cpp hooks
 sub_8218C178 (thread_local flag) and doesn't hold prediction's moves back (--traversal_smooth, on): smooth, and the
 mission 10 train gaps still work at 60 FPS (user). it/sp.map: 8218C178 -> 8218C2B8.
+
+**Release 0.4.4 prepared (17 Dec, user: "release as 0.4.4")**: QOS_RELEASE, launcher VERSION and GAME_VERSION 0.4.4
+(installs rebuild: the Casino memory fix, smooth traversals), SDK bundle qos30 unchanged (already uploaded for
+0.4.3), notes docs/releases/0.4.4.md. Then build_installer.bat, tag v0.4.4 on the release commit by its ID, wait for
+launcher.yml and linux.yml, check the draft, publish.
