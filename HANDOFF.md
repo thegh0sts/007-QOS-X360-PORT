@@ -2874,3 +2874,10 @@ sub_8257BE88 with 4x buffers (falls back to 2x, then 1x) and a mid-asm hook (def
 qos_skin_cache_limit, the project's first) sets r11 to the real size; logs "skinned vertex cache: ..." peaks. Codegen
 must rerun (installs rebuild). it/sp.map: the new addresses (hook 0x82593FC4 there). Multiplayer not done (its own
 cache; fewer characters).
+
+**Release 0.4.3 prepared (17 Dec, user: "release as 0.4.3")**: QOS_RELEASE, launcher VERSION and GAME_VERSION 0.4.3
+(installs rebuild: Discord per-user presence in SDK 0049 / own49b, the skinned vertex cache and its mid-asm hook),
+SDK bundle qos30, notes docs/releases/0.4.3.md. Before the tag: build_sdk (own49b) / build_native, build_installer.bat,
+gh release upload sdk payload\sdk\rexglue-sdk-0.10.1-qos30-win-amd64.zip (Linux builds its own in linux.yml). Then tag
+v0.4.3 on the release commit (git fetch first: tag the commit by its ID), wait for launcher.yml and linux.yml, check
+the draft, publish.
