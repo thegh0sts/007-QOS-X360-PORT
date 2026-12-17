@@ -1,12 +1,14 @@
 From: thegh0sts
 Subject: Let the game read its own rich presence
 
-presence::Contexts (xgi_app.h) gives the contexts the title set with XUserSetContext (the last value per context
-ID; X_CONTEXT_PRESENCE 0x00008001 is the presence mode) and a serial that grows with each change, so a port can
-show the same presence elsewhere. Quantum of Solace shows it on Discord (src/discord_presence.cpp).
+presence::Contexts (xgi_app.h) gives the contexts the title set with XUserSetContext for one user index (the last
+value per context ID; X_CONTEXT_PRESENCE 0x00008001 is the presence mode) and a serial that grows with each change,
+so a port can show the same presence elsewhere. Each user index is kept apart: Quantum of Solace sets the playing
+controller's presence and then "watching their buddy play" for the other three (17 Dec: one shared map showed only
+that on Discord). Quantum of Solace shows it on Discord (src/discord_presence.cpp).
 
 diff --git a/include/rex/kernel/xam/apps/xgi_app.h b/include/rex/kernel/xam/apps/xgi_app.h
-index 189ad93..247e094 100644
+index 189ad93..64d8d33 100644
 --- a/include/rex/kernel/xam/apps/xgi_app.h
 +++ b/include/rex/kernel/xam/apps/xgi_app.h
 @@ -15,6 +15,7 @@
@@ -17,16 +19,17 @@ index 189ad93..247e094 100644
  #include <string>
  #include <vector>
  
-@@ -63,6 +64,15 @@ bool AcceptedInfo(uint8_t* info);
+@@ -63,6 +64,16 @@ bool AcceptedInfo(uint8_t* info);
  
  }  // namespace live_join
  
-+// What the title tells Xbox LIVE the player is doing (rich presence): the contexts it set with XUserSetContext,
-+// the last value per context ID (X_CONTEXT_PRESENCE 0x00008001 is the presence mode, the others its strings'
-+// {cN} fields). Serial grows with every change. For a port's own presence (Discord) to follow the game's.
++// What the title tells Xbox LIVE a player is doing (rich presence): the contexts it set with XUserSetContext for
++// that user index (0-3), the last value per context ID (X_CONTEXT_PRESENCE 0x00008001 is the presence mode, the
++// others its strings' {cN} fields). A title sets every controller's, often the others' as "watching", so each user's
++// is kept apart. Serial grows with every change. For a port's own presence (Discord) to follow the game's.
 +namespace presence {
 +
-+std::map<uint32_t, uint32_t> Contexts(uint64_t* serial = nullptr);
++std::map<uint32_t, uint32_t> Contexts(uint32_t user_index, uint64_t* serial = nullptr);
 +
 +}  // namespace presence
 +
@@ -34,27 +37,28 @@ index 189ad93..247e094 100644
  }  // namespace xam
  }  // namespace kernel
 diff --git a/src/kernel/xam/apps/xgi_app.cpp b/src/kernel/xam/apps/xgi_app.cpp
-index f5e4218..91e5349 100644
+index f5e4218..07ddb16 100644
 --- a/src/kernel/xam/apps/xgi_app.cpp
 +++ b/src/kernel/xam/apps/xgi_app.cpp
-@@ -60,6 +60,7 @@ struct Session {
+@@ -60,6 +60,8 @@ struct Session {
  std::mutex mutex;
  std::unordered_map<uint32_t, Session> sessions;           // guest session object -> session
  std::map<uint32_t, uint32_t> contexts;                    // context ID -> value
++std::map<uint32_t, uint32_t> user_contexts[4];           // per user index: context ID -> value (presence::Contexts)
 +uint64_t contexts_serial = 0;                             // grows with every XUserSetContext (presence::Contexts)
  std::map<uint32_t, std::vector<uint8_t>> properties;      // property ID -> data (guest order)
  
  bool Use(uint32_t flags) { return (flags & kLiveFlags) && system::xlive::Online(); }
-@@ -332,6 +333,16 @@ uint32_t WriteResults(memory::Memory* mem, uint32_t title,
+@@ -332,6 +334,16 @@ uint32_t WriteResults(memory::Memory* mem, uint32_t title,
  
  }  // namespace live
  
 +namespace presence {
 +
-+std::map<uint32_t, uint32_t> Contexts(uint64_t* serial) {
++std::map<uint32_t, uint32_t> Contexts(uint32_t user_index, uint64_t* serial) {
 +  std::lock_guard lock(live::mutex);
 +  if (serial) *serial = live::contexts_serial;
-+  return live::contexts;
++  return user_index < 4 ? live::user_contexts[user_index] : std::map<uint32_t, uint32_t>{};
 +}
 +
 +}  // namespace presence
@@ -62,10 +66,11 @@ index f5e4218..91e5349 100644
  namespace live_join {
  
  namespace {
-@@ -451,6 +462,7 @@ X_HRESULT XgiApp::DispatchMessageSync(uint32_t message, uint32_t buffer_ptr,
+@@ -451,6 +463,8 @@ X_HRESULT XgiApp::DispatchMessageSync(uint32_t message, uint32_t buffer_ptr,
        {
          std::lock_guard lock(live::mutex);
          live::contexts[context_id] = context_value;  // posted with a Live session
++        if (user_index < 4) live::user_contexts[user_index][context_id] = context_value;
 +        ++live::contexts_serial;
        }
        return X_E_SUCCESS;

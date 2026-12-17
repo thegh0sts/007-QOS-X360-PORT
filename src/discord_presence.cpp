@@ -117,7 +117,19 @@ struct Activity {
 
 Activity Current() {
   const int lang = Language();
-  auto ctx = rex::kernel::xam::apps::presence::Contexts();
+  // The game sets every controller's presence: the one playing gets the real one, the other three "watching their
+  // buddy play" (mode 5, sub_82308728). Show the first user that isn't only watching.
+  std::map<uint32_t, uint32_t> ctx;
+  for (uint32_t user = 0; user < 4; ++user) {
+    auto c = rex::kernel::xam::apps::presence::Contexts(user);
+    auto m = c.find(0x00008001);
+    if (m == c.end()) continue;
+    if (ctx.empty()) ctx = c;  // the first with any presence, if every one is watching
+    if (m->second != 5) {
+      ctx = std::move(c);
+      break;
+    }
+  }
   Activity a;
   const char* program = kMultiplayer ? kMultiplayerText[lang] : kSinglePlayer[lang];
   auto mode = ctx.find(0x00008001);  // X_CONTEXT_PRESENCE

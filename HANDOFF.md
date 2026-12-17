@@ -2854,3 +2854,14 @@ VERSION and GAME_VERSION 0.4.2 (installs rebuild: KBM in Auto, hint pictures, na
 notes docs/releases/0.4.2.md. qos29 must be uploaded to the "sdk" release before the tag (gh release upload sdk
 payload\sdk\rexglue-sdk-0.10.1-qos29-win-amd64.zip, after build_installer.bat; Linux builds its own in linux.yml).
 Then tag v0.4.2, wait for launcher.yml and linux.yml, check the draft, publish.
+
+**Discord stuck on "Watching their buddy play Quantum of Solace" (17 Dec, player report, open since 0.4.1):** the game
+sets every controller's presence (sub_82308728: the active one its real mode and mission, then mode 5 "watching" for
+the other three user indices), and SDK patch 0049 kept one map for all users, so the last (user 3, mode 5) always won.
+0049 now also keeps the contexts per user index (presence::Contexts(user_index)); src/discord_presence.cpp shows the
+first user whose mode isn't 5. build_sdk tag own49b (the edited 0049), SDK bundle qos30.
+
+Player report on the flickering gun (17 Dec): their session (0.4.1, RTX 5080) had Detail distance Max (lod_scale 0),
+Sun shadow range 4x, 60 FPS and render scale 3. Not reproduced at lod_scale 0 alone (skeleton memory peaked at 66 KB of
+the game's 512 KB, so CL_SKEL_MEMORY_SIZE isn't it; that test hook was removed). Next: their full set
+(--lod_scale=0 --sun_shadow_range=4 --frame_rate=60, BOTS_GFX_RENDER_SCALE=3), then without the shadow range.
