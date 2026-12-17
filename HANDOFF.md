@@ -2899,3 +2899,10 @@ mission 10 train gaps still work at 60 FPS (user). it/sp.map: 8218C178 -> 8218C2
 (installs rebuild: the Casino memory fix, smooth traversals), SDK bundle qos30 unchanged (already uploaded for
 0.4.3), notes docs/releases/0.4.4.md. Then build_installer.bat, tag v0.4.4 on the release commit by its ID, wait for
 launcher.yml and linux.yml, check the draft, publish.
+
+**Crash on exit when the game ends itself (17 Dec, player report on 0.4.3, for 0.4.5):** crash-1884: access violation
+in Window::RemoveInputListener from MnkInputDriver::DetachFromWindow in InputSystem::Shutdown (Runtime::~Runtime in
+ReXApp::OnDestroy). OnDestroy reset window_ before runtime_; destroying an open window (EnterDestructor) sends no
+OnClosing, so after a title launch (SP -> MP switch, Sys_Error) the mnk driver was still attached to the freed window.
+SDK patch 0050-shutdown-order resets the runtime first. build_sdk tag own50, bundle qos31. Test: MULTIPLAYER from the
+main menu, single player closes without a crash report. (The parked RenderDoc patch, also 0050, becomes 0051.)

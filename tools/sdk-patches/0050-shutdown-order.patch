@@ -1,0 +1,27 @@
+From: thegh0sts
+Subject: Shut the runtime down before destroying the window
+
+ReXApp::OnDestroy destroyed the window before the runtime. Destroying a window that is still open sends its
+listeners no OnClosing, so when the title ends itself (a title launch such as Quantum of Solace's switch to
+multiplayer, or the game ending after an error) the keyboard and mouse driver was still attached when the runtime's
+input system shut down, and its DetachFromWindow called Window::RemoveInputListener on the freed window: a crash on
+exit (a player's report, 17 Dec). The runtime is now reset first, while the window exists.
+
+diff --git a/src/ui/rex_app.cpp b/src/ui/rex_app.cpp
+index ce22b2b..6a654eb 100644
+--- a/src/ui/rex_app.cpp
++++ b/src/ui/rex_app.cpp
+@@ -637,8 +637,12 @@ void ReXApp::OnDestroy() {
+     window_->RemoveInputListener(this);
+     window_->RemoveListener(this);
+   }
+-  window_.reset();
++  // The runtime first, while the window still exists: its input drivers detach from the window as they shut down
++  // (the keyboard and mouse driver removes its listeners). Destroying a window that is still open sends no
++  // OnClosing, so when the title ends itself (rather than the window being closed) the drivers were still attached,
++  // and with the window gone first they used freed memory (Window::RemoveInputListener in InputSystem::Shutdown).
+   runtime_.reset();
++  window_.reset();
+ }
+ 
+ void ReXApp::SetGuestFrameStats(ui::DebugOverlayDialog::FrameStatsProvider provider) {
