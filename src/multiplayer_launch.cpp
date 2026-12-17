@@ -24,6 +24,12 @@ REX_EXTERN(__imp__sub_82423D78);  // title launch (name, ...)
 extern "C" REX_FUNC(sub_82423D78) {
   const char* name = ctx.r3.u32 ? reinterpret_cast<const char*>(base + ctx.r3.u32) : "";
   REXLOG_INFO("title launch: \"{}\"", std::string(name, strnlen(name, 260)));
+  // Single player relaunching itself is Sys_Error (sub_82307258): it keeps the message in the launch data at
+  // 0x838B0030 (+4, up to 900 bytes) and restarts to show it, which ReXGlue can't. Log the message.
+  if (strstr(name, "default.xex") && !strstr(name, "default_mp.xex")) {
+    const char* text = reinterpret_cast<const char*>(base + 0x838B0030 + 4);
+    REXLOG_ERROR("game error (Sys_Error): {}", std::string(text, strnlen(text, 900)));
+  }
   if (strstr(name, "default_mp.xex")) qos::title_switch::Start(true, false, REXCVAR_GET(mp_extra_args));
   __imp__sub_82423D78(ctx, base);
 }

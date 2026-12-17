@@ -11,16 +11,29 @@
 // 4.7 MB (5.5 MB at the Siena stairwell, 17 Dec), and the models posed last, often the gun and hand, are skipped
 // (Detail distance or shadow range alone is fine; both together flicker).
 //
-// This makes the two buffers kScales[0] times bigger (or the next smaller size if the guest memory can't hold it),
+// The extra memory comes out of the game's own: at 4x (+28 MB) loading the Casino ran out of memory (Sys_Error "Out of
+// memory", 17 Dec; 0.4.3 shipped that), 2x (+9.4 MB) loads it and still holds the stairwell's 5.5 MB. So by default
+// (--skin_cache_scale 0) the buffers are only made bigger, 2x, when both settings that fill them are raised; the
+// game's settings keep the game's size and memory. Otherwise --skin_cache_scale times (halved while the memory
+// can't hold it),
 // and a mid-asm hook before the compare (default_functions.toml, qos_skin_cache_limit) puts the new size in r11.
 // The hook also logs each new high of a frame's use, so a log shows how close a scene came.
 
 #include "generated/default/qos_pch.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cstdint>
 
+#include <rex/cvar.h>
 #include <rex/logging.h>
+
+REXCVAR_DEFINE_INT32(skin_cache_scale, 0, "Game",
+                     "Size of the skinned vertex cache as a multiple of the game's 4.7 MB (1-4; 0: 2 with Detail "
+                     "distance above Original and a longer sun shadow range, else 1). Bigger keeps busy scenes from "
+                     "skipping models, but takes the game's memory: 4 runs out loading the Casino");
+REXCVAR_DECLARE(double, lod_scale);         // lod.cpp: Detail distance (1 the game's, below 1 further)
+REXCVAR_DECLARE(double, sun_shadow_range);  // shadows.cpp: the sun shadow range (1 the game's)
 
 REX_EXTERN(sub_822E9A98);  // physical memory allocation (r3 size, r4 alignment shift, r5 protection, r6 ...)
 REX_EXTERN(sub_8229A700);  // the game's error (r3 format, r4 code, r5 1, r6 name, r7 size)
@@ -31,7 +44,6 @@ REX_EXTERN(sub_8254B4E8);  // what the original calls last
 namespace {
 
 constexpr uint32_t kOriginal = 0x4B0000;
-constexpr uint32_t kScales[] = {4, 2, 1};
 std::atomic<uint32_t> g_size{kOriginal};  // the smaller of the two buffers' sizes
 std::atomic<uint32_t> g_peak{0};
 std::atomic<bool> g_full_warned{false};
@@ -53,7 +65,10 @@ extern "C" REX_FUNC(sub_8257BE88) {
   for (uint32_t i = 0; i < 2; ++i) {
     const uint32_t header = kCaches + i * 44 + 8;
     uint32_t size = 0, data = 0;
-    for (uint32_t scale : kScales) {
+    int32_t wanted = REXCVAR_GET(skin_cache_scale);
+    if (wanted <= 0) wanted = REXCVAR_GET(lod_scale) < 1.0 && REXCVAR_GET(sun_shadow_range) > 1.0 ? 2 : 1;
+    wanted = std::clamp(wanted, 1, 4);
+    for (uint32_t scale = uint32_t(wanted); scale >= 1; scale /= 2) {
       size = kOriginal * scale;
       ctx.r3.u64 = size;
       ctx.r4.u64 = 4;

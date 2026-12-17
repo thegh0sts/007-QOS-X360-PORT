@@ -13,6 +13,9 @@
 // call with less than 33 ms to run moves nothing (serverTime set to commandTime for the call, the path the game
 // takes when no time has passed), and the next call runs the time saved up. Other movement is unchanged.
 //
+// --traversal_smooth (on) leaves the client's prediction out of that (see sub_8218C178's hook below): the third-person
+// ledge and mantle animations move every frame again (choppy with the 33 ms steps, user 17 Dec, Casino Royale ledges).
+//
 // --traversal_log logs every change of pm_flags, the traversal type, and whether the player is falling (vertical
 // speed below -50), with the time step, origin (+32) and velocity (+44), up to --traversal_log_lines lines; only
 // moves past the newest command time seen (not prediction replays).
@@ -28,10 +31,14 @@
 REXCVAR_DEFINE_BOOL(traversal_fix, true, "Game",
                     "Wall and mantle moves (mission 10's train car gaps) run in 33 ms steps as at the original 30 FPS "
                     "(off: the frame's own steps, which drop the player at the gaps above 30 FPS)");
+REXCVAR_DEFINE_BOOL(traversal_smooth, true, "Game",
+                    "With --traversal_fix, the client's prediction (what's drawn) runs wall and mantle moves in the "
+                    "frame's own steps, so ledges and mantles look smooth while the server keeps the 33 ms steps");
 REXCVAR_DEFINE_BOOL(traversal_log, false, "Game", "Log the player's traversals, movement flags and falls (diagnostic)");
 REXCVAR_DEFINE_INT32(traversal_log_lines, 3000, "Game", "Most lines --traversal_log writes");
 
 REX_EXTERN(__imp__sub_82157A28);  // Pmove (r3 pmove)
+REX_EXTERN(__imp__sub_8218C178);  // the client's prediction of the player's move (calls Pmove)
 
 namespace {
 
@@ -95,8 +102,11 @@ void Compare(const uint8_t* base, const State& before, const State& s) {
   }
 }
 
+thread_local bool predicting = false;  // inside the client's prediction (sub_8218C178)
+
 bool HoldBack(uint8_t* base, uint32_t pm, uint32_t ps) {
   if (!REXCVAR_GET(traversal_fix) || !ps) return false;
+  if (predicting && REXCVAR_GET(traversal_smooth)) return false;
   const uint8_t* p = base + ps;
   if (!(LoadBE32(p + 12) & 8)) return false;
   const uint32_t type = LoadBE32(p + 2260);
@@ -108,6 +118,17 @@ bool HoldBack(uint8_t* base, uint32_t pm, uint32_t ps) {
 void StoreBE32(uint8_t* p, uint32_t v) { p[0] = uint8_t(v >> 24), p[1] = uint8_t(v >> 16), p[2] = uint8_t(v >> 8), p[3] = uint8_t(v); }
 
 }  // namespace
+
+// The client's prediction: from the server's latest player state it replays the commands since, to draw the player
+// where they are now. The server (sub_82227BE0, from the server's client think) keeps the 33 ms steps that get the
+// train car gaps right; prediction runs the frame's own steps (--traversal_smooth), so between two server steps the
+// third-person ledge and mantle animations move on every frame instead of every other one. It starts from the server's
+// state each frame, so it can't drift more than one 33 ms step from it.
+extern "C" REX_FUNC(sub_8218C178) {
+  predicting = true;
+  __imp__sub_8218C178(ctx, base);
+  predicting = false;
+}
 
 extern "C" REX_FUNC(sub_82157A28) {
   const uint32_t pm = ctx.r3.u32;

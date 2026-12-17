@@ -2881,3 +2881,16 @@ SDK bundle qos30, notes docs/releases/0.4.3.md. Before the tag: build_sdk (own49
 gh release upload sdk payload\sdk\rexglue-sdk-0.10.1-qos30-win-amd64.zip (Linux builds its own in linux.yml). Then tag
 v0.4.3 on the release commit (git fetch first: tag the commit by its ID), wait for launcher.yml and linux.yml, check
 the draft, publish.
+
+**0.4.3's skinned vertex cache ran the Casino out of memory (17 Dec, fixed):** loading the Casino hung after its
+video: the game's Sys_Error (sub_82307258: message in the launch data at 0x838B0030 +4, then a title launch of
+default.xex, which ReXGlue can't do) said "Out of memory". 4x buffers (+28 MB of the game's memory) were too much;
+2x (+9.4 MB) loads. src/skin_cache.cpp: --skin_cache_scale (0 = 2x only with lod_scale < 1 and sun_shadow_range > 1,
+else the game's size; 1-4 by hand). src/multiplayer_launch.cpp logs "game error (Sys_Error): <message>" on that
+relaunch. it/sp.map: 838B0030 -> 838B0130.
+
+**Smooth ledges and mantles (17 Dec, tested):** --traversal_fix's 33 ms steps made the third-person ledge and mantle
+animations step at 30 Hz (smooth with the fix off, Casino Royale ledges). sub_8218C178 is the client's prediction of
+the player's move (calls Pmove); sub_82227BE0 the server's (from sub_822282E8 / sub_822C1D18). traversal_fix.cpp hooks
+sub_8218C178 (thread_local flag) and doesn't hold prediction's moves back (--traversal_smooth, on): smooth, and the
+mission 10 train gaps still work at 60 FPS (user). it/sp.map: 8218C178 -> 8218C2B8.
