@@ -2865,3 +2865,12 @@ Player report on the flickering gun (17 Dec): their session (0.4.1, RTX 5080) ha
 Sun shadow range 4x, 60 FPS and render scale 3. Not reproduced at lod_scale 0 alone (skeleton memory peaked at 66 KB of
 the game's 512 KB, so CL_SKEL_MEMORY_SIZE isn't it; that test hook was removed). Next: their full set
 (--lod_scale=0 --sun_shadow_range=4 --frame_rate=60, BOTS_GFX_RENDER_SCALE=3), then without the shadow range.
+
+**First-person gun flickering, fixed (17 Dec):** reproduced with the player's set (Detail distance Max + Sun shadow
+range 4x, 60 FPS, render scale 3; either setting alone is fine). The skinned vertex cache (two 0x4B0000 = 4.7 MB
+buffers made by sub_8257BE88 at 0x843DE890; sub_82593B38 skips a model when the frame's use passes the limit, lis
+r11,0x4B / cmplw r3,r11 at 0x82593F04) overflowed: the Siena stairwell needed 5.5 MB. src/skin_cache.cpp replaces
+sub_8257BE88 with 4x buffers (falls back to 2x, then 1x) and a mid-asm hook (default_functions.toml [[midasm_hook]]
+qos_skin_cache_limit, the project's first) sets r11 to the real size; logs "skinned vertex cache: ..." peaks. Codegen
+must rerun (installs rebuild). it/sp.map: the new addresses (hook 0x82593FC4 there). Multiplayer not done (its own
+cache; fewer characters).

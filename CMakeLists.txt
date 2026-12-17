@@ -39,6 +39,7 @@ set(QOS_SOURCES
     src/glow_hook.cpp
     src/hit_markers.cpp
     src/lod.cpp
+    src/skin_cache.cpp
     src/shadows.cpp
     src/menu_quit.cpp
     src/audio_options.cpp

@@ -23,3 +23,10 @@ longjmp_address = 0x825AB7C0
 0x821C1C20 = { name = "sub_821C1C20" }
 0x821C1C28 = { name = "sub_821C1C28" }
 0x821C1C38 = { name = "sub_821C1C38" }
+
+# The skinned vertex cache's limit (src/skin_cache.cpp): sub_82593B38 loads 0x4B0000 into r11 and compares the
+# frame's use (r3) with it; the hook, before the compare, puts the cache's real (bigger) size in r11.
+[[midasm_hook]]
+address = 0x82593F04
+name = "qos_skin_cache_limit"
+registers = ["r3", "r11"]
