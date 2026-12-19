@@ -2923,3 +2923,9 @@ the PS option if ever).
 sub_8257BE88 called sub_8254B4E8, an empty function (blr) that the Italian build doesn't register:
 "undefined symbol: sub_8254B6B0". The call is left out (it/sp.map line removed). All other new Italian addresses
 (8257C098, 822E9DF8, 8229A818, 82415B30, 82416010, 8218C2B8, 822D0AC8) checked as function starts (mfspr r12).
+
+**Release 0.4.5 prepared (19 Dec, user: "release as 0.4.5")**: QOS_RELEASE, launcher VERSION and GAME_VERSION 0.4.5
+(installs rebuild: exit-crash fix SDK 0050, the touchpad SDK 0051 + touchpad.cpp, the Italian link fix), SDK bundle
+qos31 (own51e), notes docs/releases/0.4.5.md. Before the tag: build_native (own51e), build_installer.bat, gh release
+upload sdk payload\sdk\rexglue-sdk-0.10.1-qos31-win-amd64.zip (Linux builds its own in linux.yml). Then tag v0.4.5 on
+the release commit by its ID, wait for launcher.yml and linux.yml, check the draft, publish.
