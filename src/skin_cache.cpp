@@ -39,7 +39,6 @@ REX_EXTERN(sub_822E9A98);  // physical memory allocation (r3 size, r4 alignment 
 REX_EXTERN(sub_8229A700);  // the game's error (r3 format, r4 code, r5 1, r6 name, r7 size)
 REX_EXTERN(sub_82415908);  // vertex buffer header init (r3 size, r4-r6 0, r7 header)
 REX_EXTERN(sub_82415DE8);  // vertex buffer header data (r3 header, r4 data)
-REX_EXTERN(sub_8254B4E8);  // what the original calls last
 
 namespace {
 
@@ -104,7 +103,8 @@ extern "C" REX_FUNC(sub_8257BE88) {
   g_size = smallest;
   REXLOG_INFO("skinned vertex cache: 2 x {:.1f} MB (the game's {:.1f} MB)", smallest / 1048576.0,
               kOriginal / 1048576.0);
-  sub_8254B4E8(ctx, base);
+  // The original ends with a call to sub_8254B4E8, an empty function (a lone blr) that the Italian build doesn't even
+  // have as a function: left out (calling it broke the Italian and Spanish builds' link, 0.4.3 and 0.4.4).
 }
 
 // Mid-asm hook before sub_82593B38's "cmplw r3,r11" (0x82593F04): r3 the frame's use with this model's vertices,
