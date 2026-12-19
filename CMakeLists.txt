@@ -50,6 +50,7 @@ set(QOS_SOURCES
     src/kbm_binds.cpp
     src/takedown_keys.cpp
     src/menu_keys.cpp
+    src/touchpad.cpp
     src/tutorial_keys.cpp
     src/native_inflate.cpp
     src/multiplayer_launch.cpp

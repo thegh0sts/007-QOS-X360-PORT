@@ -2906,3 +2906,20 @@ ReXApp::OnDestroy). OnDestroy reset window_ before runtime_; destroying an open 
 OnClosing, so after a title launch (SP -> MP switch, Sys_Error) the mnk driver was still attached to the freed window.
 SDK patch 0050-shutdown-order resets the runtime first. build_sdk tag own50, bundle qos31. Test: MULTIPLAYER from the
 main menu, single player closes without a crash report. (The parked RenderDoc patch, also 0050, becomes 0051.)
+
+**PlayStation touchpad (19 Dec, user, tested: lockpick swipes, map pan, two-finger zoom):** SDK patch 0051-pad-touchpad
+(own51e; bundle qos31 with 0050): --pad_touchpad_back (on) maps SDL_GAMEPAD_BUTTON_TOUCHPAD to BACK (was GUIDE, unused;
+our PS prompts draw the touchpad for BACK); rex::input::SetTouchSwipes (a swipe = that direction on the left stick and
+D-pad for 120 ms, one per touch, 0.12 of the width) and SetTouchRightStick (finger 0's offset from where it touched =
+the right stick, full at 0.25 width; a second finger down, finger 1 on a DualSense, = R3 for 120 ms), applied to the
+state and keystrokes. src/touchpad.cpp hooks sub_822D0868 (open an in-game menu, r4 its name; IT 822D0AC8): the last
+menu "sp_ig_lockpick" turns swipes on (--lockpick_touch), "sp_ig_obmap" (the phone's map, opened with
+sp_ig_obcamera / sp_ig_obdata by sub_82260548) the right stick (--map_touch), while the in-game UI state at 0x8372F054
+(IT 8372F15C) isn't 0 (the lockpick has 10; hud_phoneMap never changes). Updated before pad 0's XInputGetState
+(menu_quit.cpp). Mechanical lock: level 1 at the start. Balancing stays on the stick (user agreed: gyro tilt would be
+the PS option if ever).
+
+**Italian / Spanish installs failed to link since 0.4.3 (19 Dec, player's install.log):** skin_cache.cpp's copy of
+sub_8257BE88 called sub_8254B4E8, an empty function (blr) that the Italian build doesn't register:
+"undefined symbol: sub_8254B6B0". The call is left out (it/sp.map line removed). All other new Italian addresses
+(8257C098, 822E9DF8, 8229A818, 82415B30, 82416010, 8218C2B8, 822D0AC8) checked as function starts (mfspr r12).

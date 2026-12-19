@@ -212,10 +212,14 @@ REX_EXTERN(__imp__sub_82425198);  // XInputGetState(user, XINPUT_STATE*)
 namespace qos::cheats {
 void OnPad(uint8_t* base, uint32_t state);  // cheats.cpp: hotkey buttons (no-clip, slow motion)
 }  // namespace qos::cheats
+namespace qos::touchpad {
+void Update(uint8_t* base);  // touchpad.cpp: the touchpad's swipes (lockpick) and right stick (phone map)
+}  // namespace qos::touchpad
 
 extern "C" REX_FUNC(sub_82425198) {
   const uint32_t user = ctx.r3.u32;
   const uint32_t state = ctx.r4.u32;
+  if (user == 0) qos::touchpad::Update(base);
   __imp__sub_82425198(ctx, base);
   if (user == 0) qos::pad_prompts::Update();
   if (user > 3 || !state) return;

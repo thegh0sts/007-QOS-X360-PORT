@@ -1,0 +1,289 @@
+From: thegh0sts
+Subject: PlayStation touchpad: click as BACK, swipes or a finger as stick input on request
+
+The touchpad click of DualShock 4 / DualSense pads (SDL_GAMEPAD_BUTTON_TOUCHPAD) was mapped to the guide button,
+which titles don't use: --pad_touchpad_back (on) makes it BACK, as PlayStation versions of games use it (Share /
+Create stays BACK too). Two modes a title turns on where they mean something (pad_style.h; both off by default):
+- rex::input::SetTouchSwipes: a swipe on the touchpad (the first finger moved 0.12 of the pad's width, the height
+  scaled to the same length; one per touch) shows as that direction on the left stick and the D-pad for 120 ms
+  (Quantum of Solace: picking a lock).
+- rex::input::SetTouchRightStick: the finger works as the right stick, tilted by how far it is from where it touched
+  down (full tilt at a quarter of the width, small dead zone) until it's lifted, and a second finger touching down
+  presses R3 for 120 ms: a two-finger tap (Quantum of Solace: the phone's map, R3 its zoom).
+Both show in the pad state and the keystrokes (src/touchpad.cpp in Quantum of Solace).
+
+diff --git a/include/rex/input/pad_style.h b/include/rex/input/pad_style.h
+index 5df11e7..70475e3 100644
+--- a/include/rex/input/pad_style.h
++++ b/include/rex/input/pad_style.h
+@@ -22,6 +22,18 @@ bool KeyboardMouseActive();
+ // ConsumeGyroDelta: degrees turned since the last call (yaw: positive turns left; pitch: positive tilts the top of
+ // the pad up); true if any. GyroAvailable: a connected controller reports a gyro.
+ bool ConsumeGyroDelta(float* yaw_degrees, float* pitch_degrees);
++// Touchpad swipes (SDL backend; PlayStation pads): while SetTouchSwipes(true), a swipe on the touchpad (one per touch,
++// once the finger has moved far enough) shows as that direction on the left stick and the D-pad for a moment, as a
++// quick flick of the stick would. Off by default: the title turns it on where a swipe means a direction (Quantum of
++// Solace: a lock being picked), so a touch elsewhere doesn't move the player or press the D-pad.
++void SetTouchSwipes(bool on);
++bool TouchSwipes();
++// While SetTouchRightStick(true), a finger on the touchpad works as the right stick: how far it is from where it
++// touched down tilts the stick that way (full tilt at a quarter of the pad's width), until it's lifted (Quantum of
++// Solace: panning the phone's map). A second finger touching down presses the right stick's button (R3) for a moment
++// (two-finger tap or pinch; the map's zoom). Swipes are off meanwhile.
++void SetTouchRightStick(bool on);
++bool TouchRightStick();
+ bool GyroAvailable();
+ // The left trigger of the controller that last moved it, 0-1 (for gyro "while aiming").
+ float GyroLeftTrigger();
+diff --git a/include/rex/input/sdl/sdl_input_driver.h b/include/rex/input/sdl/sdl_input_driver.h
+index be1f9b8..a3db53b 100644
+--- a/include/rex/input/sdl/sdl_input_driver.h
++++ b/include/rex/input/sdl/sdl_input_driver.h
+@@ -67,6 +67,17 @@ class SDLInputDriver final : public InputDriver, public rex::ui::WindowListener
+     DeviceId id;
+     // Per pad rather than per guest user, so it survives reassignment.
+     KeystrokeState keystroke;
++    // Touchpad swipes (rex::input::SetTouchSwipes): the touch's start, whether it already swiped, and the direction
++    // shown until swipe_until_ms (D-pad bit and left stick).
++    bool touch_down = false;
++    bool touch_swiped = false;
++    float touch_x = 0.0f, touch_y = 0.0f;
++    float touch_now_x = 0.0f, touch_now_y = 0.0f;  // where the finger is (the right stick, SetTouchRightStick)
++    uint16_t swipe_button = 0;
++    int16_t swipe_lx = 0, swipe_ly = 0;
++    uint64_t swipe_until_ms = 0;
++    uint64_t tap_until_ms = 0;  // a second finger touched down: R3 (SetTouchRightStick) until then
++    bool swipe_shown = false;  // the last state handed out had the swipe in it (packet_number follows changes)
+   };
+ 
+   // WindowListener
+@@ -82,6 +93,9 @@ class SDLInputDriver final : public InputDriver, public rex::ui::WindowListener
+   void OnControllerDeviceRemovedLocked(const SDL_Event& event);
+   void OnControllerDeviceAxisMotionLocked(const SDL_Event& event);
+   void OnControllerDeviceButtonChangedLocked(const SDL_Event& event);
++  void OnControllerTouchpadLocked(const SDL_Event& event);
++  // The swipe in progress, or the finger as the right stick, if any, added to `gamepad` (a copy of the pad's state).
++  static bool ApplySwipe(ControllerState& controller, X_INPUT_GAMEPAD& gamepad);
+ 
+   inline uint64_t AnalogToKeyfield(const X_INPUT_GAMEPAD& gamepad) const;
+   std::optional<size_t> GetControllerIndexFromInstanceID(SDL_JoystickID instance_id);
+diff --git a/src/input/input_system.cpp b/src/input/input_system.cpp
+index 0c47702..98989b7 100644
+--- a/src/input/input_system.cpp
++++ b/src/input/input_system.cpp
+@@ -533,6 +533,15 @@ void AddGyroDelta(double yaw_degrees, double pitch_degrees) {
+ void SetGyroAvailable(bool available) { g_gyro_available.store(available, std::memory_order_relaxed); }
+ void SetGyroLeftTrigger(float value) { g_gyro_left_trigger.store(value, std::memory_order_relaxed); }
+ 
++namespace {
++std::atomic<bool> g_touch_swipes{false};
++std::atomic<bool> g_touch_right_stick{false};
++}  // namespace
++void SetTouchSwipes(bool on) { g_touch_swipes.store(on, std::memory_order_relaxed); }
++bool TouchSwipes() { return g_touch_swipes.load(std::memory_order_relaxed); }
++void SetTouchRightStick(bool on) { g_touch_right_stick.store(on, std::memory_order_relaxed); }
++bool TouchRightStick() { return g_touch_right_stick.load(std::memory_order_relaxed); }
++
+ bool KeyboardMouseActive() { return g_keyboard_mouse_active.load(std::memory_order_relaxed); }
+ 
+ PadStyle ConnectedPadStyle() { return static_cast<PadStyle>(g_pad_style.load(std::memory_order_relaxed)); }
+diff --git a/src/input/sdl/sdl_input_driver.cpp b/src/input/sdl/sdl_input_driver.cpp
+index 97e0f69..6be5e67 100644
+--- a/src/input/sdl/sdl_input_driver.cpp
++++ b/src/input/sdl/sdl_input_driver.cpp
+@@ -18,6 +18,9 @@
+ #include <utility>
+ #include <vector>
+ 
++#include <chrono>
++#include <cmath>
++
+ #include <rex/assert.h>
+ #include <rex/chrono/clock.h>
+ #include <rex/cvar.h>
+@@ -31,6 +34,10 @@ REXCVAR_DEFINE_BOOL(pad_gyro, false, "Input",
+                     "Turn on the gyro of controllers that have one (DualShock 4, DualSense, Switch Pro) for gyro "
+                     "aiming: the game reads it with rex::input::ConsumeGyroDelta");
+ 
++REXCVAR_DEFINE_BOOL(pad_touchpad_back, true, "Input",
++                    "A click on a PlayStation pad's touchpad is BACK (as PlayStation versions of games use it), as "
++                    "well as its Share / Create button; off: the guide button, as SDL maps it");
++
+ REXCVAR_DEFINE_STRING(hid_mappings_file, "gamecontrollerdb.txt", "Input",
+                       "Path to SDL gamecontroller mappings file");
+ 
+@@ -367,12 +374,19 @@ X_RESULT SDLInputDriver::GetDeviceState(DeviceId id, X_INPUT_STATE* out_state) {
+   // Make sure packet_number is only incremented by 1, even if there have been
+   // multiple updates between GetState calls. Also track `is_active` to
+   // increment the packet number if it changed.
++  X_INPUT_GAMEPAD swiped = controller->state.gamepad;
++  const bool swipe = ApplySwipe(*controller, swiped);
++  if (swipe != controller->swipe_shown) {
++    controller->swipe_shown = swipe;
++    controller->state_changed = true;
++  }
+   if ((is_active != controller->is_active) || (is_active && controller->state_changed)) {
+     controller->state.packet_number++;
+     controller->is_active = is_active;
+     controller->state_changed = false;
+   }
+   std::memcpy(out_state, &controller->state, sizeof(*out_state));
++  out_state->gamepad = swiped;
+   if (!is_active) {
+     // Simulate an "untouched" controller. When we become active again the
+     // pressed buttons aren't lost and will be visible again.
+@@ -471,9 +485,10 @@ X_RESULT SDLInputDriver::GetDeviceKeystroke(DeviceId id, uint32_t flags,
+   // If input is not active (e.g. due to a dialog overlay), force buttons to
+   // "unpressed". The algorithm will automatically send UP events when
+   // 'is_active()' goes low and DOWN events when it goes high again.
++  X_INPUT_GAMEPAD swiped = controller->state.gamepad;
++  ApplySwipe(*controller, swiped);
+   const uint64_t curr_butts =
+-      is_active ? (static_cast<uint64_t>(static_cast<uint16_t>(controller->state.gamepad.buttons)) |
+-                   AnalogToKeyfield(controller->state.gamepad))
++      is_active ? (static_cast<uint64_t>(static_cast<uint16_t>(swiped.buttons)) | AnalogToKeyfield(swiped))
+                 : uint64_t(0);
+   KeystrokeState& last = controller->keystroke;
+ 
+@@ -600,6 +615,11 @@ void SDLInputDriver::ProcessEventLocked(const SDL_Event& event) {
+     case SDL_EVENT_GAMEPAD_BUTTON_UP:
+       OnControllerDeviceButtonChangedLocked(event);
+       break;
++    case SDL_EVENT_GAMEPAD_TOUCHPAD_DOWN:
++    case SDL_EVENT_GAMEPAD_TOUCHPAD_MOTION:
++    case SDL_EVENT_GAMEPAD_TOUCHPAD_UP:
++      OnControllerTouchpadLocked(event);
++      break;
+     default:
+       break;
+   }
+@@ -806,6 +826,9 @@ void SDLInputDriver::OnControllerDeviceButtonChangedLocked(const SDL_Event& even
+     return;
+   }
+   auto xbutton = xbutton_lookup.at(event.gbutton.button);
++  if (event.gbutton.button == SDL_GAMEPAD_BUTTON_TOUCHPAD && REXCVAR_GET(pad_touchpad_back)) {
++    xbutton = X_INPUT_GAMEPAD_BACK;
++  }
+   // Pressed or released?
+   if (event.gbutton.down) {
+     if (xbutton == X_INPUT_GAMEPAD_GUIDE && !REXCVAR_GET(guide_button)) {
+@@ -852,6 +875,119 @@ DeviceId SDLInputDriver::AllocateDeviceId() {
+   return static_cast<DeviceId>(next_device_id_++);
+ }
+ 
++namespace {
++uint64_t NowMs() {
++  return uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(
++                      std::chrono::steady_clock::now().time_since_epoch())
++                      .count());
++}
++// How long a swipe shows: long enough for a game polling at 30 Hz to see it on a few frames.
++constexpr uint64_t kSwipeMs = 120;
++// How far the finger moves before it counts as a swipe, in widths of the touchpad (SDL gives 0-1 across and down; the
++// pads' touchpads are about 2.2 times as wide as tall, so a move down is scaled to the same physical length).
++constexpr float kSwipeDistance = 0.12f;
++constexpr float kTouchpadAspect = 0.45f;
++bool g_tap_logged = false;  // the R3 of the tap in progress was logged
++}  // namespace
++
++void SDLInputDriver::OnControllerTouchpadLocked(const SDL_Event& event) {
++  const auto& t = event.gtouchpad;
++  auto idx = GetControllerIndexFromInstanceID(t.which);
++  if (!idx) return;
++  auto& controller = controllers_.at(*idx);
++  if (event.type == SDL_EVENT_GAMEPAD_TOUCHPAD_DOWN) {
++    REXLOG_DEBUG("SDL Controller: touchpad {} finger {} down (right stick {}, swipes {})", t.touchpad, t.finger,
++                 rex::input::TouchRightStick(), rex::input::TouchSwipes());
++  }
++  // The first finger only, but another touching down (a DualSense reports it as finger 1) is R3 with the right stick on.
++  if (t.finger != 0) {
++    if (event.type == SDL_EVENT_GAMEPAD_TOUCHPAD_DOWN && rex::input::TouchRightStick()) {
++      controller.tap_until_ms = NowMs() + kSwipeMs;
++      controller.state_changed = true;
++      PublishPadStyle(controller.sdl);
++    }
++    return;
++  }
++  if (event.type == SDL_EVENT_GAMEPAD_TOUCHPAD_DOWN) {
++    controller.touch_down = true;
++    controller.touch_swiped = false;
++    controller.touch_x = controller.touch_now_x = t.x;
++    controller.touch_y = controller.touch_now_y = t.y;
++    return;
++  }
++  if (event.type == SDL_EVENT_GAMEPAD_TOUCHPAD_UP) {
++    controller.touch_down = false;
++    if (rex::input::TouchRightStick()) controller.state_changed = true;  // the stick goes back to the middle
++    return;
++  }
++  controller.touch_now_x = t.x;
++  controller.touch_now_y = t.y;
++  if (rex::input::TouchRightStick()) {
++    controller.state_changed = true;
++    if (controller.touch_down) PublishPadStyle(controller.sdl);
++    return;
++  }
++  if (!controller.touch_down || controller.touch_swiped || !rex::input::TouchSwipes()) return;
++  const float dx = t.x - controller.touch_x;
++  const float dy = (t.y - controller.touch_y) * kTouchpadAspect;
++  if (std::abs(dx) < kSwipeDistance && std::abs(dy) < kSwipeDistance) return;
++  controller.touch_swiped = true;  // one swipe per touch: lift the finger for the next
++  if (std::abs(dx) >= std::abs(dy)) {
++    controller.swipe_button = dx > 0 ? X_INPUT_GAMEPAD_DPAD_RIGHT : X_INPUT_GAMEPAD_DPAD_LEFT;
++    controller.swipe_lx = dx > 0 ? 32767 : -32768;
++    controller.swipe_ly = 0;
++  } else {  // SDL's y grows downwards, XInput's stick upwards
++    controller.swipe_button = dy < 0 ? X_INPUT_GAMEPAD_DPAD_UP : X_INPUT_GAMEPAD_DPAD_DOWN;
++    controller.swipe_lx = 0;
++    controller.swipe_ly = dy < 0 ? 32767 : -32768;
++  }
++  controller.swipe_until_ms = NowMs() + kSwipeMs;
++  controller.state_changed = true;
++  PublishPadStyle(controller.sdl);
++  REXLOG_DEBUG("SDL Controller: touchpad swipe {}", controller.swipe_button == X_INPUT_GAMEPAD_DPAD_UP     ? "up"
++                                                    : controller.swipe_button == X_INPUT_GAMEPAD_DPAD_DOWN ? "down"
++                                                    : controller.swipe_button == X_INPUT_GAMEPAD_DPAD_LEFT ? "left"
++                                                                                                           : "right");
++}
++
++bool SDLInputDriver::ApplySwipe(ControllerState& controller, X_INPUT_GAMEPAD& gamepad) {
++  if (rex::input::TouchRightStick()) {
++    controller.swipe_button = 0;
++    bool any = false;
++    if (NowMs() < controller.tap_until_ms) {
++      gamepad.buttons = uint16_t(gamepad.buttons | X_INPUT_GAMEPAD_RIGHT_THUMB);
++      if (!g_tap_logged) REXLOG_DEBUG("SDL Controller: touchpad R3 shown to the game");
++      g_tap_logged = true;
++      any = true;
++    } else {
++      g_tap_logged = false;
++    }
++    if (!controller.touch_down) return any;
++    // Full tilt a quarter of the pad's width from where the finger touched down; a small dead zone round it.
++    constexpr float kFull = 0.25f, kDead = 0.02f;
++    auto tilt = [&](float d) -> int16_t {
++      const float m = std::abs(d);
++      if (m < kDead) return 0;
++      const float v = std::min((m - kDead) / (kFull - kDead), 1.0f) * 32767.0f;
++      return int16_t(d < 0 ? -v : v);
++    };
++    const int16_t rx = tilt(controller.touch_now_x - controller.touch_x);
++    const int16_t ry = int16_t(-tilt((controller.touch_now_y - controller.touch_y) * kTouchpadAspect));  // y up
++    if (!rx && !ry) return any;
++    gamepad.thumb_rx = rx;
++    gamepad.thumb_ry = ry;
++    return true;
++  }
++  if (!controller.swipe_button || NowMs() >= controller.swipe_until_ms || !rex::input::TouchSwipes()) {
++    controller.swipe_button = 0;
++    return false;
++  }
++  gamepad.buttons = uint16_t(gamepad.buttons | controller.swipe_button);
++  if (controller.swipe_lx) gamepad.thumb_lx = controller.swipe_lx;
++  if (controller.swipe_ly) gamepad.thumb_ly = controller.swipe_ly;
++  return true;
++}
++
+ bool SDLInputDriver::TestSDLVersion() const {
+   REXLOG_DEBUG("SDL: Using version {}.{}.{}", SDL_MAJOR_VERSION, SDL_MINOR_VERSION,
+                SDL_MICRO_VERSION);
