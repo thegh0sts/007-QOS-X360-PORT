@@ -31,6 +31,7 @@ from tkinter import font as tkfont
 
 import editions
 import launcher_text
+import ps3_save
 import xex_achievements
 from launcher_text import tr, tr_label
 from qos_installer import (ACCENT, ACCENT_HOVER, APP_NAME, BG, EDGE, EDGE_HOVER, KNOB, PANEL, GROUND_TOP, ON_GROUND, ON_GROUND_DIM,
@@ -741,6 +742,35 @@ def list_saves(root: Path):
         saves.append({"path": folder, "name": save_display_name(header) or folder.name, "modified": modified,
                       "size": sum(f.stat().st_size for f in files), "header": read_save_header(folder)})
     return sorted(saves, key=lambda s: s["modified"], reverse=True)
+
+
+# Chapter select's missions in its order (scaleform/spchapterselect.gfx, 20 Dec): the profile's mis_difficulty holds a
+# digit for each, 0 not completed and 1-4 completed on DIFFICULTIES[digit - 1] at best (the menu's gauge frames
+# level_0-level_4). Siena includes Siena Rooftops; Haines Estate isn't a chapter.
+CHAPTERS = ("whites_estate", "siena", "operahouse", "sink_hole", "shantytown", "constructionsite", "sciencecenter_a",
+            "sciencecenter_b", "airport", "montenegrotrain", "casino", "casino_poison", "barge", "gettler",
+            "eco_hotel")
+
+
+def read_profile(root: Path):
+    """The single-player profile (<user data>\\<title id>\\profile\\<name>\\63E83FFE): its path, time, size and
+    each chapter's best difficulty (an index into DIFFICULTIES, or None when not completed). None if there's none."""
+    found = sorted(root.glob("*/profile/*/63E83FFE"), key=lambda p: p.stat().st_mtime, reverse=True) \
+        if root.is_dir() else []
+    for path in found:
+        try:
+            text = path.read_bytes().split(b"\0", 1)[0].decode("latin-1")
+            st = path.stat()
+        except OSError:
+            continue
+        m = re.search(r'^set mis_difficulty "([0-9]*)"', text, re.M)
+        digits = m.group(1) if m else ""
+        best = []
+        for i in range(len(CHAPTERS)):
+            d = int(digits[i]) if i < len(digits) else 0
+            best.append(d - 1 if 1 <= d <= len(DIFFICULTIES) else None)
+        return {"path": path, "modified": st.st_mtime, "size": st.st_size, "best": best}
+    return None
 
 
 def load_achievements(info, language=1):
@@ -2539,6 +2569,7 @@ class SettingsView(tk.Frame):
         for i, (text, cmd) in enumerate(((tr("Open saves folder"), self.open_saves),
                                          (tr("Back up saves"), self.backup_saves),
                                          (tr("Restore saves..."), self.restore_saves),
+                                         (tr("Import PS3 save..."), self.import_ps3_save),
                                          (tr("Refresh"), self.refresh_saves))):
             PillButton(row, text, cmd, PANEL).pack(side="left", padx=(0 if i == 0 else 8, 0))
         style = ttk.Style(self)
@@ -2549,22 +2580,45 @@ class SettingsView(tk.Frame):
                         foreground=DIM, relief="flat", borderwidth=0, padding=(6, 8))
         style.map("Saves.Treeview.Heading", background=[("active", PANEL)], relief=[("active", "flat")])
         style.map("Saves.Treeview", background=[("selected", UNLIT_HOVER)], foreground=[("selected", FG)])
-        tree_box = tk.Frame(box, bg=PANEL)
-        tree_box.pack(fill="both", expand=True, pady=(16, 0))
-        self.saves_tree = ttk.Treeview(tree_box, style="Saves.Treeview", show="headings",
-                                       columns=("name", "difficulty", "modified", "size"))
-        self.saves_tree.tag_configure("odd", background=ODD_ROW)  # every other row a shade darker
-        # The mission and difficulty from the save's header (user, 29 Nov).
-        for col, text, width in (("name", "Mission", 220), ("difficulty", "Difficulty", 130),
-                                 ("modified", "Last saved", 150), ("size", "Size", 70)):
-            anchor = "e" if col == "size" else "w"
-            self.saves_tree.heading(col, text=tr(text, "column").upper(), anchor=anchor)
-            self.saves_tree.column(col, width=width, anchor=anchor, stretch=col != "size")
-        bar = SlimScrollbar(tree_box, self.saves_tree.yview, PANEL)
-        self.saves_tree.configure(yscrollcommand=bar.set)
-        self.saves_tree.pack(side="left", fill="both", expand=True)
-        bar.pack(side="right", fill="y")
+        # The profile, then the saved games (user, 20 Dec), in a grid: the profile is one row, the saved games take
+        # the rest of the page's height.
+        tables = tk.Frame(box, bg=PANEL)
+        tables.pack(fill="both", expand=True, pady=(16, 0))
+        tables.columnconfigure(0, weight=1)
+
+        def heading(row, text, top):
+            tk.Label(tables, text=text.upper(), font=SECTION_FONT, fg=DIM, bg=PANEL, anchor="w").grid(
+                row=row, column=0, sticky="ew", pady=(top, 4))
+
+        def table(row, columns, rows=1):
+            frame = tk.Frame(tables, bg=PANEL)
+            frame.grid(row=row, column=0, sticky="nsew")
+            tree = ttk.Treeview(frame, style="Saves.Treeview", show="headings", height=rows,
+                                columns=[c for c, _, _ in columns])
+            tree.tag_configure("odd", background=ODD_ROW)  # every other row a shade darker
+            for col, text, width in columns:
+                anchor = "e" if col == "size" else "w"
+                tree.heading(col, text=tr(text, "column").upper(), anchor=anchor)
+                tree.column(col, width=width, anchor=anchor, stretch=col != "size")
+            bar = SlimScrollbar(frame, tree.yview, PANEL)
+            bar.configure(height=1)  # the grid sizes it, not its own default height
+            tree.configure(yscrollcommand=bar.set)
+            tree.pack(side="left", fill="both", expand=True)
+            bar.pack(side="right", fill="y")
+            return tree
+
+        # The profile: what a PS3 import replaces (its own table, not a row among the saved games).
+        heading(0, tr("Profile"), 0)
+        self.profile_tree = table(1, (("name", "Profile", 220), ("missions", "Missions completed", 130),
+                                      ("modified", "Last saved", 150), ("size", "Size", 70)))
+        self.profile_tree.configure(selectmode="browse")
+        self.profile_tree.bind("<Double-1>", lambda e: self.open_profile_folder())
+        # The saved games: the mission and difficulty from the save's header (user, 29 Nov).
+        heading(2, tr("Saved games"), 16)
+        self.saves_tree = table(3, (("name", "Mission", 220), ("difficulty", "Difficulty", 130),
+                                    ("modified", "Last saved", 150), ("size", "Size", 70)))
         self.saves_tree.bind("<Double-1>", lambda e: self.open_save_folder())
+        tables.rowconfigure(3, weight=1)
 
     def _build_credits(self):
         """Credits (user, 27 Nov): what the port is built on, as in the README's "Credits and licences"."""
@@ -3274,11 +3328,149 @@ class SettingsView(tk.Frame):
         messagebox.showinfo(title, tr("Restored {file}.", file=backup.name) + (
             "\n\n" + tr("Your saves from before are in {backup}.", backup=before) if before else ""))
 
+    # Import PS3 save... (user, 20 Dec): a player's progress from the PS3 game (RPCS3 or a console) replaces the
+    # profile's; the checkpoint can't come along (installer/ps3_save.py says why). The PS3's save data system key isn't
+    # shipped: the player types it in, and it isn't kept (the launcher's settings go into crash reports).
+    PS3_ERRORS = {
+        "no_pfd": "There's no PS3 save in {folder}: choose PARAM.PFD in the game's save folder (in RPCS3: "
+                  "dev_hdd0\\home\\00000001\\savedata\\BLUS30198-AUTO- or similar), or a .zip of that folder.",
+        "several": "That folder has several saves of the game ({folders}): choose one of them.",
+        "not_pfd": "PARAM.PFD in that folder isn't a PS3 save's.",
+        "missing": "The save has no {file}: it isn't a Quantum of Solace save, or it's incomplete.",
+        "not_this_game": "{file} doesn't match the save's PARAM.PFD: the save is from another game, or damaged.",
+        "wrong_key": "That key didn't decrypt the save: check the PS3 save data key.",
+        "read": "Couldn't read the save: {error}",
+    }
+
+    def import_ps3_save(self):
+        title = tr("Import PS3 save")
+        if game_running(self.info):
+            messagebox.showerror(title, tr("Close the game first: it's still running."))
+            return
+        # A file picker, so a .zip of the save can be picked too; in a save folder, its PARAM.PFD stands for it.
+        path = filedialog.askopenfilename(title=tr("Choose the PS3 save: its PARAM.PFD, or a .zip of it"),
+                                          filetypes=[(tr("PS3 save"), "PARAM.PFD *.zip"), (tr("All files"), "*.*")])
+        if not path:
+            return
+        try:
+            ps3_save.open_save(path)  # a wrong pick is told before the key is asked for
+        except ps3_save.ImportError_ as e:
+            messagebox.showerror(title, tr(self.PS3_ERRORS[e.reason], **e.fields))
+            return
+        key = self._ask_ps3_key(title)
+        if key is None:
+            return
+        try:
+            folder, files = ps3_save.read_ps3_profile(path, key)
+        except ps3_save.ImportError_ as e:
+            messagebox.showerror(title, tr(self.PS3_ERRORS[e.reason], **e.fields))
+            return
+        if not messagebox.askyesno(title, tr("Replace your profile with the PS3 save's? The profile holds your "
+                                             "finished missions, difficulty progress and settings; your saved "
+                                             "checkpoints stay as they are.\n\nYour current saves are backed up "
+                                             "first, so you can go back to them.")):
+            return
+        root = user_data_dir(self.info)
+        before = None
+        try:
+            if has_saves(self.info):
+                before = backup_saves(self.info, "_before-ps3-import")
+            ps3_save.install_profile(files, root, folder)  # its record labels the profile on this tab
+        except OSError as e:
+            messagebox.showerror(title, tr("Couldn't import the save: {error}", error=e))
+            return
+        self.refresh_saves()
+        messagebox.showinfo(title, tr("Imported your progress from {folder}: finished missions, difficulty and "
+                                      "settings.\n\nYour checkpoint can't come over from the PS3 (its game scripts "
+                                      "are a different build), so start your current mission again from Mission "
+                                      "Select.", folder=folder) + (
+            "\n\n" + tr("Your saves from before are in {backup}.", backup=before) if before else ""))
+
+    def _ask_ps3_key(self, title):
+        """The PS3 save data key, typed or pasted into a small window. Returns 16 bytes, or None if cancelled."""
+        win = tk.Toplevel(self)
+        win.title(title)
+        win.configure(bg=PANEL)
+        win.resizable(False, False)
+        win.transient(self.winfo_toplevel())
+        box = tk.Frame(win, bg=PANEL, padx=20, pady=16)
+        box.pack(fill="both", expand=True)
+        tk.Label(box, text=tr("PS3 saves are encrypted. Decrypting one takes the PS3's save data key, which this "
+                              "launcher doesn't include: enter it here (32 hexadecimal digits). It isn't stored."),
+                 font=CONTROL_FONT, fg=FG, bg=PANEL, wraplength=420, justify="left").pack(anchor="w")
+        tk.Label(box, text=tr("Or download pfd_util.c from Apollo Save Tool's source, or the whole source as a .zip, "
+                              "and choose it with Browse: the key is read from it."), font=CONTROL_FONT, fg=DIM, bg=PANEL, wraplength=420,
+                 justify="left").pack(anchor="w", pady=(6, 0))
+        link = tk.Label(box, text=ps3_save.APOLLO_SOURCE_URL, font=CONTROL_FONT, fg=ACCENT, bg=PANEL, cursor="hand2",
+                        wraplength=420, justify="left")
+        link.pack(anchor="w")
+        link.bind("<Button-1>", lambda _e: webbrowser.open(ps3_save.APOLLO_SOURCE_URL))
+        value = tk.StringVar()
+        frame = tk.Frame(box, bg=field_colour(), padx=10, pady=7, highlightthickness=1,
+                         highlightbackground=ACCENT_HOVER, highlightcolor=ACCENT_HOVER)
+        frame.pack(fill="x", pady=(12, 0))
+        entry = tk.Entry(frame, textvariable=value, width=44, font=("Consolas", 10), bg=field_colour(), fg=FG, bd=0,
+                         relief="flat", insertbackground=FG, highlightthickness=0)
+        entry.pack(fill="x")
+        error = tk.Label(box, text="", font=CONTROL_FONT, fg=DIM, bg=PANEL)
+        error.pack(anchor="w", pady=(6, 0))
+        result = [None]
+
+        def ok(_=None):
+            key = ps3_save.parse_key(value.get())
+            if key is None:
+                error.configure(text=tr("That isn't 32 hexadecimal digits."))
+                return
+            result[0] = key
+            win.destroy()
+
+        def browse():
+            path = filedialog.askopenfilename(parent=win, title=tr("Choose Apollo's pfd_util.c, or a .zip with it"),
+                                              filetypes=[(tr("pfd_util.c or a .zip"), "pfd_util.c *.zip"),
+                                                         (tr("All files"), "*.*")])
+            if not path:
+                return
+            try:
+                key = ps3_save.key_from_file(path)
+            except OSError as e:
+                error.configure(text=tr("Couldn't read {file}: {error}", file=Path(path).name, error=e))
+                return
+            if key is None:
+                error.configure(text=tr("{file} doesn't have the key: choose Apollo's source/pfd_util.c.",
+                                        file=Path(path).name))
+                return
+            value.set(key.hex().upper())
+            error.configure(text=tr("Key read from {file}.", file=Path(path).name))
+
+        buttons = tk.Frame(box, bg=PANEL)
+        buttons.pack(fill="x", pady=(10, 0))
+        PillButton(buttons, tr("Browse..."), browse, PANEL).pack(side="left")
+        PillButton(buttons, tr("Cancel"), win.destroy, PANEL).pack(side="right")
+        PillButton(buttons, tr("Import"), ok, PANEL, style="accent").pack(side="right", padx=(0, 8))
+        win.bind("<Return>", ok)
+        win.bind("<Escape>", lambda _e: win.destroy())
+        entry.focus_set()
+        win.grab_set()
+        self.wait_window(win)
+        return result[0]
+
     def refresh_saves(self):
         root = user_data_dir(self.info)
         self.saves_tree.delete(*self.saves_tree.get_children())
         self.save_paths = {}
         saves = list_saves(root)
+        profile = read_profile(root)
+        imported = ps3_save.imported_from(root, profile["path"].parent) if profile else None
+        self.profile_tree.delete(*self.profile_tree.get_children())
+        self.profile_path = profile["path"].parent if profile else None
+        if profile:
+            done = sum(b is not None for b in profile["best"])
+            name = tr("From the PS3 save {save}", save=imported["save"]) if imported else tr("This game's")
+            self.profile_tree.insert("", "end", values=(
+                name, tr("{n} of {total}", n=done, total=len(CHAPTERS)), self._saved_at(profile),
+                tr("{n} KB", n=f"{max(profile['size'] / 1024, 1):.0f}")))
+        else:
+            self.profile_tree.insert("", "end", values=(tr("None yet: it's made when you first play"), "", "", ""))
         for i, save in enumerate(saves):
             iid = str(i)
             self.save_paths[iid] = save["path"]
@@ -3325,6 +3517,13 @@ class SettingsView(tk.Frame):
     def _date(t):
         months = tr("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec").split()
         return f"{t.tm_mday} {months[t.tm_mon - 1]} {t.tm_year}"
+
+    def open_profile_folder(self):
+        if getattr(self, "profile_path", None):
+            try:
+                open_path(self.profile_path)
+            except OSError as e:
+                messagebox.showerror(tr("Saves"), tr("Couldn't open the folder: {error}", error=e))
 
     def open_save_folder(self):
         sel = self.saves_tree.selection()
