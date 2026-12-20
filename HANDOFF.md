@@ -2929,3 +2929,18 @@ sub_8257BE88 called sub_8254B4E8, an empty function (blr) that the Italian build
 qos31 (own51e), notes docs/releases/0.4.5.md. Before the tag: build_native (own51e), build_installer.bat, gh release
 upload sdk payload\sdk\rexglue-sdk-0.10.1-qos31-win-amd64.zip (Linux builds its own in linux.yml). Then tag v0.4.5 on
 the release commit by its ID, wait for launcher.yml and linux.yml, check the draft, publish.
+
+**PS3 save import (20 Dec, player request):** installer/ps3_save.py decrypts a PS3 save's PARAM.PFD-protected files
+(secure file ID D0 x16, same on every region's disc; the PS3 syscon key is supplied by the player, typed or read from
+Apollo's source/pfd_util.c, never shipped or stored). GPAD0_SP.PRF / GPAD0_CM.PRF are the 360's 63E83FFE / 63E83FFF
+as they are. SAVEGAME.SVG can't come over: G_LoadGame (sub_8224BB28) compares the header's three script values at
+0x14 (checksum, program size, buffer size) with the loaded scripts', and the PS3 build's scripts are ~38 KB larger.
+mis_difficulty: one digit per chapter in spchapterselect.gfx's order (whites_estate, siena, operahouse, sink_hole,
+shantytown, constructionsite, sciencecenter_a/b, airport, montenegrotrain, casino, casino_poison, barge, gettler,
+eco_hotel), 0 none, 1-4 = difficulty 0-3; loadMissionDifficultyOffset copies five into ui_level01-05.
+Title screen hint: hidden while the popup name at 0x827C9A80 (IT 0x827C9B80; popupopen sub_8218FFD0) isn't empty.
+
+**Release 0.4.6 prepared (20 Dec, user: "release as 0.4.6")**: QOS_RELEASE, launcher VERSION and GAME_VERSION 0.4.6
+(installs rebuild: the popup hint fix), SDK bundle qos31 unchanged (already uploaded for 0.4.5), notes
+docs/releases/0.4.6.md. Then build_installer.bat, tag v0.4.6 on the release commit by its ID, wait for launcher.yml
+and linux.yml, check the draft, publish.
