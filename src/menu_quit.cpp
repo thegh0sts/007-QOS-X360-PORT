@@ -78,6 +78,10 @@ constexpr uint32_t kAttractFlag = 0x827CDD8C;  // byte: 1 while the attract-mode
 constexpr uint32_t kCinematic = 0x841E56A0;    // cinematicGlob
 constexpr uint32_t kCinematicName = kCinematic + 256;     // char[]: the current video, "" when none
 constexpr uint32_t kCinematicFinished = kCinematic + 777;  // byte: the video has reached its end
+// The open popup's name (char[64]): the popupopen command (sub_8218FFD0) copies it in, popupclose clears it (20 Dec:
+// over the title screen, an error popup such as "Save game used different script files" kept our hint showing beside
+// its own SELECT / CANCEL).
+constexpr uint32_t kPopupName = 0x827C9A80;
 constexpr uint16_t kButtonB = 0x2000;
 constexpr auto kSettle = std::chrono::milliseconds(400);
 constexpr auto kHold = std::chrono::milliseconds(1000);
@@ -121,6 +125,7 @@ struct State {
   Clock::time_point hold_since;
   int32_t reached_logged = -1;  // last ui_reachedIIS value logged
   char video_name_logged[64] = {};  // last video name logged
+  char popup_logged[64] = {};       // last popup name logged
 };
 
 State& S() {
@@ -182,7 +187,14 @@ void OnPad(uint8_t* base, uint32_t user, uint16_t buttons) {
     // Only 2 (user, 16 Dec): a new profile's first start shows the brightness setup with ui_reachedIIS 1 (and the
     // menu background bink_bkg_loop_0), and the prompts showed over it; the Press Start screen is 2 (bink_bkg_loop_1),
     // whatever the dvar's description says ("normal=1/brightness=2").
-    const bool title = reached == 2 && !attract && !video;
+    const char* popup_name = reinterpret_cast<const char*>(base + kPopupName);
+    char popup[64] = {};
+    for (int i = 0; i < 63 && popup_name[i]; ++i) popup[i] = popup_name[i];
+    if (std::strcmp(popup, s.popup_logged) != 0) {
+      REXLOG_INFO("menu_b_quit: popup {}", popup[0] ? popup : "(none)");
+      std::memcpy(s.popup_logged, popup, sizeof(popup));
+    }
+    const bool title = reached == 2 && !attract && !video && !popup[0];
     if (title != s.title) {
       s.title = title;
       s.since = now;
