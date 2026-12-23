@@ -1910,9 +1910,25 @@ copy of the own47 build, weren't rebuilt).
      **not tested in the game yet**. Panels are drawn on the CPU and laid over the frame by the present pass.
      Cvars: overlay_opacity 50-100, popup_position 1-6. RAM is the game's / the PC's total, VRAM the game's / what it
      could have. The game has English, French, German, Italian and Spanish only, so the font has only their letters.
-  3. Launcher redesign: approved as a mock-up, **not built yet** (design below).
+  3. Launcher redesign: built 24 Dec, run on the user's PC from source; the built .exe, a real install and a real PS3 import not tested yet (design and code below).
   Before the release: the overlay in the game, ultrawide from the installed launcher, cutscenes at 21:9, an Italian or
   Spanish install, a fresh install with the `qos33` SDK bundle, and that bundle uploaded to the "sdk" release.
+- **Launcher redesign, the code (24 Dec):** installer/launcher_ui.py is new: colours (use_theme; everything reads them
+  as `ui.BG`...), fonts in pixels, the controls (Selector, Slider, Field, Button, Card...) and Shell, the window both
+  screens are built on. SettingsView and InstallView were rewritten on it; the logic methods came over as they were, and
+  game_cvars / game_args / mp_args give the same as before (compared over four setups). SettingsView.lay_out() decides
+  every row's visibility in one place (tab, search, Show changed, groups that depend on a setting). Rows wrap to
+  Shell.list_width, taken from the window's size, never from their own <Configure> (that could loop).
+  Sizes are written at 100% and scaled with ui.px(); Controls draw at 100% and redraw() scales them. The process is
+  DPI aware (ui.follow_screen, before the first window): as an unaware one, Windows stretched the window, which gave a
+  thin line round the inside of the frame at 150% (its hidden white edge blended in by a sixth) and soft text (user, 24
+  Dec). SettingsView._screen() gives game_cvars the scaled screen size, as it always got.
+  "connection" is a new setting (load_settings makes it from what was filled in). The PS3 key is
+  LAUNCHER_HOME/ps3-save-key.txt. The poster's pictures (installer/art, tools/make_launcher_art.py) and the Marcellus
+  credit are gone: nothing drew them any more.
+  The theme switch (Launcher.redraw) makes the new screen behind the old one, so it and the title bar change together.
+  Checked under Xvfb in the cloud with a Tk that has only bitmap fonts, so real font sizes are unseen: look at text
+  that's cut or crowded first.
 - **Launcher redesign (user, 24 Dec), after the NHL 19 launcher's tabs across the top.** Keep tkinter and all the
   launcher's logic; change only the interface, plus the points marked (new).
   - Window 1280 x 836 without the title bar, both the opening and the smallest size, times Windows' scaling (new: it
@@ -1932,10 +1948,12 @@ copy of the own47 build, weren't rebuilt).
   - Multiplayer: one Connection selector (new): Local network (default), Host addresses, Xbox LIVE server; only the
     picked one's box shows and only it is passed to the game; the other's text is kept. Both filled in before: Xbox
     LIVE server.
-  - PS3 import: the key is asked for once and kept (new) after it has opened a save, in a file of its own, never in
+  - PS3 import: the save is checked first (ps3_save.needs_key, as now) and a key is only wanted for an encrypted one;
+    an unencrypted save never brings up the key, stored or not. The key is asked for once and kept (new) after it has opened a save, in a file of its own, never in
     settings.json (crash reports include that), crash reports or save backups. A stored key that fails is asked for
     again. Forget key removes it. The repository and the launcher never include the key.
-  - Install page in the same style: disc and folder on one page, Locate install and Install at the bottom; a disc with
+  - Install page in the same style: disc and folder on one page ("Source": disc image or
+    extracted folder; under it "Disc image location" or "Extracted folder location"), Locate install and Install at the bottom; a disc with
     several languages gets a language selector.
 - **Display mode selector (7 Dec, user, from Wanted's launcher):** Display > Window's Fullscreen switch is now one
   "Display mode" selector: **Fullscreen** (the SDK's `fullscreen_exclusive`: the screen switches to the output

@@ -89,6 +89,7 @@ files, and shows the apt / dnf / pacman / zypper command for what's missing. It 
 
 - `qos_launcher.py`: entry point, settings screen, starts the game.
 - `qos_installer.py`: install logic and install screen.
+- `launcher_ui.py`: the look both share: colours (dark, light), fonts, controls and the window's layout.
 - `launcher_text.py`: the launcher's text in German, French, Spanish and Italian (from the Bourne port; strings new
   here show in English until translated).
 - `xex_achievements.py`: reads the achievement list from default.xex for the Achievements tab before the first start.
