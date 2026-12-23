@@ -8,6 +8,9 @@ applied to Skullburglar's renderer:
   from nested command lists (the log's "unsupported draw (primitive): prim 1").
 - 0017 shader microcode copied when it's loaded (from `native-patches\0017`): QoS's menus rewrite their vertex shaders
   between batches, so reading them at the draw got a later batch's version. `BOTS_GFX_SHADER_AT_DRAW=1` reverts.
+- 0126 the FPS overlay and the achievement pop-up with a real font: `overlay_panels.h` here draws them on the CPU
+  (font: `overlay_font.h`, Inter, SIL Open Font License, made by `tools/make_overlay_font.py`) and the present pass lays
+  them over the frame. `--overlay_opacity`, `--popup_position`.
 
 Until 22 Nov the SDK folder (`C:\rexglue-src`) was shared with Bourne and Eat Lead, and the project whose
 `build_native.bat` ran last decided the renderer; 007 now builds in its own folder. 0016 and 0017 should be harmless for the other two but haven't been tested there.

@@ -23,13 +23,19 @@
 // popup polls the controller from its own thread, so it made the crash more likely. On again.
 // --achievement_popups=false hides it.
 REXCVAR_DEFINE_BOOL(achievement_popups, true, "UI", "Show the achievement unlocked popup");
+// Read by the native renderer too, which draws the popup (native-plugin/overlay_panels.h, PlacePopup).
+REXCVAR_DEFINE_INT32(popup_position, 6, "UI",
+                     "Where the achievement popup shows: 1 top left, 2 top, 3 top right, 4 bottom left, 5 bottom, 6 "
+                     "bottom right (native renderer)")
+    .range(1, 6);
 
-// Read by the native renderer (native-plugin/patches/0006-fps-counter.patch), which draws the counter into the
+// Read by the native renderer (native-plugin/patches/0126-overlay-panels.patch), which draws the counter into the
 // picture itself, so it shows in fullscreen; set by the launcher (installer/qos_launcher.py). As in the Bourne and
 // Eat Lead ports.
 REXCVAR_DEFINE_BOOL(show_fps, false, "UI", "Show a small frame rate counter in the corner (native renderer)");
 REXCVAR_DEFINE_BOOL(show_fps_detail, false, "UI",
-                    "With show_fps: also frame time, GPU, CPU and memory (native renderer)");
+                    "With show_fps: also frame time, GPU, CPU, memory and the picture's sizes (native renderer)");
+REXCVAR_DEFINE_INT32(overlay_opacity, 75, "UI", "With show_fps_detail: how solid its box is, in percent").range(50, 100);
 REXCVAR_DEFINE_DOUBLE(brightness, 1.0, "GPU", "Picture brightness, native renderer (1 = the game's)")
     .range(0.5, 2.0);
 

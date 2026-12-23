@@ -115,6 +115,8 @@ ANISOTROPY = {TEXTURE_FILTERING[1]: 4, TEXTURE_FILTERING[2]: 8, TEXTURE_FILTERIN
 FPS = ["30 (original)", "40", "50", "60", "90", "120"]
 FPS_RATE = {FPS[0]: 30, FPS[1]: 40, FPS[2]: 50, FPS[3]: 60, FPS[4]: 90, FPS[5]: 120}
 FPS_COUNTER = ["Off", "FPS", "Detailed (frame times, GPU, CPU, memory)"]
+# Where the achievement pop-up shows, in the order of the game's --popup_position (1 to 6; user, 24 Dec).
+POPUP_POSITIONS = ["Top left", "Top", "Top right", "Bottom left", "Bottom", "Bottom right"]
 # Input device (Controls tab). Auto: the controllers and the keyboard and mouse, whichever was used last, the prompts
 # following it (Xbox or PlayStation buttons to match the pad; user 14 Dec, once the tutorial hints could change
 # their pictures with the device: src/tutorial_keys.cpp, prompts/xbox.txt). The others pick one device and fix the
@@ -231,6 +233,8 @@ DEFAULTS = {
     "mp_fov": 65,
     "fps_counter": "Off",
     "hide_achievements": False,
+    "popup_position": "Bottom right",
+    "overlay_opacity": 75,
     "language": "English",
     "deadzone": 0,
     "vibration": True,
@@ -392,6 +396,7 @@ def load_settings():
     for key, values in (("screen_ratio", RATIOS), ("uw_resolution", UW_RESOLUTIONS),
                         ("resolution", RESOLUTIONS), ("render_scale", SCALES), ("aa", AA), ("upscaling", UPSCALING),
                         ("texture_filtering", TEXTURE_FILTERING), ("fps", FPS), ("fps_counter", FPS_COUNTER),
+                        ("popup_position", POPUP_POSITIONS),
                         ("input_device", INPUT_DEVICES), ("render_threads", RENDER_THREADS), ("mp_fps", FPS),
                         ("slow_motion", SLOW_MOTION),
                         ("audio_buffer", AUDIO_BUFFER), ("speakers", SPEAKERS), ("display_mode", DISPLAY_MODES)):
@@ -399,7 +404,7 @@ def load_settings():
             s[key] = DEFAULTS[key]
     if not isinstance(stored, dict) or "mp_fov" not in stored:  # 0.3.0: multiplayer's own, from the shared one
         s["mp_fov"] = s.get("fov", 65)
-    for key, lo, hi in (("brightness", 50, 200), ("deadzone", 0, 40), ("fov", 65, 110), ("mp_fov", 65, 110),
+    for key, lo, hi in (("brightness", 50, 200), ("overlay_opacity", 50, 100), ("deadzone", 0, 40), ("fov", 65, 110), ("mp_fov", 65, 110),
                         ("monitor", 0, 16), ("gyro_sensitivity", 50, 300)):
         try:
             s[key] = min(hi, max(lo, int(s[key])))
@@ -1015,7 +1020,9 @@ def game_cvars(s, screen=None) -> dict:
     counter = s.get("fps_counter", "Off")
     c["show_fps"] = counter != "Off"
     c["show_fps_detail"] = counter.startswith("Detailed")
+    c["overlay_opacity"] = int(s.get("overlay_opacity", 75))
     c["achievement_popups"] = not s.get("hide_achievements")
+    c["popup_position"] = POPUP_POSITIONS.index(s["popup_position"]) + 1
     c["cutscene_letterbox"] = bool(s.get("cutscene_letterbox"))
     c["skip_intro"] = bool(s.get("skip_intro"))
     c["depth_of_field"] = bool(s.get("depth_of_field", True))
@@ -1195,7 +1202,9 @@ LAUNCHER_CVARS = {
     "vsync": ("vsync",),
     "fov": ("fov",),
     "fps_counter": ("show_fps", "show_fps_detail"),
+    "overlay_opacity": ("overlay_opacity",),
     "hide_achievements": ("achievement_popups",),
+    "popup_position": ("popup_position",),
     "cutscene_letterbox": ("cutscene_letterbox",),
     "skip_intro": ("skip_intro",),
     "depth_of_field": ("depth_of_field",),
@@ -2274,6 +2283,9 @@ class SettingsView(tk.Frame):
         self._toggle(page, "skip_intro", "Skip intro",
                      "Skips the Activision, Treyarch and MGM logo videos at start-up. The legal screen stays.")
         self._toggle(page, "hide_achievements", "Achievement pop-ups", None, invert=True)
+        self._choice(self._group_when(page, "hide_achievements", lambda hidden: not hidden), "popup_position",
+                     "Pop-up position", POPUP_POSITIONS, listed=True,
+                     desc="At the bottom it can cover subtitles for a moment.")
         self._toggle(page, "discord_presence", "Discord activity",
                      "While Discord is running, your profile shows what you're doing: the mission and difficulty, or "
                      "the multiplayer mode and map.")
@@ -2366,7 +2378,10 @@ class SettingsView(tk.Frame):
                      "Multiplayer's own: 65 is the original. Wider shows more at the edges of the screen, so it can be "
                      "an advantage over players with a narrower view.")
         self._section(page, "Overlays")
-        self._choice(page, "fps_counter", "FPS counter", FPS_COUNTER, ["Off", "FPS", "Detailed"])
+        self._choice(page, "fps_counter", "FPS counter", FPS_COUNTER, ["Off", "FPS", "Detailed"],
+                     desc="Detailed adds frame times, GPU, CPU, memory, resolutions and scaling in a box.")
+        self._slider(self._group_when(page, "fps_counter", lambda shown: shown == FPS_COUNTER[2]), "overlay_opacity",
+                     "Box opacity (%)", 50, 100, 5, "How solid the box behind the numbers is.")
         # Not at 21:9: the picture is already wider than the bars' (src/letterbox.cpp leaves them off).
         self._toggle(self._ratio_group(page, False), "cutscene_letterbox", "Black bars in in-game cutscenes",
                      "Off: in-game cutscenes stay full screen. Video cutscenes keep their own bars.")
@@ -2686,17 +2701,21 @@ class SettingsView(tk.Frame):
 
     def _ratio_group(self, parent, wide):
         """A block of rows shown only with the 21:9 screen ratio (wide), or only with 16:9."""
+        return self._group_when(parent, "screen_ratio", lambda ratio: (ratio == RATIOS[1]) == wide)
+
+    def _group_when(self, parent, key, test):
+        """A block of rows shown only while a setting (one that has its row already) passes the test."""
         group = self._group(parent)
 
         def shown(*_):
             try:
-                if (self.vars["screen_ratio"].get() == RATIOS[1]) == wide:
+                if test(self.vars[key].get()):
                     group.frame.grid()
                 else:
                     group.frame.grid_remove()
             except tk.TclError:  # the launcher was drawn again since
                 pass
-        self.vars["screen_ratio"].trace_add("write", shown)
+        self.vars[key].trace_add("write", shown)
         shown()
         return group
 

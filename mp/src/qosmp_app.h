@@ -18,7 +18,8 @@
 // Read by the native renderer by name (as in single player's qos_app.h), and passed by the launcher.
 REXCVAR_DEFINE_BOOL(show_fps, false, "UI", "Show a small frame rate counter in the corner (native renderer)");
 REXCVAR_DEFINE_BOOL(show_fps_detail, false, "UI",
-                    "With show_fps: also frame time, GPU, CPU and memory (native renderer)");
+                    "With show_fps: also frame time, GPU, CPU, memory and the picture's sizes (native renderer)");
+REXCVAR_DEFINE_INT32(overlay_opacity, 75, "UI", "With show_fps_detail: how solid its box is, in percent").range(50, 100);
 REXCVAR_DEFINE_DOUBLE(brightness, 1.0, "GPU", "Picture brightness, native renderer (1 = the game's)")
     .range(0.5, 2.0);
 
