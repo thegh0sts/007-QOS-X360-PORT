@@ -1904,15 +1904,19 @@ copy of the own47 build, weren't rebuilt).
 
 ## Resume here
 
-- **Next: v0.5.0 (user, 24 Dec), one release with all of this; there is no 0.4.x release before it.**
-  1. Ultrawide and the 21:9 phone: done.
-  2. FPS overlay and achievement pop-ups (native 0126, native-plugin/overlay_panels.h, overlay_font.h): built,
-     **not tested in the game yet**. Panels are drawn on the CPU and laid over the frame by the present pass.
-     Cvars: overlay_opacity 50-100, popup_position 1-6. RAM is the game's / the PC's total, VRAM the game's / what it
-     could have. The game has English, French, German, Italian and Spanish only, so the font has only their letters.
-  3. Launcher redesign: built 24 Dec, run on the user's PC from source; the built .exe, a real install and a real PS3 import not tested yet (design and code below).
-  Before the release: the overlay in the game, ultrawide from the installed launcher, cutscenes at 21:9, an Italian or
-  Spanish install, a fresh install with the `qos33` SDK bundle, and that bundle uploaded to the "sdk" release.
+- **Next: multiplayer at 21:9 (user, 24 Dec), the main feature of 0.6.0.** default_mp.xex is a program of its own: find
+  widescreen.cpp's places in it (display setup, HUD placement, Scaleform viewport and masks, menu videos) and look at
+  the scoreboard, killfeed, lobby and class menus, scopes, killcam and spectator view; then map the Italian addresses.
+- **Release 0.5.0 prepared (24 Dec, user: "release as 0.5.0"):** QOS_RELEASE, launcher VERSION and GAME_VERSION 0.5.0
+  (installs rebuild), SDK bundle qos33 (on the "sdk" release since 24 Dec 08:59), notes docs/releases/0.5.0.md: 21:9 in
+  single player with the wide phone and menus, the overlay and pop-ups, the launcher redesign, Copy report. Tag v0.5.0 on
+  the release commit by its ID, wait for launcher.yml and linux.yml, check the draft, publish.
+  Tested by the user (24 Dec): the built .exe, a fresh install of the Italian disc, and there at 21:9 the menus, phone,
+  lockpick, HUD, overlay and pop-ups; Copy report, Make shortcut and the PS3 import. Not looked at: every cutscene at
+  21:9, 3840x1600, the German and Spanish discs, Linux.
+- **FPS overlay and pop-ups:** native 0126, native-plugin/overlay_panels.h, overlay_font.h. Panels are drawn on the CPU
+  and laid over the frame by the present pass. Cvars: overlay_opacity 50-100, popup_position 1-6. RAM is the game's /
+  the PC's total, VRAM the game's / what it could have. The font has only the letters of the game's five languages.
 - **Launcher redesign, the code (24 Dec):** installer/launcher_ui.py is new: colours (use_theme; everything reads them
   as `ui.BG`...), fonts in pixels, the controls (Selector, Slider, Field, Button, Card...) and Shell, the window both
   screens are built on. SettingsView and InstallView were rewritten on it; the logic methods came over as they were, and
