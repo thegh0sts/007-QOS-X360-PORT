@@ -10,6 +10,12 @@
 // On the phone's map ("sp_ig_obmap", opened the same way by the phone, sub_82260548, as are sp_ig_obcamera and
 // sp_ig_obdata; hud_phoneMap never changes, 19 Dec) the finger works as the right stick instead, which pans the map
 // (rex::input::SetTouchRightStick): drag from where it touched down, further to pan faster.
+//
+// sub_822D0868 only says what opens. That a menu closed shows in CoD4's key catchers (0x82809ADC, 0x10 while a menu
+// has the controls) going to 0: the last one opened is forgotten then, or the pause menu, which opens another way,
+// would pass for the lockpick or the map (23 Dec: the swipes came back on in it). widescreen.cpp asks here too
+// (FullScreenMenu): the lockpick and the phone cover the screen, other menus opened during play (the ring while
+// hacking a computer) don't.
 
 #include "generated/default/qos_pch.h"
 
@@ -32,8 +38,11 @@ REX_EXTERN(__imp__sub_822D0868);  // open an in-game menu (r3 local client, r4 i
 namespace {
 
 constexpr uint32_t kUiState = 0x8372F054;  // the in-game UI's state: 0 none open (the lockpick: 10, 19 Dec)
-enum Menu : int { kOther, kLockpick, kMap };
-std::atomic<int> g_opened{kOther};  // the last in-game menu opened (sub_822D0868)
+constexpr uint32_t kKeyCatchers = 0x82809ADC;  // 0x10: a menu has the controls
+constexpr uint32_t kPausedDvar = 0x82770100;   // cl_paused, a pointer to the dvar (its int at +12)
+enum Menu : int { kNone, kOther, kLockpick, kMap, kPhone };
+std::atomic<int> g_opened{kNone};  // the last in-game menu opened (sub_822D0868), until it closes
+bool g_catching = false;
 bool g_on = false;
 bool g_map = false;
 
@@ -49,6 +58,9 @@ namespace qos::touchpad {
 // Called before the game reads pad 0 (XInputGetState, menu_quit.cpp), so the touch shows in that read.
 void Update(uint8_t* base) {
   const uint32_t state = Load32(base, kUiState);
+  const bool catching = Load32(base, kKeyCatchers) & 0x10;
+  if (g_catching && !catching) g_opened = kNone;
+  g_catching = catching;
   const int opened = g_opened.load(std::memory_order_relaxed);
   const bool map = REXCVAR_GET(map_touch) && opened == kMap && state != 0;
   if (map != g_map) {
@@ -63,6 +75,15 @@ void Update(uint8_t* base) {
   REXLOG_INFO("lockpick touch: touchpad swipes {} (ui state {})", on ? "on (lockpick open)" : "off", state);
 }
 
+// Whether the open in-game menu covers the screen (at 16:9): the lockpick, the phone's screens, the pause menu.
+bool FullScreenMenu(const uint8_t* base) {
+  if (!(Load32(base, kKeyCatchers) & 0x10)) return false;
+  const int opened = g_opened.load(std::memory_order_relaxed);
+  if (opened == kLockpick || opened == kMap || opened == kPhone) return true;
+  const uint32_t paused = Load32(base, kPausedDvar);
+  return opened == kNone && paused && Load32(base, paused + 12) != 0;
+}
+
 }  // namespace qos::touchpad
 
 extern "C" REX_FUNC(sub_822D0868) {
@@ -72,6 +93,7 @@ extern "C" REX_FUNC(sub_822D0868) {
     const char* text = reinterpret_cast<const char*>(base + name);
     if (strncmp(text, "sp_ig_lockpick", 15) == 0) menu = kLockpick;
     if (strncmp(text, "sp_ig_obmap", 12) == 0) menu = kMap;
+    if (strncmp(text, "sp_ig_obcamera", 15) == 0 || strncmp(text, "sp_ig_obdata", 13) == 0) menu = kPhone;
     REXLOG_DEBUG("touchpad: menu \"{}\" opened", std::string(text, strnlen(text, 64)));
   }
   g_opened = menu;
