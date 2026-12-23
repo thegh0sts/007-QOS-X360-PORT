@@ -1929,6 +1929,15 @@ copy of the own47 build, weren't rebuilt).
   The theme switch (Launcher.redraw) makes the new screen behind the old one, so it and the title bar change together.
   Checked under Xvfb in the cloud with a Tk that has only bitmap fonts, so real font sizes are unseen: look at text
   that's cut or crowded first.
+- **Small launcher additions for 0.5.0 (24 Dec), checked under Xvfb; the Windows shortcut code not run yet:**
+  - Copy report (Game Setup, Report a problem): report_text() puts the versions, PC, changed settings, a crash of the last
+    session and the log's end (repeats once) on the clipboard. problem_report.clean() takes out folders, names, network
+    addresses and ids, last, from everything; when in doubt it takes too much out. The crash report .zip isn't cleaned.
+  - Desktop shortcut: qos_installer's shortcut_state / make_shortcut (the installer uses them too). The packaged launcher
+    calls check_shortcut at start: broken is repaired; missing is made once per install, then taken as deleted by the
+    player (launcher.json "shortcut": ok / failed). Make shortcut does it by hand.
+  - "Screen" is "Display" (the setting, its values, This PC); other languages keep their word for a screen (tr's context
+    "monitor"). French, Spanish and Italian had one name for Controls and Control maps.
 - **Launcher redesign (user, 24 Dec), after the NHL 19 launcher's tabs across the top.** Keep tkinter and all the
   launcher's logic; change only the interface, plus the points marked (new).
   - Window 1280 x 836 without the title bar, both the opening and the smallest size, times Windows' scaling (new: it
@@ -3011,9 +3020,18 @@ movie's triangles (sub_823DA7A0) span -1..1.
 Launcher: screen_ratio / uw_resolution settings; --screen_ratio and --resolution get the size, video_mode stays
 1920x1080 because the presenter would stretch multiplayer's 16:9 frame to a 21:9 mode.
 Not checked: every cutscene at 21:9 for actors or sets ending at the old edge; an Italian build; 3840x1600.
-**Parked (user, 23 Dec):** the menus' background videos wider than 16:9. They're drawn inside the Scaleform movie; the
-idea to try first is a mirrored, darkened strip of the same video at each side instead of black (main and pause menu
-only). Multiplayer has no ultrawide.
+**The menus' background videos at 21:9 (24 Dec, user: "try this next"; the videos work in the game):** they aren't drawn inside the Scaleform movies, as noted on 23 Dec: the movies only ask for them
+(stream_video) and the engine draws them behind with the cinematic material, sub_82566978 (called by sub_821701B0, the
+in-play drawing) for the pause menu and the menu's own page for the title screen and main menu. widescreen.cpp draws them mirrored
+at each side, darker outwards (black at 0 to 75% in 8-pixel steps), and widens the movies' fades with them.
+Title screen confirmed by the user (08:24). Then the menus' panel, bars, lines and photo strip too (user, 08:27, after a
+mock-up; they work in the game): WatchTriangles finds wide rectangles ending at the picture's edge, DrawToEdge
+stretches plain ones and mirrors ones with a picture. The log lists the first 40 ("menu shape/picture ... carried to").
+The mirrored pictures showed whole at the sides (the 512x512 flames of the orange bar, the main menu's photo; user, 08:32):
+a mask clears the stencil only in the movie's viewport; sub_823D8B60 (IT 823D8D80) clears the display's now: the flames are gone in
+the pause menu. The pause menu's shapes extend from the moment it opens (they waited for its video, 0.3 s later).
+--menu_video_sides=false brings the black back. The log says "menu video ... with its sides" once per video. The phone and
+the lockpick keep their handset. Multiplayer has no ultrawide.
 Tools: a uv-installed Python 3.12 has tkinter, so the launcher can be run and looked at under Xvfb in the cloud.
 
 **Wide phone at 21:9 (24 Dec, user: "looks good"; tested at 3440x1440 with the phone and the lockpick):** the phone and
