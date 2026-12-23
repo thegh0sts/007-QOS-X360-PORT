@@ -158,6 +158,121 @@ def shortcut_name() -> str:
     return "".join(c for c in name if c not in ':\\/*?"<>|').strip() or "Quantum of Solace"
 
 
+def shortcut_paths() -> list:
+    """Where the shortcut to the launcher goes: Windows' desktop; Linux's menu, and its desktop if there is one."""
+    if IS_WINDOWS:
+        return [desktop_dir() / f"{shortcut_name()}.lnk"]
+    name = "quantum-of-solace-pc.desktop"
+    desktop = desktop_dir()
+    return [data_home() / "applications" / name] + ([desktop / name] if desktop.is_dir() else [])
+
+
+def launcher_beside(root: Path) -> Path:
+    """What a shortcut made after the install should start: the launcher beside the game, copied there from this one
+    if it's gone; this program itself if it can't be; run from source, the script that starts the game."""
+    launcher = root / exe_name(LAUNCHER_EXE_NAME)
+    if launcher.is_file():
+        return launcher
+    if not getattr(sys, "frozen", False):
+        return root / ("Play.bat" if IS_WINDOWS else "Play.sh")
+    try:
+        shutil.copy2(sys.executable, launcher)
+        return launcher
+    except OSError:
+        return Path(sys.executable)
+
+
+def _powershell(script):
+    return subprocess.run(["powershell", "-NoProfile", "-Command", script], capture_output=True, text=True,
+                          errors="replace", timeout=30, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
+
+
+def shortcut_state() -> str:
+    """"ok", "missing", "broken" (it starts a program that isn't there) or "unknown". A shortcut that starts any
+    program that exists is left alone: the player may have pointed it somewhere else."""
+    paths = [p for p in shortcut_paths() if p.is_file()]
+    if not paths:
+        return "missing"
+    if not IS_WINDOWS:
+        for p in paths:
+            try:
+                m = re.search(r'^Exec=(?:"([^"]+)"|(\S+))', p.read_text(encoding="utf-8", errors="replace"), re.M)
+            except OSError:
+                return "unknown"
+            program = (m.group(1) or m.group(2)) if m else ""
+            if not program or (program.startswith("/") and not Path(program).is_file()):
+                return "broken"
+        return "ok"
+    # Windows' own answer, checked there too: its text output would lose letters outside the console's code page.
+    lnk = str(paths[0]).replace("'", "''")
+    try:
+        out = _powershell(f"$t=(New-Object -ComObject WScript.Shell).CreateShortcut('{lnk}').TargetPath;"
+                          "if($t -and (Test-Path -LiteralPath $t -PathType Leaf)){'ok'}else{'broken'}").stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return "unknown"
+    return out if out in ("ok", "broken") else "unknown"
+
+
+def make_shortcut(root: Path, target: Path, args="", log=lambda _line: None) -> bool:
+    """Makes the shortcut to the launcher (shortcut_paths), replacing one that's there. True if it was made."""
+    return (_make_shortcut_windows if IS_WINDOWS else _make_shortcut_linux)(root, target, args, log)
+
+
+def _make_shortcut_windows(root, target, args, log):
+    # The desktop folder Windows actually uses (OneDrive can move it out of %USERPROFILE%\Desktop).
+    lnk = shortcut_paths()[0]
+    # No ':' in a file name: "007: Quantum of Solace.lnk" made an empty file "007" with the shortcut hidden in an
+    # NTFS stream (0.2.0 and earlier: it wouldn't open and had no icon). Remove that leftover if it's ours.
+    base, _, stream = APP_NAME.partition(":")
+    old = lnk.parent / base
+    try:
+        if stream and old.is_file() and old.stat().st_size == 0 and os.path.exists(f"{old}:{stream}.lnk"):
+            old.unlink()
+            log(f"Removed the broken shortcut left by an earlier install: {old}")
+    except OSError:
+        pass
+    icon = root / "icon.ico"
+    q = lambda p: str(p).replace("'", "''")
+    ps = ("$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{lnk}');"
+          "$s.TargetPath='{exe}';$s.Arguments='{args}';"
+          "$s.WorkingDirectory='{wd}';{icon}$s.Save()").format(
+        lnk=q(lnk), exe=q(target), args=q(args), wd=q(target.parent),
+        icon=f"$s.IconLocation='{q(icon)},0';" if icon.exists() else
+             (f"$s.IconLocation='{q(target)},0';" if str(target).lower().endswith(".exe") else ""))
+    try:
+        made = _powershell(ps).returncode == 0 and lnk.is_file()
+    except (OSError, subprocess.SubprocessError):
+        made = False
+    log(f"Desktop shortcut created: {lnk}" if made else f"Couldn't create the desktop shortcut ({lnk}).")
+    return made
+
+
+def _make_shortcut_linux(root, target, args, log):
+    """freedesktop .desktop files: a menu entry, and a desktop icon where there's a desktop folder."""
+    icon = root / "icon.png"
+    entry = ("[Desktop Entry]\nType=Application\n"
+             f"Name={APP_NAME}\nComment=Xbox 360 recompilation (PC port)\n"
+             f'Exec="{target}"{" " + args if args else ""}\nPath={target.parent}\n'
+             + (f"Icon={icon}\n" if icon.exists() else "") +
+             "Terminal=false\nCategories=Game;\n")
+    made = False
+    apps = data_home() / "applications"
+    for f in shortcut_paths():
+        try:
+            if f.parent == apps:
+                apps.mkdir(parents=True, exist_ok=True)
+            f.write_text(entry, encoding="utf-8")
+            f.chmod(0o755)
+            if f.parent != apps and shutil.which("gio"):
+                # GNOME starts a desktop icon only once it's marked trusted.
+                subprocess.run(["gio", "set", str(f), "metadata::trusted", "true"], capture_output=True)
+            log(f"Shortcut created: {f}")
+            made = True
+        except OSError as e:
+            log(f"Couldn't create the shortcut in {f.parent}: {english(e)}")
+    return made
+
+
 def resource_dir() -> Path:
     return Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 
@@ -1301,40 +1416,16 @@ class Installer:
         (LAUNCHER_HOME / "launcher.json").write_text(json.dumps(info, indent=2), encoding="utf-8")
         # When running as the packaged launcher, keep a copy next to the game and point the shortcut at it,
         # so settings are applied every time. Otherwise the shortcut starts the game directly.
-        target, args, wd = self.exe, f'--game_data_root "{self.game}" --gpu_plugin {default_plugin(self.exe)}', self.exe.parent
+        target, args = self.exe, f'--game_data_root "{self.game}" --gpu_plugin {default_plugin(self.exe)}'
         if getattr(sys, "frozen", False):
             launcher = self.root / f"{LAUNCHER_EXE_NAME}.exe"
             try:
                 if Path(sys.executable).resolve() != launcher.resolve():
                     shutil.copy2(sys.executable, launcher)
-                target, args, wd = launcher, "", self.root
+                target, args = launcher, ""
             except OSError as e:
                 self.log(f"Couldn't copy the launcher next to the game: {english(e)}")
-        # The desktop folder Windows actually uses (OneDrive can move it out of %USERPROFILE%\Desktop).
-        desktop = desktop_dir()
-        # No ':' in a file name: "007: Quantum of Solace.lnk" made an empty file "007" with the shortcut hidden in an
-        # NTFS stream (0.2.0 and earlier: it wouldn't open and had no icon). Remove that leftover if it's ours.
-        base, _, stream = APP_NAME.partition(":")
-        old = desktop / base
-        try:
-            if stream and old.is_file() and old.stat().st_size == 0 and os.path.exists(f"{old}:{stream}.lnk"):
-                old.unlink()
-                self.log(f"Removed the broken shortcut left by an earlier install: {old}")
-        except OSError:
-            pass
-        lnk = desktop / f"{shortcut_name()}.lnk"
-        q = lambda p: str(p).replace("'", "''")
-        ps = ("$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{lnk}');"
-              "$s.TargetPath='{exe}';$s.Arguments='{args}';"
-              "$s.WorkingDirectory='{wd}';{icon}$s.Save()").format(
-            lnk=q(lnk), exe=q(target), args=q(args), wd=q(wd),
-            icon=f"$s.IconLocation='{q(icon)},0';" if icon.exists() else
-                 (f"$s.IconLocation='{q(target)},0';" if str(target).lower().endswith(".exe") else ""))
-        r = subprocess.run(["powershell", "-NoProfile", "-Command", ps], creationflags=NO_WINDOW)
-        if r.returncode == 0 and lnk.is_file():
-            self.log(f"Desktop shortcut created: {lnk}")
-        else:
-            self.log(f"Couldn't create the desktop shortcut ({lnk}).")
+        make_shortcut(self.root, target, args, self.log)
 
     def make_launchers_linux(self):
         """Linux: Play.sh, launcher.json, the launcher beside the game, and a menu entry plus a desktop icon
@@ -1364,27 +1455,7 @@ class Installer:
                 target = launcher
             except OSError as e:
                 self.log(f"Couldn't copy the launcher next to the game: {english(e)}")
-        entry = ("[Desktop Entry]\nType=Application\n"
-                 f"Name={APP_NAME}\nComment=Xbox 360 recompilation (PC port)\n"
-                 f'Exec="{target}"\nPath={target.parent}\n'
-                 + (f"Icon={icon}\n" if icon.exists() else "") +
-                 "Terminal=false\nCategories=Game;\n")
-        apps = data_home() / "applications"
-        for folder in (apps, desktop_dir()):
-            try:
-                if folder == apps:
-                    folder.mkdir(parents=True, exist_ok=True)
-                if not folder.is_dir():
-                    continue
-                f = folder / "quantum-of-solace-pc.desktop"
-                f.write_text(entry, encoding="utf-8")
-                f.chmod(0o755)
-                if folder != apps and shutil.which("gio"):
-                    # GNOME starts a desktop icon only once it's marked trusted.
-                    subprocess.run(["gio", "set", str(f), "metadata::trusted", "true"], capture_output=True)
-                self.log(f"Shortcut created: {f}")
-            except OSError as e:
-                self.log(f"Couldn't create the shortcut in {folder}: {english(e)}")
+        make_shortcut(self.root, target, log=self.log)
 
     def run(self):
         try:

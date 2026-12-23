@@ -17,6 +17,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import threading
 import time
 import types
@@ -32,12 +33,13 @@ from tkinter import font as tkfont
 import editions
 import launcher_text
 import launcher_ui as ui
+import problem_report
 import ps3_save
 import xex_achievements
 from launcher_text import tr, tr_label
 from qos_installer import (APP_NAME, IS_WINDOWS, LAUNCHER_HOME, InstallView, clean_env, data_home, desktop_dir, exe_name,
-                           install_info_path, make_root, open_path, plugin_glob, start_game, style_title_bar,
-                           supported_editions)
+                           hardware_summary, install_info_path, launcher_beside, make_root, make_shortcut, open_path,
+                           plugin_glob, shortcut_state, start_game, style_title_bar, supported_editions)
 
 VERSION = "0.4.6"
 # The last launcher version that changed the game itself: installs built before it are asked to rebuild.
@@ -482,6 +484,31 @@ def save_install(exe, game, root=None, edition_id=None):
     return info
 
 
+def check_shortcut(info):
+    """Repairs the desktop shortcut: True when it was made, False when that failed, None when there's nothing to do.
+    A broken one is made again. A missing one is made once per install: after the launcher has seen it there (or made
+    it), a missing one was deleted by the player and stays away. What happened is kept in launcher.json, which an
+    install or Locate install writes anew. If it can't be made right, that isn't tried at every start."""
+    root = logs_dir(info)
+    state = shortcut_state()
+    known = info.get("shortcut")
+    made = None
+    if (state == "broken" and known != "failed") or (state == "missing" and known is None):
+        target = launcher_beside(root)
+        made = make_shortcut(root, target) and shortcut_state() == "ok"
+    now = known if made is None and state != "ok" else "ok" if made or state == "ok" else "failed"
+    if now != known:
+        info["shortcut"] = now
+        try:
+            saved = json.loads(install_info_path().read_text(encoding="utf-8"))
+            if saved.get("exe") == info["exe"]:
+                saved["shortcut"] = now
+                install_info_path().write_text(json.dumps(saved, indent=2), encoding="utf-8")
+        except (OSError, ValueError, AttributeError):
+            pass
+    return made
+
+
 def built_version(info):
     return (info or {}).get("version") or "0.0.0"
 
@@ -857,6 +884,72 @@ def save_crash_report(info) -> Path:
         for p in files:
             z.write(p, p.name)
     return out
+
+
+# Settings whose value is the player's own: a report only says that they're filled in.
+PRIVATE_SETTINGS = ("gamertag", "host_addresses", "live_server", "dlc_folder", "dlc_removed")
+# Kept in the settings file but not a choice of the player's.
+NOT_REPORTED = ("xuid", "dark_mode", "language")
+
+
+def changed_settings(s) -> list:
+    """"name: value" for every launcher setting that isn't at its default, by its name in settings.json."""
+    out = []
+    for key, default in DEFAULTS.items():
+        value = s.get(key, default)
+        if value == default or key in NOT_REPORTED:
+            continue
+        out.append(f"{key}: " + ("(set)" if key in PRIVATE_SETTINGS else str(value)))
+    return out
+
+
+def report_text(info, s, screen, kept=()) -> str:
+    """What a bug report needs, short enough to paste into one (user, 24 Dec): the versions, the PC, the settings that
+    were changed and the end of the last log. In English whatever the launcher's language, and without anything
+    personal (problem_report.py's clean). kept: "name = value" for settings the game takes from qos.toml instead."""
+    edition = install_edition(info)
+    gpus = vulkan_gpus()
+    used = game_gpu(s.get("gpu", "Auto"))
+    card = f"{used[0]}, {used[1] / 2 ** 30:.0f} GB" if used else "no Vulkan graphics card found"
+    others = [g for g in gpus if not used or g != used[0]]
+    lines = [
+        "007: Quantum of Solace - problem report",
+        f"Launcher {VERSION}, game built with {built_version(info)}",
+        f"Disc: {edition.name} (media ID {edition.media_id})" if edition else "Disc: unknown",
+        f"Game language: {game_language(s, info)}",
+        f"System: {problem_report.system_name()}",
+        f"PC: {hardware_summary()}",
+        f"Graphics: {card}" + (f" (also: {', '.join(others)})" if others else ""),
+        "Screen: {} x {}".format(*screen) + (f", {monitor_count()} screens" if monitor_count() > 1 else ""),
+    ]
+    mismatch = exe_mismatch(info)
+    if mismatch:
+        lines.append(f"The game program isn't this install's: found {mismatch[0] or 'an unmarked build'}, "
+                     f"expected {mismatch[1]}")
+    lines += ["", "Changed settings:"] + ([f"- {x}" for x in changed_settings(s)] or ["- none"])
+    if kept:
+        lines += ["", "Taken from qos.toml instead of the launcher:"] + [f"- {x}" for x in kept]
+
+    logs = [p for p in (logs_dir(info) / "game.log", logs_dir(info) / "game_mp.log") if p.is_file()]
+    log = max(logs, key=lambda p: p.stat().st_mtime) if logs else None
+    crashes = sorted((Path(info["exe"]).parent / "logs").glob("crash-*.txt"), key=lambda p: p.stat().st_mtime)
+    # Only a crash of the session the log is from, not one from weeks ago.
+    if crashes and (log is None or crashes[-1].stat().st_mtime > log.stat().st_mtime - 600):
+        crash = [x[:problem_report.LINE_LENGTH] for x in problem_report.read_end(crashes[-1])[:40]]
+        lines += ["", "Crash:", "```"] + crash + ["```"]
+    if log is None:
+        lines += ["", "No log: the game hasn't been started from the launcher yet."]
+    else:
+        when = time.strftime("%Y-%m-%d %H:%M", time.localtime(log.stat().st_mtime))
+        lines += ["", f"End of {log.name}, {when}:", "```"] + problem_report.log_head(log) + ["..."] + \
+            problem_report.log_end(log) + ["```"]
+    folders = [info.get("root"), info.get("exe"), Path(info["exe"]).parent, info.get("game"), info.get("mp_exe"),
+               user_data_dir(info), documents_dir(), desktop_dir(), LAUNCHER_HOME, Path.home(), s.get("dlc_folder"),
+               s.get("last_source")]
+    names = [s.get("gamertag") if s.get("gamertag") != DEFAULTS["gamertag"] else ""]
+    names += re.split(r"[,\s]+", str(s.get("host_addresses") or ""))
+    names.append(re.sub(r"^\w+://|[:/?].*$", "", str(s.get("live_server") or "")))  # its host
+    return problem_report.clean("\n".join(lines), folders, names) + "\n"
 
 
 # --------------------------------------------------------------------------
@@ -1730,7 +1823,7 @@ class SettingsView(ui.Shell):
             tr("No Vulkan graphics card found")
         self.pc_card.lines((
             (tr("Graphics card"), card),
-            (tr("Screen"), "{} × {}".format(*screen_size(self))),
+            (tr("Display", "monitor"), "{} × {}".format(*screen_size(self))),
             (tr("Game build"), f"{built_version(self.info)}, {tr(game_language(self.s, self.info))}")))
 
     def _tip_height(self, name):
@@ -1968,10 +2061,10 @@ class SettingsView(ui.Shell):
         group.place(label, pady=ui.px((10, 4)))
         self._item(group, label, remark=True)
 
-    def _row(self, group, name, hint=None, more=None, key=None, height=ui.ROW_HEIGHT):
+    def _row(self, group, name, hint=None, more=None, key=None, height=ui.ROW_HEIGHT, context=None):
         """A setting's row: its name, a short line under it, its control at the right (row.ctl). more: what the card
         at the right says while the row is pointed at."""
-        title = tr(name)
+        title = tr(name, context)
         row = ui.Row(group.frame, title, tr(hint) if hint else "", height)
         group.place(row.frame)
         words = [name, title, hint, tr(hint) if hint else "", getattr(more, "english", more), tr(more) if more else ""]
@@ -1986,7 +2079,7 @@ class SettingsView(ui.Shell):
             group.page.keys.append(key)
         return row
 
-    def _choice(self, group, key, name, values, labels=None, hint=None, more=None):
+    def _choice(self, group, key, name, values, labels=None, hint=None, more=None, context=None):
         """A row choosing one of a few values. labels: shorter words than the saved values (which stay as they were,
         so existing settings keep working)."""
         values = list(values)
@@ -1995,7 +2088,7 @@ class SettingsView(ui.Shell):
         if fresh:
             self.vars[key] = tk.StringVar(value=self.s[key] if self.s[key] in values else DEFAULTS[key])
         v = self.vars[key]
-        row = self._row(group, name, hint, more, key)
+        row = self._row(group, name, hint, more, key, context=context)
         control = ui.Selector(row.ctl, labels, lambda: values.index(v.get()) if v.get() in values else 0,
                               lambda i: v.set(values[i]), v)
         self._put(row, control)
@@ -2070,12 +2163,20 @@ class SettingsView(ui.Shell):
         row.buttons((tr("Use the launcher's"), self.use_launcher_settings))
         self._section(page, "Launcher")
         self._toggle(page, "close_on_play", "Close launcher when the game starts")
+        row = self._row(page, "Desktop shortcut", "Starts this launcher.",
+                        "Makes the shortcut again if it's gone or doesn't work. A broken one is also repaired when the "
+                        "launcher starts; one you deleted stays deleted.")
+        row.buttons((tr("Make shortcut"), self.make_shortcut))
         if launcher_text.language() != "en":
             self._remark(page, tr("Translated by AI, not yet checked by native speakers."))
         self._section(page, "Help")
-        row = self._row(page, "Logs", "What happened, if the game misbehaves.",
-                        "A crash report gathers the logs into one file to send with a bug report.")
-        row.buttons((tr("Open logs"), self.open_logs), (tr("Save crash report"), self.crash_report))
+        row = self._row(page, "Logs", "What happened, if the game misbehaves.")
+        row.buttons((tr("Open logs"), self.open_logs))
+        row = self._row(page, "Report a problem", "Copy the report into your message, or attach the crash report.",
+                        "Copy report has your version, PC, changed settings and the end of the last log. Folders, "
+                        "names and network addresses are taken out. Save crash report puts the full logs and any crash "
+                        "dump in one file on your desktop; that one isn't cleaned.")
+        row.buttons((tr("Copy report"), self.copy_report), (tr("Save crash report"), self.crash_report))
         self._toggle(page, "detailed_logs", "Detailed logs", "Only when a developer asks for them.",
                      "The renderer's status lines every 10 seconds instead of every minute. Turn on when a developer "
                      "asks for logs. Each start begins a new log; the one before is kept as game.previous.log.")
@@ -2094,9 +2195,10 @@ class SettingsView(ui.Shell):
         saved_screen = int(self.s.get("monitor", "0"))
         if screens > 1 or saved_screen > 1:
             values = ["0"] + [str(n) for n in range(2, max(screens, saved_screen) + 1)]
-            labels = [tr("Main")] + [tr("Screen {n}", n=n) for n in values[1:]]
-            self._choice(page, "monitor", "Screen", values, labels, hint="The screen the game opens on.",
-                         more="The screen the game opens on, in Windows' order (Settings > System > Display numbers "
+            labels = [tr("Main")] + [tr("Display {n}", n=n) for n in values[1:]]
+            self._choice(page, "monitor", "Display", values, labels, hint="The display the game opens on.",
+                         context="monitor",
+                         more="The display the game opens on, in Windows' order (Settings > System > Display numbers "
                               "them).")
         self._choice(page, "screen_ratio", "Screen ratio", RATIOS, hint="21:9 shows more at the sides.",
                      more="21:9 is for ultrawide screens and shows more at the sides. Menus, the HUD and videos stay "
@@ -3080,6 +3182,58 @@ class SettingsView(ui.Shell):
         self.achievement_images.append(icon)
         return icon
 
+    def copy_report(self):
+        try:
+            kept, values = self._toml_preview()
+        except (OSError, KeyError, ValueError, IndexError):
+            kept, values = [], {}
+        try:
+            words = report_text(self.info, dict(self.collect()), screen_size(self),
+                                   [f"{n} = {values.get(n, '?')}" for n in kept])
+            self.clipboard_clear()
+            self.clipboard_append(words)
+            self.update_idletasks()
+        except (OSError, tk.TclError) as e:
+            messagebox.showerror(tr("Copy report"), tr("Couldn't copy the report: {error}", error=e))
+            return
+        self.status.set(tr("Report copied. Paste it into your bug report."))
+
+    def make_shortcut(self):
+        """The Desktop shortcut row: made again whatever is there."""
+        root = logs_dir(self.info)
+        self.status.set(tr("Making the desktop shortcut..."))
+        self._shortcut_work(lambda: make_shortcut(root, launcher_beside(root)),
+                            tr("The desktop shortcut is ready."), tr("Couldn't make the desktop shortcut."))
+
+    def repair_shortcut(self):
+        """At the launcher's start (Launcher.show_settings): repairs a broken shortcut, or makes one that's missing."""
+        self._shortcut_work(lambda: check_shortcut(self.info), tr("Your desktop shortcut was missing or broken, so "
+                                                                  "it was made again."), "")
+
+    def _shortcut_work(self, work, done, failed):
+        """Away from the window: asking Windows about a shortcut takes a second or so. work gives True (made), False
+        (couldn't) or None (nothing to do)."""
+        result = {}
+
+        def run():
+            try:
+                result["made"] = work()
+            except Exception:  # a shortcut is never worth an error at start
+                result["made"] = False
+            result["done"] = True
+
+        def poll(tries):
+            if not self.winfo_exists():
+                return
+            if not result.get("done") and tries > 0:
+                self.after(200, poll, tries - 1)
+            elif result.get("made"):
+                self.status.set(done)
+            elif failed:
+                self.status.set(failed)
+        threading.Thread(target=run, daemon=True).start()
+        self.after(200, poll, 200)
+
     def crash_report(self):
         try:
             out = save_crash_report(self.info)
@@ -3234,6 +3388,8 @@ class Launcher:
 
     def show_settings(self, info):
         self._swap(self._settings_view(info))
+        if getattr(sys, "frozen", False):  # not when run from source: a shortcut to that is no use to a player
+            self.view.repair_shortcut()
 
     def redraw(self, info, settings, saved):
         """The settings screen again in the other theme. It's made and laid out behind the old one, so the page and the
