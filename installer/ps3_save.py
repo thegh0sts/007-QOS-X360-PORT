@@ -6,9 +6,9 @@ profile files, GPAD0_SP.PRF and GPAD0_CM.PRF, laid out the same as the 360's own
 level scripts' state, and the PS3's scripts are a different build (larger, laid out differently), so the 360 game
 refuses it ("Save game used different script files") and would misbehave if made to take it (user, 20 Dec).
 
-The files are encrypted by the PS3's save data system, which RPCS3 reproduces. Decrypting them takes this game's
-secure file ID (below; the same on every region's disc) and the PS3's save data system key, which this project
-doesn't ship: the player supplies it (user, 20 Dec). The method follows the open-source PARAM.PFD tools (pfdtool,
+A PS3's saves are encrypted by its save data system; RPCS3's can be unencrypted, and are then taken as they are, with
+no key (user, 22 Dec). Decrypting takes this game's secure file ID (below; the same on every region's disc) and the
+PS3's save data system key, which this project doesn't ship: the player supplies it (user, 20 Dec). The method follows the open-source PARAM.PFD tools (pfdtool,
 Apollo Save Tool): each file's key is stored in PARAM.PFD, encrypted with the system key, and each file is checked
 against its HMAC-SHA1 there before it's used.
 
@@ -241,8 +241,8 @@ MAX_FILE = 4 << 20  # PARAM.PFD and the profiles are a few KB; anything bigger i
 
 
 def _save_in_zip(path):
-    """The save's files from a zip (read in memory, nothing extracted): the one folder in it holding PARAM.PFD and
-    GPAD0_SP.PRF, at any depth. Returns (that folder's name, {upper-case name: data})."""
+    """The save's files from a zip (read in memory, nothing extracted): the one folder in it holding GPAD0_SP.PRF, at
+    any depth. Returns (that folder's name, {upper-case name: data})."""
     try:
         with zipfile.ZipFile(path) as z:
             folders = {}
@@ -252,7 +252,7 @@ def _save_in_zip(path):
                 parts = info.filename.replace("\\", "/").rsplit("/", 1)
                 folder, name = (parts[0], parts[1]) if len(parts) == 2 else ("", parts[0])
                 folders.setdefault(folder, {})[name.upper()] = info
-            found = sorted(f for f, names in folders.items() if "PARAM.PFD" in names and "GPAD0_SP.PRF" in names)
+            found = sorted(f for f, names in folders.items() if "GPAD0_SP.PRF" in names)
             if not found:
                 raise ImportError_("no_pfd", folder=Path(path).name)
             if len(found) > 1:
@@ -275,9 +275,9 @@ def _save_in_folder(path):
         return {p.name.upper(): p for p in folder.iterdir() if p.is_file()} if folder.is_dir() else {}
 
     files = names(path)
-    if "PARAM.PFD" not in files:
+    if "GPAD0_SP.PRF" not in files:
         found = sorted(sub for sub in (path.iterdir() if path.is_dir() else [])
-                       if {"PARAM.PFD", "GPAD0_SP.PRF"} <= names(sub).keys())
+                       if "GPAD0_SP.PRF" in names(sub))
         if not found:
             raise ImportError_("no_pfd", folder=str(path))
         if len(found) > 1:
@@ -290,11 +290,12 @@ def _save_in_folder(path):
 
 
 def open_save(path):
-    """A PS3 save of the game, from a folder, its PARAM.PFD, or a .zip of either. Returns (the save's folder name,
+    """A PS3 save of the game, from a folder, a file in it (PARAM.PFD, GPAD0_SP.PRF), or a .zip of the folder.
+    Returns (the save's folder name,
     {upper-case file name: data}). Raises ImportError_."""
     path = Path(path)
     try:
-        if path.is_file() and path.name.upper() != "PARAM.PFD":
+        if path.is_file() and not path.name.upper().endswith((".PFD", ".PRF", ".SVG", ".SFO", ".PNG")):
             if not zipfile.is_zipfile(path):
                 raise ImportError_("no_pfd", folder=path.name)
             return _save_in_zip(path)
@@ -303,27 +304,47 @@ def open_save(path):
         raise ImportError_("read", error=str(e))
 
 
-def read_ps3_profile(path, system_key):
-    """Decrypts the PS3 save's profile files. Returns (the save's folder name, {360 file name: data}).
-    Raises ImportError_."""
+def _plain(data):
+    """A profile file as the game wrote it, unencrypted: text (set <name> "<value>" lines) before its binary tail."""
+    return data.startswith(b"set ")
+
+
+def needs_key(path):
+    """Whether the save's profile files are encrypted, so importing it takes the PS3's save data key. A save from
+    RPCS3 can be unencrypted (user, 22 Dec); one from a PS3 is always encrypted. Raises ImportError_."""
+    _name, files = open_save(path)
+    return any(not _plain(files.get(ps3_name, b"")) for ps3_name, _ in PROFILE_FILES if ps3_name in files)
+
+
+def read_ps3_profile(path, system_key=None):
+    """The PS3 save's profile files, decrypted if they're encrypted. Returns (the save's folder name, {360 file name:
+    data}). system_key is only needed for an encrypted save. Raises ImportError_."""
     name, files = open_save(path)
-    if "PARAM.PFD" not in files:
-        raise ImportError_("not_pfd")
-    entries = _pfd_entries(files["PARAM.PFD"])
-    hash_key = _hash_key()
+    entries = hash_key = None
     out = {}
     for ps3_name, x360_name in PROFILE_FILES:
-        entry = entries.get(ps3_name)
         data = files.get(ps3_name)
-        if entry is None or data is None:
+        if data is None:
+            raise ImportError_("missing", file=ps3_name)
+        if _plain(data):  # unencrypted (RPCS3): as it is
+            out[x360_name] = data
+            continue
+        if system_key is None:
+            raise ImportError_("need_key")
+        if entries is None:
+            if "PARAM.PFD" not in files:
+                raise ImportError_("missing", file="PARAM.PFD")
+            entries, hash_key = _pfd_entries(files["PARAM.PFD"]), _hash_key()
+        entry = entries.get(ps3_name)
+        if entry is None:
             raise ImportError_("missing", file=ps3_name)
         # The file must be the one PARAM.PFD describes, and from this game (the hash key comes from its secure file
         # ID): a save of another game, or a damaged one, fails here, whatever the system key.
         if hmac.new(hash_key, data, hashlib.sha1).digest() not in entry[1]:
             raise ImportError_("not_this_game", file=ps3_name)
         plain = _decrypt_file(system_key, hash_key, entry, data)
-        # The profile is text (set <name> "<value>" lines) before its binary tail: anything else is a wrong key.
-        if not plain.startswith(b"set "):
+        # Anything but the profile's text means a wrong key.
+        if not _plain(plain):
             raise ImportError_("wrong_key")
         out[x360_name] = plain
     return name, out

@@ -3332,13 +3332,15 @@ class SettingsView(tk.Frame):
     # profile's; the checkpoint can't come along (installer/ps3_save.py says why). The PS3's save data system key isn't
     # shipped: the player types it in, and it isn't kept (the launcher's settings go into crash reports).
     PS3_ERRORS = {
-        "no_pfd": "There's no PS3 save in {folder}: choose PARAM.PFD in the game's save folder (in RPCS3: "
-                  "dev_hdd0\\home\\00000001\\savedata\\BLUS30198-AUTO- or similar), or a .zip of that folder.",
+        "no_pfd": "There's no PS3 save in {folder}: choose GPAD0_SP.PRF or PARAM.PFD in the game's save folder (in "
+                  "RPCS3: dev_hdd0\\home\\00000001\\savedata\\BLUS30198-AUTO- or similar), or a .zip of that "
+                  "folder.",
         "several": "That folder has several saves of the game ({folders}): choose one of them.",
         "not_pfd": "PARAM.PFD in that folder isn't a PS3 save's.",
         "missing": "The save has no {file}: it isn't a Quantum of Solace save, or it's incomplete.",
         "not_this_game": "{file} doesn't match the save's PARAM.PFD: the save is from another game, or damaged.",
         "wrong_key": "That key didn't decrypt the save: check the PS3 save data key.",
+        "need_key": "The save is encrypted: it takes the PS3 save data key.",
         "read": "Couldn't read the save: {error}",
     }
 
@@ -3347,19 +3349,24 @@ class SettingsView(tk.Frame):
         if game_running(self.info):
             messagebox.showerror(title, tr("Close the game first: it's still running."))
             return
-        # A file picker, so a .zip of the save can be picked too; in a save folder, its PARAM.PFD stands for it.
-        path = filedialog.askopenfilename(title=tr("Choose the PS3 save: its PARAM.PFD, or a .zip of it"),
-                                          filetypes=[(tr("PS3 save"), "PARAM.PFD *.zip"), (tr("All files"), "*.*")])
+        # A file picker, so a .zip of the save can be picked too; in a save folder, any of its files stands for it.
+        path = filedialog.askopenfilename(title=tr("Choose the PS3 save: GPAD0_SP.PRF or PARAM.PFD, or a .zip of it"),
+                                          filetypes=[(tr("PS3 save"), "GPAD0_SP.PRF PARAM.PFD *.zip"),
+                                                     (tr("All files"), "*.*")])
         if not path:
             return
         try:
-            ps3_save.open_save(path)  # a wrong pick is told before the key is asked for
+            # A wrong pick is told before the key is asked for, and the key only for an encrypted save: RPCS3's can
+            # be unencrypted (user, 22 Dec).
+            encrypted = ps3_save.needs_key(path)
         except ps3_save.ImportError_ as e:
             messagebox.showerror(title, tr(self.PS3_ERRORS[e.reason], **e.fields))
             return
-        key = self._ask_ps3_key(title)
-        if key is None:
-            return
+        key = None
+        if encrypted:
+            key = self._ask_ps3_key(title)
+            if key is None:
+                return
         try:
             folder, files = ps3_save.read_ps3_profile(path, key)
         except ps3_save.ImportError_ as e:
