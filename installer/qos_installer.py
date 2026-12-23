@@ -2393,7 +2393,19 @@ class InstallView(tk.Frame):
         self.after(100, self.poll)
 
 
-def style_title_bar(window):
+def hide_title_bar_text(hwnd):
+    """Windows: the title bar without its icon and name (user, 23 Dec), the buttons kept. The window still has both, so
+    the taskbar and Alt+Tab show them: SetWindowThemeAttribute only stops the title bar drawing them."""
+    # WTA_NONCLIENT (1) takes WTA_OPTIONS {flags, mask}: WTNCA_NODRAWCAPTION 1, WTNCA_NODRAWICON 2, and
+    # WTNCA_NOSYSMENU 4, so the hidden icon's spot doesn't open its menu.
+    options = (ctypes.c_uint32 * 2)(7, 7)
+    ctypes.windll.uxtheme.SetWindowThemeAttribute(ctypes.c_void_p(hwnd), 1, ctypes.byref(options),
+                                                  ctypes.sizeof(options))
+    # Redraw the frame: SWP_NOSIZE 1, NOMOVE 2, NOZORDER 4, NOACTIVATE 0x10, FRAMECHANGED 0x20.
+    ctypes.windll.user32.SetWindowPos(ctypes.c_void_p(hwnd), None, 0, 0, 0, 0, 0x37)
+
+
+def style_title_bar(window, hide_text=False):
     """Windows 11: the title bar in the theme's colours (user, 4 Dec): parchment caption, charcoal title, copper border,
     through DwmSetWindowAttribute (DWMWA_BORDER_COLOR 34, DWMWA_CAPTION_COLOR 35, DWMWA_TEXT_COLOR 36). Windows 10
     has no such attributes and ignores them; elsewhere the desktop draws the title bar.
@@ -2415,6 +2427,8 @@ def style_title_bar(window):
                 colorref = ctypes.c_uint32(((rgb & 0xFF) << 16) | (rgb & 0xFF00) | (rgb >> 16))  # 0x00BBGGRR
                 ctypes.windll.dwmapi.DwmSetWindowAttribute(ctypes.c_void_p(hwnd), attribute, ctypes.byref(colorref),
                                                            ctypes.sizeof(colorref))
+            if hide_text:
+                hide_title_bar_text(hwnd)
         except (AttributeError, OSError, ValueError, tk.TclError):
             pass
 
@@ -2429,11 +2443,11 @@ def style_title_bar(window):
         binding = window.bind("<Map>", first_map, add="+")
 
 
-def make_root(title):
+def make_root(title, hide_title_text=False):
     root = tk.Tk()
     root.title(title)
     root.configure(bg=BG)
-    style_title_bar(root)
+    style_title_bar(root, hide_title_text)
     icon = resource_dir() / "icon.ico"
     png = resource_dir() / "icon.png"  # Linux: Tk takes window icons as pictures, not .ico files
     try:

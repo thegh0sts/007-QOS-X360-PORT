@@ -3734,7 +3734,7 @@ class SettingsView(tk.Frame):
 class Launcher:
     def __init__(self):
         use_launcher_theme(load_settings().get("dark_mode"))  # before any window: the root takes its colours
-        self.root = make_root(APP_NAME)
+        self.root = make_root(APP_NAME, hide_title_text=True)  # the sidebar has the name
         # A fixed size: the settings tabs scroll instead (user, 25 Nov).
         height = min(780, self.root.winfo_screenheight() - 80)
         self.root.geometry(f"1000x{height}")
