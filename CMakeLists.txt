@@ -30,6 +30,7 @@ set(QOS_SOURCES
     src/fov.cpp
     src/letterbox.cpp
     src/widescreen.cpp
+    src/phone_sides.cpp
     src/skip_intro.cpp
     src/aim_assist.cpp
     src/cheats.cpp

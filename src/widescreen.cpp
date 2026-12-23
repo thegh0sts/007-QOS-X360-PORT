@@ -47,12 +47,22 @@
 // and then the one at +228 (each a, b, tx, c, d, ty) into -1..1; sub_823DAAE8 draws bitmaps (text).
 // Once on, the sides stay black until the menu closes: "Saving content", after Save and Quit, is the paused menu
 // drawing nothing over a black background of the engine's own (widened too, ApplyRect).
+// The phone and the lockpick have a handset round them; that one is drawn as wide as the display instead, with a picture
+// to match (phone_sides.cpp). It's found among the triangles by the texture they're filled with: +8620 is the fill (+0
+// its kind, 2 and 3 with a picture; +44 the picture, its D3D texture at +40), and drawn with the other texture and the
+// viewport of the whole display: the shape covers the viewport, so nothing else changes. So are the
+// plain rectangles over all of it: the phone fades to black under one when it closes, and the lockpick opens from a blue
+// one (a 100x100 square stretched over the stage; its opacity isn't looked at: with smoothed edges the corners' colours
+// are see-through). A fill without a picture is kind 1 (its colour at +8, alpha first), or 3 with the colour in the
+// vertices. That the triangles really fill the picture is measured from the indices (+332; 16-bit when +340 is 1).
 //
 // Script overlays (fades, title texts) are drawn by sub_8217CBF0 from an x and a width worked out apart, so the ones
 // that cover the whole 16:9 area are widened to the display where they're drawn (user, 23 Dec: a fade from black left
 // the sides showing).
 
 #include "generated/default/qos_pch.h"
+
+#include "phone_sides.h"
 
 #include <algorithm>
 #include <atomic>
@@ -190,12 +200,18 @@ bool g_in_video = false;
 struct Drawn {
   int draws = 0;
   float x0 = 9.0f, x1 = -9.0f, y0 = 9.0f, y1 = -9.0f;  // what the triangles span; the picture is -1..1
+  bool handset = false;           // the phone's wide picture is in it
+  bool other_covers = false;      // something else, that isn't black, covers the picture
   bool Covers() const { return x0 < -0.95f && x1 > 0.95f && y0 < -0.95f && y1 > 0.95f; }
 };
 thread_local Drawn t_drawn;            // by the movie being displayed (render thread)
 thread_local bool t_watch = false;     // it's 'cm_ig'
+thread_local uint32_t t_movie[4] = {};  // where: x, y, w, h
+std::atomic<uint32_t> g_movie_x{0}, g_movie_w{0};  // where the movies are, across
+std::atomic<bool> g_other_covers{false};
 std::atomic<int> g_menu_draws{0};      // drawn by 'cm_ig' the last time it was displayed
 std::atomic<bool> g_menu_covers{false};  // and whether that covered the picture
+std::atomic<bool> g_handset{false};    // the handset was in it too
 bool g_menu_shown = false;             // the open full-screen menu has shown its picture
 
 constexpr uint32_t kPlacements[] = {0x828A1708, 0x828A1758, 0x828A17A8};
@@ -277,6 +293,19 @@ void ApplyX(PPCContext& ctx, uint8_t* base) {
   if (fix) ctx.f1.f64 = double(float(ctx.f1.f64 + g_box_x));
 }
 
+void SetViewport(PPCContext& ctx, uint8_t* base, uint32_t device, uint32_t x, uint32_t y, uint32_t w, uint32_t h) {
+  const PPCContext saved = ctx;
+  ctx.r1.u64 = ctx.r1.u32 - 128;
+  StoreBE32(base + ctx.r1.u32, saved.r1.u32);
+  const uint32_t rect = ctx.r1.u32 + 96;
+  const uint32_t values[4] = {x, y, w, h};
+  for (uint32_t i = 0; i < 4; ++i) StoreBE32(base + rect + i * 4, values[i]);
+  ctx.r3.u64 = device, ctx.r4.u64 = rect;
+  ctx.f1.f64 = 0.0, ctx.f2.f64 = 0.0;
+  __imp__sub_82597CE8(ctx, base);
+  ctx = saved;
+}
+
 void DisplayMovie(PPCContext& ctx, uint8_t* base) {
   char name[32] = {};
   std::memcpy(name, base + ctx.r3.u32, sizeof(name) - 1);
@@ -297,27 +326,22 @@ void DisplayMovie(PPCContext& ctx, uint8_t* base) {
     }
   }
   t_watch = Wide() && std::strncmp(name, "cm_ig", 6) == 0;
+  t_movie[0] = ctx.r4.u32, t_movie[1] = ctx.r5.u32, t_movie[2] = ctx.r6.u32, t_movie[3] = ctx.r7.u32;
+  if (Wide()) g_movie_x = t_movie[0], g_movie_w = t_movie[2];
   t_drawn = {};
   __imp__sub_82589B08(ctx, base);
   if (t_watch) {
     g_menu_draws = t_drawn.draws;
     g_menu_covers = t_drawn.Covers();
     t_watch = false;
+    g_handset = t_drawn.handset;
+    g_other_covers = t_drawn.other_covers;
   }
   const uint32_t device = Wide() ? LoadBE32(base + kDevice) : 0;
   if (!device) return;
   // The whole display's viewport again, as the movie leaves it at 16:9 (z 0 to 0 too). Always: most movies come with
   // the 16:9 area already, from their placement.
-  const PPCContext saved = ctx;
-  ctx.r1.u64 = ctx.r1.u32 - 128;
-  StoreBE32(base + ctx.r1.u32, saved.r1.u32);
-  const uint32_t rect = ctx.r1.u32 + 96;
-  const uint32_t whole[4] = {0, 0, kWidth, Height()};
-  for (uint32_t i = 0; i < 4; ++i) StoreBE32(base + rect + i * 4, whole[i]);
-  ctx.r3.u64 = device, ctx.r4.u64 = rect;
-  ctx.f1.f64 = 0.0, ctx.f2.f64 = 0.0;
-  __imp__sub_82597CE8(ctx, base);
-  ctx = saved;
+  SetViewport(ctx, base, device, 0, 0, kWidth, Height());
 }
 
 // A black rectangle, queued with the 2D drawing.
@@ -335,30 +359,50 @@ void DrawBlack(PPCContext& ctx, uint8_t* base, double x, double y, double w, dou
   ctx = saved;
 }
 
+void PreparePhone(PPCContext& ctx, uint8_t* base) {
+  if (g_movie_w) qos::phone_sides::Prepare(ctx, base, float(g_movie_x), float(g_movie_w), float(kWidth));
+}
+
 // Black at the sides of the full-screen menus over the game. The movie's rect (f1-f4) is the 16:9 area by now, a hair
 // under 160 after the float sums, and gets cut to whole pixels: rounded here.
 void QueueMovie(PPCContext& ctx, uint8_t* base) {
   if (Wide()) {
     if (ctx.r4.u32 == 0) ctx.f1.f64 = std::round(ctx.f1.f64), ctx.f3.f64 = std::round(ctx.f3.f64);
+    // The HUD's movie: play has begun, time to make the wide phone.
+    static bool prepared = false;
+    if (!prepared && g_movie_w && std::strncmp(reinterpret_cast<const char*>(base + ctx.r3.u32), "cm_ig_hud", 10) == 0)
+      prepared = true, PreparePhone(ctx, base);
     if (g_box_x > 0.0f && std::strncmp(reinterpret_cast<const char*>(base + ctx.r3.u32), "cm_ig", 6) == 0) {
       // Just opened (not queued for a while): the count is still the last menu's.
-      static std::chrono::steady_clock::time_point last;
+      static std::chrono::steady_clock::time_point last, handset_seen;
+      static bool was_menu = false, phone = false;  // the open menu has the handset
       const auto time = std::chrono::steady_clock::now();
-      if (time - last > std::chrono::milliseconds(150) && !g_menu_shown) g_menu_draws = 0, g_menu_covers = false;
+      if (time - last > std::chrono::milliseconds(150)) {
+        g_handset = phone = was_menu = false;
+        if (!g_menu_shown) g_menu_draws = 0, g_menu_covers = false;
+      }
+      const bool handset = g_handset;
       last = time;
       const bool menu = qos::touchpad::FullScreenMenu(base);
+      if (menu && !was_menu) PreparePhone(ctx, base);
+      if (menu != was_menu) phone = false;
+      was_menu = menu;
+      if (handset) phone = true, handset_seen = time;
+      if (!menu && time - handset_seen > std::chrono::milliseconds(250)) phone = false;
       const int draws = g_menu_draws;
       g_menu_shown = menu && (g_menu_shown || g_menu_covers);
-      const bool black = g_menu_shown;
+      const bool sides = handset;
+      const bool black = !sides && g_menu_shown && (!phone || g_other_covers);
       if (black) {
         DrawBlack(ctx, base, 0.0, 0.0, g_box_x, Height());
         DrawBlack(ctx, base, g_full_w - g_box_x, 0.0, g_box_x, Height());
       }
       static int state = 0, logged = 0;
-      const int now = black ? 3 : menu ? 2 : 1;
-      if (now != state && logged < 40) {
+      const int now = sides ? 4 : black ? 3 : menu ? 2 : 1;
+      if (now != state && logged < 60) {
         ++logged;
-        REXLOG_INFO("widescreen: menu {}, {} draws{}", black ? "with black sides" : menu ? "loading" : "over the game",
+        REXLOG_INFO("widescreen: menu {}, {} draws{}",
+                    sides ? "with the phone's sides" : black ? "with black sides" : menu ? "loading" : "over the game",
                     draws, g_menu_covers ? ", covers the picture" : "");
       }
       state = now;
@@ -367,26 +411,103 @@ void QueueMovie(PPCContext& ctx, uint8_t* base) {
   __imp__sub_82571E38(ctx, base);
 }
 
-// Adds a triangle draw's bounds to what the movie has drawn (see the top).
-void WatchTriangles(const PPCContext& ctx, const uint8_t* base) {
-  ++t_drawn.draws;
-  if (t_drawn.Covers()) return;
+// How much of the picture (4: all of -1..1 both ways) a few triangles fill.
+float Area(const PPCContext& ctx, const uint8_t* base, const float* points, uint32_t count) {
   const uint8_t* renderer = base + ctx.r3.u32;
+  const uint32_t indices = LoadBE32(renderer + 332), size = LoadBE32(renderer + 340) == 1 ? 2 : 4;
+  if (!indices) return 0.0f;
+  const uint8_t* at = base + indices + ctx.r7.u32 * size;
+  float area = 0.0f;
+  for (uint32_t t = 0; t < ctx.r8.u32; ++t) {
+    const float* p[3];
+    for (int i = 0; i < 3; ++i, at += size) {
+      const uint32_t index = (size == 2 ? uint32_t(at[0] << 8 | at[1]) : LoadBE32(at)) - ctx.r5.u32;
+      if (index >= count) return 0.0f;
+      p[i] = points + index * 2;
+    }
+    area += std::abs((p[1][0] - p[0][0]) * (p[2][1] - p[0][1]) - (p[2][0] - p[0][0]) * (p[1][1] - p[0][1])) / 2.0f;
+  }
+  return area;
+}
+
+enum class Widen { kNo, kHandset, kPlain };
+
+// Adds a triangle draw's bounds to what the movie has drawn, and says whether it goes over the whole display (see the
+// top).
+Widen WatchTriangles(const PPCContext& ctx, const uint8_t* base) {
+  ++t_drawn.draws;
+  const uint8_t* renderer = base + ctx.r3.u32;
+  const uint8_t* fill = renderer + 8620;
+  bool handset = false;
+  const uint32_t kind = LoadBE32(fill);
+  if (kind == 2 || kind == 3) {
+    const uint32_t address = qos::phone_sides::WideTexture() ? qos::phone_sides::FrameAddress() : 0;
+    const uint32_t picture = address ? LoadBE32(fill + 44) : 0;
+    const uint32_t texture = picture ? LoadBE32(base + picture + 40) : 0;
+    handset = texture && (LoadBE32(base + texture + 32) & 0xFFFFF000) == address;
+  }
+  constexpr uint32_t kFew = 64;
+  const bool simple = ctx.r6.u32 <= kFew && ctx.r8.u32 <= kFew;  // it can be a rectangle
+  if (t_drawn.other_covers && !handset && !simple) return Widen::kNo;
   const uint32_t vertices = LoadBE32(renderer + 328), format = LoadBE32(renderer + 336);
-  if (!vertices || (format != 1 && format != 3 && format != 4)) return;
+  if (!vertices || (format != 1 && format != 3 && format != 4)) return Widen::kNo;
   const uint32_t stride = format == 3 ? 8 : format == 4 ? 12 : 4;
   float m[6], v[6];
   for (int i = 0; i < 6; ++i) m[i] = LoadBEFloat(renderer + 252 + i * 4), v[i] = LoadBEFloat(renderer + 228 + i * 4);
   const uint8_t* at = base + vertices + (ctx.r4.u32 + ctx.r5.u32) * stride;
   const uint32_t count = std::min(ctx.r6.u32, 2048u);
+  float x0 = 9.0f, x1 = -9.0f, y0 = 9.0f, y1 = -9.0f, points[kFew * 2];
   for (uint32_t i = 0; i < count; ++i, at += stride) {
     const float x = int16_t(at[0] << 8 | at[1]), y = int16_t(at[2] << 8 | at[3]);
     const float px = m[0] * x + m[1] * y + m[2], py = m[3] * x + m[4] * y + m[5];
     const float sx = v[0] * px + v[1] * py + v[2], sy = v[3] * px + v[4] * py + v[5];
-    t_drawn.x0 = std::min(t_drawn.x0, sx), t_drawn.x1 = std::max(t_drawn.x1, sx);
-    t_drawn.y0 = std::min(t_drawn.y0, sy), t_drawn.y1 = std::max(t_drawn.y1, sy);
+    if (simple) points[i * 2] = sx, points[i * 2 + 1] = sy;
+    x0 = std::min(x0, sx), x1 = std::max(x1, sx), y0 = std::min(y0, sy), y1 = std::max(y1, sy);
+  }
+  t_drawn.x0 = std::min(t_drawn.x0, x0), t_drawn.x1 = std::max(t_drawn.x1, x1);
+  t_drawn.y0 = std::min(t_drawn.y0, y0), t_drawn.y1 = std::max(t_drawn.y1, y1);
+  if (!(x0 < -0.95f && x1 > 0.95f)) return Widen::kNo;
+  if (handset) {  // slid in from below: anywhere up or down
+    t_drawn.handset = true;
+    return Widen::kHandset;
+  }
+  if (!(y0 < -0.95f && y1 > 0.95f)) return Widen::kNo;
+  if (t_drawn.handset && simple && (kind == 1 || !LoadBE32(fill + 44))) {
+    const float area = Area(ctx, base, points, count);
+    static int logged = 0;
+    if (logged < 6) {
+      ++logged;
+      REXLOG_INFO("widescreen: plain shape over the phone, fill {} colour {:08X}, {} vertices, {} triangles, area {:.2f}",
+                  kind, LoadBE32(fill + 8), ctx.r6.u32, ctx.r8.u32, area);
+    }
+    if (area > 3.6f) return Widen::kPlain;
+  }
+  // a colour that isn't see-through, or a picture
+  if (kind == 1 ? fill[8] >= 128 : LoadBE32(fill + 44) != 0) t_drawn.other_covers = true;
+  return Widen::kNo;
+}
+
+void DrawTriangles(PPCContext& ctx, uint8_t* base) {
+  const Widen widen = t_watch ? WatchTriangles(ctx, base) : Widen::kNo;
+  const uint32_t device = widen != Widen::kNo ? LoadBE32(base + kDevice) : 0;
+  if (!device) {
+    __imp__sub_823DA7A0(ctx, base);
+    return;
+  }
+  const uint32_t picture = widen == Widen::kHandset ? LoadBE32(base + ctx.r3.u32 + 8620 + 44) : 0;
+  const uint32_t texture = picture ? LoadBE32(base + picture + 40) : 0;
+  if (picture) StoreBE32(base + picture + 40, qos::phone_sides::WideTexture());
+  SetViewport(ctx, base, device, 0, 0, kWidth, Height());
+  __imp__sub_823DA7A0(ctx, base);
+  SetViewport(ctx, base, device, t_movie[0], t_movie[1], t_movie[2], t_movie[3]);
+  if (picture) StoreBE32(base + picture + 40, texture);
+  static bool logged[3] = {};
+  if (!logged[int(widen)]) {
+    logged[int(widen)] = true;
+    REXLOG_INFO("widescreen: {} drawn over the whole display", widen == Widen::kHandset ? "phone" : "plain rectangle");
   }
 }
+
 
 bool g_in_overlay = false;
 
@@ -473,8 +594,7 @@ extern "C" REX_FUNC(sub_8217CBF0) {
 }
 
 extern "C" REX_FUNC(sub_823DA7A0) {
-  if (qos::widescreen::t_watch) qos::widescreen::WatchTriangles(ctx, base);
-  __imp__sub_823DA7A0(ctx, base);
+  qos::widescreen::DrawTriangles(ctx, base);
 }
 
 extern "C" REX_FUNC(sub_823DAAE8) {
