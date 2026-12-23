@@ -2944,3 +2944,23 @@ Title screen hint: hidden while the popup name at 0x827C9A80 (IT 0x827C9B80; pop
 (installs rebuild: the popup hint fix), SDK bundle qos31 unchanged (already uploaded for 0.4.5), notes
 docs/releases/0.4.6.md. Then build_installer.bat, tag v0.4.6 on the release commit by its ID, wait for launcher.yml
 and linux.yml, check the draft, publish.
+
+**Ultrawide finished for a first release (23 Dec; picks up the 28 Nov plan, 21:9 only):** tested by the user at
+2560x1080 windowed and 3440x1440 full screen (gameplay, hint boxes, pause, phone, cameras, lockpick, computer hacking,
+fades, Save and Quit, a takedown). How it works is at the top of src/widescreen.cpp. What was wrong in November:
+- the HUD's safe margins came out 0 and unshifted for a box inside the display (sub_821C11E8 measures from the
+  display's edges): placements get +52 / +60 / +28 / +36 set after the original;
+- "Scaleform HUD" was a wrong lead: ammo, weapon and stance are engine owner-draws through sub_821C1710. They were
+  squeezed only while a movie was displayed, whose viewport stayed set (sub_82589B08; the engine sets no viewport for
+  the 2D drawing after it): the display's is set again (sub_82597CE8, device at 0x843E0038);
+- --gpu_plugin is empty when the native renderer is the default pick.
+Black sides: sub_82571E38 queues a movie; 'cm_ig' holds every in-game menu. Full-screen ones are told by
+touchpad.cpp's FullScreenMenu (sp_ig_lockpick, sp_ig_ob*, or cl_paused with none opened by name), and wait until the
+movie's triangles (sub_823DA7A0) span -1..1.
+Launcher: screen_ratio / uw_resolution settings; --screen_ratio and --resolution get the size, video_mode stays
+1920x1080 because the presenter would stretch multiplayer's 16:9 frame to a 21:9 mode.
+Not checked: every cutscene at 21:9 for actors or sets ending at the old edge; an Italian build; 3840x1600.
+**Parked (user, 23 Dec):** the menus' background videos wider than 16:9. They're drawn inside the Scaleform movie; the
+idea to try first is a mirrored, darkened strip of the same video at each side instead of black (main and pause menu
+only). Multiplayer has no ultrawide.
+Tools: a uv-installed Python 3.12 has tkinter, so the launcher can be run and looked at under Xvfb in the cloud.
