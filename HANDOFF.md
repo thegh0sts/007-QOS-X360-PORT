@@ -2964,3 +2964,16 @@ Not checked: every cutscene at 21:9 for actors or sets ending at the old edge; a
 idea to try first is a mirrored, darkened strip of the same video at each side instead of black (main and pause menu
 only). Multiplayer has no ultrawide.
 Tools: a uv-installed Python 3.12 has tkinter, so the launcher can be run and looked at under Xvfb in the cloud.
+
+**Wide phone at 21:9 (24 Dec, user: "looks good"; tested at 3440x1440 with the phone and the lockpick):** the phone and
+lockpick have a 21:9 handset instead of black sides; the pause menu keeps the black. src/phone_sides.cpp makes one wide
+picture in memory (35 ms on a thread, when the HUD first shows) from the player's own sp_ig_ob_frame and
+hints/phone_sides.png, which is our own drawing after the real C902 (tools/make_phone_sides.py). The pad's missing half
+is mirrored from the game's picture at run time, so none of it is in the repository. widescreen.cpp draws the handset
+with that texture and the whole display's viewport (sub_823DA7A0). At 16:9 none of it is loaded.
+- Tried first: pieces drawn beside the handset with stretch pics. A frame late, a hairline at the join, no fade.
+- The fades: the phone's movies (sp_ig_obmap, obcamera, obdata) end under a black 100x100 square scaled over the stage,
+  and the lockpick starts from a blue one. Those are drawn wide too, found by the area their triangles fill: their
+  colour is in the vertices, see-through at the smoothed edges (fill kind 3, 12 vertices, 10 triangles).
+- Movies start at x 163 at 1280x536 while the HUD's placements start at 164: use the movie's own rect.
+- Not checked: an Italian build; a ratio wider than 2.4:1 (black past the drawn parts).
