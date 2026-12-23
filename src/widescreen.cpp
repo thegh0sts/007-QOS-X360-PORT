@@ -56,6 +56,22 @@
 // are see-through). A fill without a picture is kind 1 (its colour at +8, alpha first), or 3 with the colour in the
 // vertices. That the triangles really fill the picture is measured from the indices (+332; 16-bit when +340 is 1).
 //
+// The menus' looping background videos (bink_bkg_loop_0/1 on the title screen and in the main menu, bink_ig_bkg_loop_1
+// in the pause menu) aren't in the movies, which only ask for them (stream_video): the engine draws them behind, as one
+// stretch pic of the cinematic material (0x841EB5E8 +6680), placed on the 16:9 area: by sub_82566978 in play, by the
+// menu's own page on the title screen and in the main menu. Those go on to the display's edges (user, 24 Dec): the same picture mirrored at each side,
+// darker further out. The plain rectangles the movies cover their picture with (fades) are then drawn over the whole
+// display too, like the phone's. The phone's and the lockpick's video stays in the handset.
+// So do the wide rectangles of the menu that end at the picture's edge (user, 24 Dec: the panel, the orange bar, the
+// lines and the photos stopped short of the wider video): a plain one is stretched to the display's edge, one filled
+// with a picture is drawn again mirrored beside itself (twice as wide, so it stays with what's next to the edge), in a
+// viewport that is only the side. Many pictures are larger than what shows of them, cut out by a mask (the orange bar's
+// is 512x512): sub_823D8B60 begins one, clearing the stencil when r4 is 0, but only in the movie's viewport, so at the
+// sides the whole picture showed. It clears the display's now (the masks are shapes like the others, so stretched).
+// Both by the view matrix
+// (+228), which goes into the shader's constants with every draw (sub_823D92F8). Text, and anything narrow that only
+// passes the edge (the letters running along the bottom), stays as it is.
+//
 // Script overlays (fades, title texts) are drawn by sub_8217CBF0 from an x and a width worked out apart, so the ones
 // that cover the whole 16:9 area are widened to the display where they're drawn (user, 23 Dec: a fade from black left
 // the sides showing).
@@ -84,6 +100,10 @@ REXCVAR_DEFINE_STRING(screen_ratio, "16:9", "Display",
 REXCVAR_DEFINE_INT32(screen_ratio_height, 0, "Display",
                      "Test: the back buffer's height for an ultrawide --screen_ratio (0: worked out from the ratio)");
 
+REXCVAR_DEFINE_BOOL(menu_video_sides, true, "Display",
+                    "Ultrawide: the menus' background videos go on to the display's edges, mirrored and darker "
+                    "(off: black sides)");
+
 REX_EXTERN(__imp__sub_8256F478);  // display setup query (r3 = struct to fill)
 REX_EXTERN(__imp__sub_8256F110);  // video config from that struct
 REX_EXTERN(__imp__sub_82566A48);  // draws the full-screen video
@@ -96,10 +116,12 @@ REX_EXTERN(__imp__sub_82597CE8);  // sets the viewport (r3 D3D device, r4 x y w 
 REX_EXTERN(__imp__sub_82571E38);  // queues a Scaleform movie's display
 REX_EXTERN(__imp__sub_8217CBF0);  // draws a script overlay (hud element)
 REX_EXTERN(__imp__sub_823DA7A0);  // Scaleform's renderer: triangles
+REX_EXTERN(__imp__sub_823D8B60);  // Scaleform's renderer: begins a mask (r4 0: clears the stencil first)
 REX_EXTERN(__imp__sub_823DAAE8);  // Scaleform's renderer: bitmaps
 
 namespace qos::touchpad {
 bool FullScreenMenu(const uint8_t* base);  // touchpad.cpp
+bool PauseMenu(const uint8_t* base);
 }
 
 namespace qos::widescreen {
@@ -108,6 +130,8 @@ namespace {
 constexpr uint32_t kWidth = 1280, kHeight = 720, kSceneHeight = 608;
 constexpr uint32_t kVidConfig = 0x841ED128;
 constexpr uint32_t kWhiteMaterial = 0x841EB5E8 + 6544;  // the material sub_82566A48 draws its bars with
+constexpr uint32_t kCinematicMaterial = 0x841EB5E8 + 6680;
+constexpr uint32_t kVideoName = 0x841E56A0 + 256;       // the video that's playing
 constexpr uint32_t kBlack = 0x82049A90;                 // {0, 0, 0, 1}
 constexpr uint32_t kDevice = 0x843E0038;                // the renderer's D3D device (its state 0x843DFFB0 +136)
 constexpr int kPictureDraws = 4;                        // a menu movie drawing less than this shows nothing
@@ -197,6 +221,14 @@ void FixVidConfig(uint8_t* base) {
 }
 
 bool g_in_video = false;
+std::atomic<int64_t> g_sides_at{0};  // when a menu's video was last drawn with its sides, in ms
+
+int64_t Now() {
+  return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch())
+      .count();
+}
+bool VideoSides() { return Now() - g_sides_at.load(std::memory_order_relaxed) < 100; }
+std::atomic<int64_t> g_paused_at{0};  // when the pause menu was last queued, in ms
 struct Drawn {
   int draws = 0;
   float x0 = 9.0f, x1 = -9.0f, y0 = 9.0f, y1 = -9.0f;  // what the triangles span; the picture is -1..1
@@ -205,7 +237,10 @@ struct Drawn {
   bool Covers() const { return x0 < -0.95f && x1 > 0.95f && y0 < -0.95f && y1 > 0.95f; }
 };
 thread_local Drawn t_drawn;            // by the movie being displayed (render thread)
-thread_local bool t_watch = false;     // it's 'cm_ig'
+thread_local bool t_watch = false;     // it's 'cm_ig' or the main menu's
+// Its shapes go on to the display's edges: the main menu's while its video does, the pause menu's from the moment it
+// opens (its video starts a third of a second later, and the sides came in with it; user, 24 Dec).
+thread_local bool t_extend = false;
 thread_local uint32_t t_movie[4] = {};  // where: x, y, w, h
 std::atomic<uint32_t> g_movie_x{0}, g_movie_w{0};  // where the movies are, across
 std::atomic<bool> g_other_covers{false};
@@ -325,15 +360,17 @@ void DisplayMovie(PPCContext& ctx, uint8_t* base) {
       REXLOG_INFO("widescreen: movie '{}' at {},{} {}x{}", name, ctx.r4.u32, ctx.r5.u32, ctx.r6.u32, ctx.r7.u32);
     }
   }
-  t_watch = Wide() && std::strncmp(name, "cm_ig", 6) == 0;
+  const bool menu = Wide() && std::strncmp(name, "cm_ig", 6) == 0;
+  t_watch = menu || (Wide() && std::strncmp(name, "cmfrontend", 11) == 0);
   t_movie[0] = ctx.r4.u32, t_movie[1] = ctx.r5.u32, t_movie[2] = ctx.r6.u32, t_movie[3] = ctx.r7.u32;
   if (Wide()) g_movie_x = t_movie[0], g_movie_w = t_movie[2];
+  t_extend = t_watch && REXCVAR_GET(menu_video_sides) && (menu ? Now() - g_paused_at < 100 : VideoSides());
   t_drawn = {};
   __imp__sub_82589B08(ctx, base);
-  if (t_watch) {
+  t_watch = false;
+  if (menu) {
     g_menu_draws = t_drawn.draws;
     g_menu_covers = t_drawn.Covers();
-    t_watch = false;
     g_handset = t_drawn.handset;
     g_other_covers = t_drawn.other_covers;
   }
@@ -344,14 +381,15 @@ void DisplayMovie(PPCContext& ctx, uint8_t* base) {
   SetViewport(ctx, base, device, 0, 0, kWidth, Height());
 }
 
-// A black rectangle, queued with the 2D drawing.
-void DrawBlack(PPCContext& ctx, uint8_t* base, double x, double y, double w, double h) {
+// A black rectangle, queued with the 2D drawing (its colour is copied then).
+void DrawBlack(PPCContext& ctx, uint8_t* base, double x, double y, double w, double h, float opacity = 1.0f) {
   const PPCContext saved = ctx;
-  ctx.r1.u64 = ctx.r1.u32 - 128;
+  ctx.r1.u64 = ctx.r1.u32 - 160;
   uint8_t* args = base + ctx.r1.u32;
-  std::memset(args, 0, 128);
+  std::memset(args, 0, 160);
   StoreBE32(args, saved.r1.u32);
-  StoreBE32(args + 84, kBlack);
+  StoreBEFloat(args + 128 + 12, opacity);
+  StoreBE32(args + 84, ctx.r1.u32 + 128);
   StoreBE32(args + 92, LoadBE32(base + kWhiteMaterial));
   ctx.f1.f64 = x, ctx.f2.f64 = y, ctx.f3.f64 = w, ctx.f4.f64 = h;
   ctx.f5.f64 = 0.0, ctx.f6.f64 = 0.0, ctx.f7.f64 = 1.0, ctx.f8.f64 = 1.0;
@@ -384,6 +422,7 @@ void QueueMovie(PPCContext& ctx, uint8_t* base) {
       const bool handset = g_handset;
       last = time;
       const bool menu = qos::touchpad::FullScreenMenu(base);
+      if (qos::touchpad::PauseMenu(base)) g_paused_at = Now();
       if (menu && !was_menu) PreparePhone(ctx, base);
       if (menu != was_menu) phone = false;
       was_menu = menu;
@@ -392,7 +431,7 @@ void QueueMovie(PPCContext& ctx, uint8_t* base) {
       const int draws = g_menu_draws;
       g_menu_shown = menu && (g_menu_shown || g_menu_covers);
       const bool sides = handset;
-      const bool black = !sides && g_menu_shown && (!phone || g_other_covers);
+      const bool black = !sides && g_menu_shown && (!phone || g_other_covers) && !VideoSides();
       if (black) {
         DrawBlack(ctx, base, 0.0, 0.0, g_box_x, Height());
         DrawBlack(ctx, base, g_full_w - g_box_x, 0.0, g_box_x, Height());
@@ -430,7 +469,21 @@ float Area(const PPCContext& ctx, const uint8_t* base, const float* points, uint
   return area;
 }
 
-enum class Widen { kNo, kHandset, kPlain };
+enum class Widen { kNo, kHandset, kPlain, kEdge };
+struct Edge {  // a rectangle of a menu that ends at the picture's edge (kEdge)
+  bool left = false, right = false, picture = false;
+  float x0 = 0.0f, x1 = 0.0f;
+};
+thread_local Edge t_edge;
+
+// Whether it's one of those: wide enough, on the stage, and it reaches one of the sides.
+bool ReachesEdge(float x0, float x1, float y0, float y1, float area, bool picture) {
+  constexpr float kAt = 0.99f, kWide = 0.3f;  // of -1..1
+  if (x0 > 1.0f - kWide / 2.0f || x1 < -1.0f + kWide / 2.0f || y0 > 1.0f || y1 < -1.0f) return false;
+  if (x1 - x0 < kWide || !(area > 0.9f * (x1 - x0) * (y1 - y0))) return false;
+  t_edge = {x0 < -kAt, x1 > kAt, picture, x0, x1};
+  return t_edge.left || t_edge.right;
+}
 
 // Adds a triangle draw's bounds to what the movie has drawn, and says whether it goes over the whole display (see the
 // top).
@@ -466,25 +519,77 @@ Widen WatchTriangles(const PPCContext& ctx, const uint8_t* base) {
   }
   t_drawn.x0 = std::min(t_drawn.x0, x0), t_drawn.x1 = std::max(t_drawn.x1, x1);
   t_drawn.y0 = std::min(t_drawn.y0, y0), t_drawn.y1 = std::max(t_drawn.y1, y1);
+  const bool picture = kind != 1 && LoadBE32(fill + 44) != 0;
+  const bool covers = x0 < -0.95f && x1 > 0.95f && y0 < -0.95f && y1 > 0.95f;
+  const bool edge = !handset && !t_drawn.handset && (!covers || picture) && simple && t_extend &&
+                    ReachesEdge(x0, x1, y0, y1, Area(ctx, base, points, count), picture);
+  if (edge && !covers) return Widen::kEdge;
   if (!(x0 < -0.95f && x1 > 0.95f)) return Widen::kNo;
   if (handset) {  // slid in from below: anywhere up or down
     t_drawn.handset = true;
     return Widen::kHandset;
   }
   if (!(y0 < -0.95f && y1 > 0.95f)) return Widen::kNo;
-  if (t_drawn.handset && simple && (kind == 1 || !LoadBE32(fill + 44))) {
+  if ((t_drawn.handset || t_extend) && simple && (kind == 1 || !LoadBE32(fill + 44))) {
     const float area = Area(ctx, base, points, count);
     static int logged = 0;
     if (logged < 6) {
       ++logged;
-      REXLOG_INFO("widescreen: plain shape over the phone, fill {} colour {:08X}, {} vertices, {} triangles, area {:.2f}",
-                  kind, LoadBE32(fill + 8), ctx.r6.u32, ctx.r8.u32, area);
+      REXLOG_INFO("widescreen: plain shape over the {}, fill {} colour {:08X}, {} vertices, {} triangles, area {:.2f}",
+                  t_drawn.handset ? "phone" : "menu", kind, LoadBE32(fill + 8), ctx.r6.u32, ctx.r8.u32, area);
     }
     if (area > 3.6f) return Widen::kPlain;
   }
   // a colour that isn't see-through, or a picture
   if (kind == 1 ? fill[8] >= 128 : LoadBE32(fill + 44) != 0) t_drawn.other_covers = true;
-  return Widen::kNo;
+  return edge ? Widen::kEdge : Widen::kNo;
+}
+
+// Draws with x (-1..1 in the movie's viewport) moved to scale * x + move in another viewport.
+void DrawMoved(PPCContext& ctx, uint8_t* base, uint32_t device, uint32_t x, uint32_t w, float scale, float move) {
+  const PPCContext saved = ctx;
+  uint8_t* view = base + ctx.r3.u32 + 228;
+  uint8_t kept[12];
+  std::memcpy(kept, view, sizeof(kept));
+  StoreBEFloat(view, LoadBEFloat(view) * scale);
+  StoreBEFloat(view + 4, LoadBEFloat(view + 4) * scale);
+  StoreBEFloat(view + 8, LoadBEFloat(view + 8) * scale + move);
+  SetViewport(ctx, base, device, x, 0, w, Height());
+  __imp__sub_823DA7A0(ctx, base);
+  std::memcpy(view, kept, sizeof(kept));
+  ctx = saved;
+  SetViewport(ctx, base, device, t_movie[0], t_movie[1], t_movie[2], t_movie[3]);
+}
+
+void DrawToEdge(PPCContext& ctx, uint8_t* base, uint32_t device) {
+  const Edge e = t_edge;
+  const float left = float(t_movie[0]), width = float(t_movie[2]);
+  const uint32_t right_at = t_movie[0] + t_movie[2];
+  const float right = float(kWidth - right_at);
+  static int logged = 0;
+  if (logged < 40) {
+    ++logged;
+    REXLOG_INFO("widescreen: menu {} {:.3f} to {:.3f} carried to the {}", e.picture ? "picture" : "shape", e.x0, e.x1,
+                e.left && e.right ? "sides" : e.left ? "left" : "right");
+  }
+  if (!e.picture) {
+    // The movie's x in the display's -1..1, then the ends that reach the picture's edge out to the display's.
+    const float unit = width / float(kWidth), middle = (2.0f * left + width) / float(kWidth) - 1.0f;
+    const float from = middle + unit * e.x0, to = middle + unit * e.x1;
+    const float new_from = e.left ? std::min(-1.0f, from) : from, new_to = e.right ? std::max(1.0f, to) : to;
+    const float scale = (new_to - new_from) / (e.x1 - e.x0);
+    DrawMoved(ctx, base, device, 0, kWidth, scale, new_from - scale * e.x0);
+    return;
+  }
+  // Mirrored a hair inside the edge: the picture's own edge is smoothed.
+  const float inside = 1.0f - 3.0f / width;
+  const float wide = 2.0f * width;
+  const PPCContext saved = ctx;
+  if (e.left && left > 0.0f) DrawMoved(ctx, base, device, 0, t_movie[0], -wide / left, 1.0f - inside * wide / left);
+  if (e.right && right > 0.0f)
+    DrawMoved(ctx, base, device, right_at, kWidth - right_at, -wide / right, inside * wide / right - 1.0f);
+  ctx = saved;
+  __imp__sub_823DA7A0(ctx, base);
 }
 
 void DrawTriangles(PPCContext& ctx, uint8_t* base) {
@@ -494,6 +599,10 @@ void DrawTriangles(PPCContext& ctx, uint8_t* base) {
     __imp__sub_823DA7A0(ctx, base);
     return;
   }
+  if (widen == Widen::kEdge) {
+    DrawToEdge(ctx, base, device);
+    return;
+  }
   const uint32_t picture = widen == Widen::kHandset ? LoadBE32(base + ctx.r3.u32 + 8620 + 44) : 0;
   const uint32_t texture = picture ? LoadBE32(base + picture + 40) : 0;
   if (picture) StoreBE32(base + picture + 40, qos::phone_sides::WideTexture());
@@ -501,13 +610,19 @@ void DrawTriangles(PPCContext& ctx, uint8_t* base) {
   __imp__sub_823DA7A0(ctx, base);
   SetViewport(ctx, base, device, t_movie[0], t_movie[1], t_movie[2], t_movie[3]);
   if (picture) StoreBE32(base + picture + 40, texture);
-  static bool logged[3] = {};
+  static bool logged[4] = {};
   if (!logged[int(widen)]) {
     logged[int(widen)] = true;
     REXLOG_INFO("widescreen: {} drawn over the whole display", widen == Widen::kHandset ? "phone" : "plain rectangle");
   }
 }
 
+void BeginMask(PPCContext& ctx, uint8_t* base) {
+  const uint32_t device = t_watch && ctx.r4.u32 == 0 && t_extend ? LoadBE32(base + kDevice) : 0;
+  if (device) SetViewport(ctx, base, device, 0, 0, kWidth, Height());
+  __imp__sub_823D8B60(ctx, base);
+  if (device) SetViewport(ctx, base, device, t_movie[0], t_movie[1], t_movie[2], t_movie[3]);
+}
 
 bool g_in_overlay = false;
 
@@ -519,6 +634,70 @@ void WidenOverlay(PPCContext& ctx) {
   ctx.f3.f64 = g_full_w;
 }
 
+// A menu's background video is playing (and goes to the display's edges).
+bool MenuVideo(const uint8_t* base) {
+  const char* name = reinterpret_cast<const char*>(base + kVideoName);
+  return REXCVAR_GET(menu_video_sides) &&
+         (std::strncmp(name, "bink_bkg_loop", 13) == 0 || std::strncmp(name, "bink_ig_bkg_loop", 16) == 0);
+}
+
+// A menu's video (the call's stretch pic): in the middle, from x and w wide, and mirrored beyond both edges, under black
+// that gets stronger towards the display's edge.
+void DrawMenuVideo(PPCContext& ctx, uint8_t* base, double x, double w, double full) {
+  constexpr double kStep = 8.0;
+  constexpr float kDarkest = 0.75f;
+  const PPCContext saved = ctx;
+  const double s0 = ctx.f5.f64, s1 = ctx.f7.f64;
+  auto part = [&](double px, double pw, double from, double to) {
+    ctx = saved;
+    ctx.f1.f64 = px, ctx.f3.f64 = pw, ctx.f5.f64 = double(float(from)), ctx.f7.f64 = double(float(to));
+    __imp__sub_82570C08(ctx, base);
+  };
+  const double left = std::round(x), right = std::round(x + w), rest = full - right;
+  part(0.0, left, s0 + (s1 - s0) * left / w, s0);
+  part(right, rest, s1, s1 - (s1 - s0) * rest / w);
+  part(left, right - left, s0, s1);
+  ctx = saved;
+  const double y = saved.f2.f64, h = saved.f4.f64;
+  for (double at = 0.0; at < std::max(left, rest); at += kStep) {  // outwards from the picture
+    if (const double pw = std::min(kStep, left - at); pw > 0.0)
+      DrawBlack(ctx, base, left - at - pw, y, pw, h, kDarkest * float((at + pw / 2.0) / left));
+    if (const double pw = std::min(kStep, rest - at); pw > 0.0)
+      DrawBlack(ctx, base, right + at, y, pw, h, kDarkest * float((at + pw / 2.0) / rest));
+  }
+  g_sides_at = Now();
+  static std::string logged;
+  const char* name = reinterpret_cast<const char*>(base + kVideoName);
+  if (logged != std::string(name, strnlen(name, 63))) {
+    logged.assign(name, strnlen(name, 63));
+    REXLOG_INFO("widescreen: menu video {} with its sides, {}+{} of {}, picture {:.3f} to {:.3f}", logged, left,
+                right - left, full, s0, s1);
+  }
+}
+
+// A menu's video placed on the 16:9 area. False: not that, or not to be widened (the phone's).
+bool DrawPlacedVideo(PPCContext& ctx, uint8_t* base) {
+  if (g_box_x <= 0.0f || !MenuVideo(base)) return false;
+  const double box_w = g_full_w - 2.0f * g_box_x;
+  if (ctx.f1.f64 > g_box_x + 2.0 || ctx.f1.f64 + ctx.f3.f64 < g_box_x + box_w - 2.0) return false;
+  const bool in_play = std::strncmp(reinterpret_cast<const char*>(base + kVideoName), "bink_ig", 7) == 0;
+  if (in_play && !qos::touchpad::PauseMenu(base)) return false;
+  const uint32_t material = LoadBE32(base + ctx.r1.u32 + 92);
+  if (material != LoadBE32(base + kCinematicMaterial)) {
+    const uint32_t name = material ? LoadBE32(base + material) : 0;
+    static uint32_t seen[8];
+    static int count = 0;
+    if (name && ctx.f4.f64 > Height() - 4.0 && count < 8 && std::find(seen, seen + count, material) == seen + count) {
+      seen[count++] = material;
+      const char* text = reinterpret_cast<const char*>(base + name);
+      REXLOG_INFO("widescreen: with the menu video, a full picture of material {}", std::string(text, strnlen(text, 63)));
+    }
+    return false;
+  }
+  DrawMenuVideo(ctx, base, g_box_x, box_w, g_full_w);
+  return true;
+}
+
 // The movie's stretch pic, drawn 16:9 in the middle of a wider display with black at the sides.
 void DrawVideoPillarboxed(PPCContext& ctx, uint8_t* base) {
   const double x = ctx.f1.f64, w = ctx.f3.f64, h = ctx.f4.f64;
@@ -528,6 +707,10 @@ void DrawVideoPillarboxed(PPCContext& ctx, uint8_t* base) {
     return;
   }
   const double side = std::floor((w - inner) / 2.0);
+  if (LoadBE32(base + ctx.r1.u32 + 92) == LoadBE32(base + kCinematicMaterial) && MenuVideo(base)) {
+    DrawMenuVideo(ctx, base, side, inner, w);
+    return;
+  }
   uint8_t* args = base + ctx.r1.u32;
   const uint32_t color = LoadBE32(args + 84), material = LoadBE32(args + 92);
   const PPCContext saved = ctx;
@@ -577,6 +760,7 @@ extern "C" REX_FUNC(sub_82570C08) {
     qos::widescreen::DrawVideoPillarboxed(ctx, base);
     return;
   }
+  if (qos::widescreen::DrawPlacedVideo(ctx, base)) return;
   if (qos::widescreen::g_in_overlay) qos::widescreen::WidenOverlay(ctx);
   __imp__sub_82570C08(ctx, base);
 }
@@ -595,6 +779,10 @@ extern "C" REX_FUNC(sub_8217CBF0) {
 
 extern "C" REX_FUNC(sub_823DA7A0) {
   qos::widescreen::DrawTriangles(ctx, base);
+}
+
+extern "C" REX_FUNC(sub_823D8B60) {
+  qos::widescreen::BeginMask(ctx, base);
 }
 
 extern "C" REX_FUNC(sub_823DAAE8) {

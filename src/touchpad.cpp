@@ -84,6 +84,11 @@ bool FullScreenMenu(const uint8_t* base) {
   return opened == kNone && paused && Load32(base, paused + 12) != 0;
 }
 
+// Of those, only the pause menu.
+bool PauseMenu(const uint8_t* base) {
+  return g_opened.load(std::memory_order_relaxed) == kNone && FullScreenMenu(base);
+}
+
 }  // namespace qos::touchpad
 
 extern "C" REX_FUNC(sub_822D0868) {
