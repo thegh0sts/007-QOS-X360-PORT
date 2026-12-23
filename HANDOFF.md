@@ -1904,6 +1904,39 @@ copy of the own47 build, weren't rebuilt).
 
 ## Resume here
 
+- **Next: v0.5.0 (user, 24 Dec), one release with all of this; there is no 0.4.x release before it.**
+  1. Ultrawide and the 21:9 phone: done.
+  2. FPS overlay and achievement pop-ups (native 0126, native-plugin/overlay_panels.h, overlay_font.h): built,
+     **not tested in the game yet**. Panels are drawn on the CPU and laid over the frame by the present pass.
+     Cvars: overlay_opacity 50-100, popup_position 1-6. RAM is the game's / the PC's total, VRAM the game's / what it
+     could have. The game has English, French, German, Italian and Spanish only, so the font has only their letters.
+  3. Launcher redesign: approved as a mock-up, **not built yet** (design below).
+  Before the release: the overlay in the game, ultrawide from the installed launcher, cutscenes at 21:9, an Italian or
+  Spanish install, a fresh install with the `qos33` SDK bundle, and that bundle uploaded to the "sdk" release.
+- **Launcher redesign (user, 24 Dec), after the NHL 19 launcher's tabs across the top.** Keep tkinter and all the
+  launcher's logic; change only the interface, plus the points marked (new).
+  - Window 1280 x 836 without the title bar, both the opening and the smallest size, times Windows' scaling (new: it
+    can be resized). Bigger: same text size, more rows, content at most 1400 wide and centred. A screen too short for
+    836: a shorter list; the bar at the bottom always stays.
+  - Top: 007 / QUANTUM OF SOLACE / Recomp, pages Settings, Saves, Achievements, Multiplayer, Credits, sun/moon button.
+    No Play page and no sidebar. Under it, on Settings: the tabs and Find a setting.
+  - Rows: name, one short line, control on the right. Every choice and every switch is a selector with an arrow each
+    side and small marks under the value (switches: Off, On). Ranges stay sliders. A dot marks a changed setting.
+  - Right column, stays while the list scrolls: cards (This PC, Last save, the pointed setting's long description),
+    Show changed (N), Reset <tab>, "Saved as you change them. Used the next time the game starts." Last save goes when
+    an update card shows or the window is short.
+  - Bottom: version / Check for updates, status and summary, Multiplayer and Single player.
+  - Game Setup: "Locate" is "Locate install"; Launcher language is gone (the launcher follows the game's language,
+    a stored pick is ignored). Display: Screen (Main, Screen 2...) after Display mode, only with more than one screen.
+  - Achievements: icon, name, description, points, "Unlocked <date>" or Locked; newest first; locked icons grey (new).
+  - Multiplayer: one Connection selector (new): Local network (default), Host addresses, Xbox LIVE server; only the
+    picked one's box shows and only it is passed to the game; the other's text is kept. Both filled in before: Xbox
+    LIVE server.
+  - PS3 import: the key is asked for once and kept (new) after it has opened a save, in a file of its own, never in
+    settings.json (crash reports include that), crash reports or save backups. A stored key that fails is asked for
+    again. Forget key removes it. The repository and the launcher never include the key.
+  - Install page in the same style: disc and folder on one page, Locate install and Install at the bottom; a disc with
+    several languages gets a language selector.
 - **Display mode selector (7 Dec, user, from Wanted's launcher):** Display > Window's Fullscreen switch is now one
   "Display mode" selector: **Fullscreen** (the SDK's `fullscreen_exclusive`: the screen switches to the output
   resolution), **Borderless** (the old fullscreen, default), **Windowed** (the old fullscreen off). game_cvars writes
