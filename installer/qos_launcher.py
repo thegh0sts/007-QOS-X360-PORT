@@ -87,11 +87,17 @@ RESOLUTIONS = ["Original (720p)", "1080p", "1440p", "4K"]
 DISPLAY_MODES = ["Fullscreen", "Borderless", "Windowed"]
 RES_FLAG = {"1080p": "1080p", "1440p": "1440p", "4K": "4k"}
 RES_SIZE = {"Original (720p)": (1280, 720), "1080p": (1920, 1080), "1440p": (2560, 1440), "4K": (3840, 2160)}
+# Screen ratio (user, 28 Nov / 23 Dec): 21:9 has its own output resolutions, single player only (src/widescreen.cpp,
+# --screen_ratio: the game draws 1280x540 or so and sees more at the sides; multiplayer stays 16:9 in the middle).
+RATIOS = ["16:9", "21:9"]
+UW_RESOLUTIONS = ["2560×1080", "3440×1440", "3840×1600"]
+UW_SIZE = {"2560×1080": (2560, 1080), "3440×1440": (3440, 1440), "3840×1600": (3840, 1600)}
 # Render resolution: the size the native renderer draws at (BOTS_GFX_RENDER_SCALE); the game itself draws 1280x720.
 # 1.5x (1920x1080) checked in this game on 2026-11-29: no problems (in Eat Lead, where this launcher came from, effects
 # that work from exact pixel positions broke at 1.5x; 007's don't).
 SCALES = ["1280×720 (original)", "1920×1080", "2560×1440", "3840×2160 (demanding)"]
 SCALE_FACTOR = {SCALES[0]: 1, SCALES[1]: 1.5, SCALES[2]: 2, SCALES[3]: 3}
+UW_SCALE_LABELS = ["540p", "810p", "1080p", "1620p"]  # the same factors of the 540 lines the game draws at 21:9
 # SMAA 1x (native 0121, BOTS_GFX_SMAA): smoother edges than no AA without FXAA's blur (A/B 29 Nov).
 AA = ["Off", "SMAA", "FXAA"]  # "FXAA (strong)" dropped in 0.2.5 (saved choice becomes FXAA)
 # How the picture is scaled to the window (the runtime presenter's --present_effect, Vulkan and D3D12 alike): AMD
@@ -203,7 +209,9 @@ OLD_PAD_PROMPTS = {"Keyboard only": "Keyboard and mouse", "Xbox only": "Xbox con
 
 DEFAULTS = {
     "display_mode": "Borderless",
+    "screen_ratio": RATIOS[0],
     "resolution": "1080p",
+    "uw_resolution": UW_RESOLUTIONS[0],  # 21:9's own, so switching back to 16:9 keeps the other choice
     # The original picture by default: render scales, FXAA and forced anisotropy aren't tested in this game yet.
     "render_scale": SCALES[0],
     "aa": "Off",
@@ -381,7 +389,8 @@ def load_settings():
         s["display_mode"] = "Windowed" if isinstance(stored, dict) and stored.get("fullscreen") is False \
             else "Borderless"
     s.pop("fullscreen", None)
-    for key, values in (("resolution", RESOLUTIONS), ("render_scale", SCALES), ("aa", AA), ("upscaling", UPSCALING),
+    for key, values in (("screen_ratio", RATIOS), ("uw_resolution", UW_RESOLUTIONS),
+                        ("resolution", RESOLUTIONS), ("render_scale", SCALES), ("aa", AA), ("upscaling", UPSCALING),
                         ("texture_filtering", TEXTURE_FILTERING), ("fps", FPS), ("fps_counter", FPS_COUNTER),
                         ("input_device", INPUT_DEVICES), ("render_threads", RENDER_THREADS), ("mp_fps", FPS),
                         ("slow_motion", SLOW_MOTION),
@@ -836,9 +845,20 @@ def save_crash_report(info) -> Path:
 # Starting the game
 # --------------------------------------------------------------------------
 
+def ultrawide(s):
+    return s.get("screen_ratio") == RATIOS[1]
+
+
+def output_size(s):
+    """The picture's size on the screen: the chosen screen ratio's output resolution."""
+    if ultrawide(s):
+        return UW_SIZE.get(s.get("uw_resolution"), UW_SIZE[UW_RESOLUTIONS[0]])
+    return RES_SIZE.get(s["resolution"], (1280, 720))
+
+
 def window_size(s, screen):
     """Window size for windowed mode: the output size, shrunk (keeping its shape) to fit 85% of the screen."""
-    w, h = RES_SIZE.get(s["resolution"], (1280, 720))
+    w, h = output_size(s)
     if screen:
         sw, sh = int(screen[0] * 0.85), int(screen[1] * 0.85)
         k = min(1.0, sw / w, sh / h)
@@ -971,8 +991,16 @@ def game_cvars(s, screen=None) -> dict:
     c["monitor"] = int(s.get("monitor", 0))  # the screen the game opens on (user, 13 Dec)
     c["fullscreen"] = full
     c["fullscreen_exclusive"] = s.get("display_mode") == "Fullscreen"
+    c["screen_ratio"] = "16:9"
     c["resolution"] = RES_FLAG[s["resolution"]] if full and s["resolution"] in RES_FLAG else ""
-    if not full and s["resolution"] in RES_FLAG:
+    if ultrawide(s):
+        # --screen_ratio and --resolution both take a size. The video mode the games see stays 16:9: the presenter
+        # shows single player's wider frame at its own shape, but would stretch multiplayer's 16:9 one to a 21:9 mode.
+        size = "{}x{}".format(*output_size(s))
+        c["screen_ratio"] = size
+        c["resolution"] = size if full else ""
+        c["video_mode_width"], c["video_mode_height"] = 1920, 1080
+    elif not full and s["resolution"] in RES_FLAG:
         c["video_mode_width"], c["video_mode_height"] = RES_SIZE[s["resolution"]]
     else:
         c["video_mode_width"], c["video_mode_height"] = 1280, 720  # the runtime's defaults
@@ -1151,7 +1179,7 @@ def exe_mismatch(info):
 # setting is the way to make the game use it again after the debug menu changed it), and a runtime setting kept from
 # the toml is shown under the launcher setting it belongs to. (From Bourne 0.3.10.)
 _DISPLAY_CVARS = ("fullscreen", "resolution", "video_mode_width", "video_mode_height", "window_width", "window_height",
-                  "fullscreen_exclusive")
+                  "fullscreen_exclusive", "screen_ratio")
 _AIM_CVARS = ("aim_target_follow", "aim_target_stick", "aim_target_snap", "aim_kbm_target_snap")
 _INPUT_CVARS = ("pad_prompts", "mnk_mode", "mnk_mouse", "input_backend", "mouse_sensitivity", "mouse_invert") + _AIM_CVARS
 LAUNCHER_CVARS = {
@@ -1159,6 +1187,8 @@ LAUNCHER_CVARS = {
     "gpu": ("vulkan_device",),
     "display_mode": _DISPLAY_CVARS,
     "resolution": _DISPLAY_CVARS,
+    "uw_resolution": _DISPLAY_CVARS,
+    "screen_ratio": _DISPLAY_CVARS,
     "fps": ("frame_rate",),
     "mp_fps": ("mp_frame_rate",),
     "mp_fov": ("mp_fov",),
@@ -2178,11 +2208,11 @@ class SettingsView(tk.Frame):
         self._choice(quick, "display_mode", "Display mode", DISPLAY_MODES,
                      desc="Borderless is quick to Alt+Tab out of. Fullscreen switches your screen to the output "
                           "resolution.")
-        self._choice(quick, "resolution", "Output resolution", RESOLUTIONS, ["720p", "1080p", "1440p", "4K"],
-                     desc="The size of the picture on your screen.")
-        self._choice(quick, "render_scale", "Render resolution (sharper, slower)", SCALES,
-                     ["720p", "1080p", "1440p", "2160p"],
-                     desc="What the renderer draws the game's 720p at.")
+        for wide in (False, True):
+            group = self._ratio_group(quick, wide)
+            self._output_choice(group, wide, desc="The size of the picture on your screen.")
+            self._render_choice(group, wide, desc="What the renderer draws the game's 540 lines at." if wide else
+                                "What the renderer draws the game's 720p at.")
         self._choice(quick, "fps", "Single player frame rate", FPS, ["30", "40", "50", "60", "90", "120"],
                      listed=True, desc="30 is the original. 90 and 120 are experimental.")
         self._choice(quick, "input_device", "Input device", INPUT_DEVICES, ["Auto", "KBM", "XBOX", "PS"],
@@ -2301,13 +2331,19 @@ class SettingsView(tk.Frame):
             self._choice(page, "monitor", "Screen", values, labels, listed=True,
                          desc="The screen the game opens on, in Windows' order (Settings > System > Display numbers "
                               "them).")
-        self._choice(page, "resolution", "Output resolution", RESOLUTIONS, ["720p", "1080p", "1440p", "4K"])
+        self._choice(page, "screen_ratio", "Screen ratio", RATIOS,
+                     desc="21:9 is for ultrawide screens and shows more at the sides. Menus, the HUD and videos stay "
+                          "16:9 in the middle. Single player only, and experimental.")
+        for wide in (False, True):
+            self._output_choice(self._ratio_group(page, wide), wide)
         self._toggle(page, "vsync", "V-sync", "Off can smooth heavy scenes at 60 FPS, with some tearing.")
         self._section(page, "Picture")
-        self._choice(page, "render_scale", "Render resolution (sharper, slower)", SCALES,
-                     ["720p", "1080p", "1440p", "2160p"],
-                     desc="The game draws at 720p; the render resolution is what the native renderer draws it at. "
-                          "Output resolution is the size of the picture on your screen.")
+        self._render_choice(self._ratio_group(page, False), False,
+                            desc="The game draws at 720p; the render resolution is what the native renderer draws it "
+                                 "at. Output resolution is the size of the picture on your screen.")
+        self._render_choice(self._ratio_group(page, True), True,
+                            desc="The game draws 540 lines at 21:9; the render resolution is what the native renderer "
+                                 "draws them at. Multiplayer stays 16:9, a third sharper than the number here.")
         self._choice(page, "aa", "Anti-aliasing", AA, ["Off", "SMAA", "FXAA"])
         if IS_WINDOWS:  # the Linux SDK is built without FidelityFX (tools/build_sdk.sh)
             self._choice(page, "upscaling", "Upscaling", UPSCALING, ["Bilinear", "FSR 1", "CAS"],
@@ -2331,7 +2367,8 @@ class SettingsView(tk.Frame):
                      "an advantage over players with a narrower view.")
         self._section(page, "Overlays")
         self._choice(page, "fps_counter", "FPS counter", FPS_COUNTER, ["Off", "FPS", "Detailed"])
-        self._toggle(page, "cutscene_letterbox", "Black bars in in-game cutscenes",
+        # Not at 21:9: the picture is already wider than the bars' (src/letterbox.cpp leaves them off).
+        self._toggle(self._ratio_group(page, False), "cutscene_letterbox", "Black bars in in-game cutscenes",
                      "Off: in-game cutscenes stay full screen. Video cutscenes keep their own bars.")
 
         # Graphics ------------------------------------------------------------
@@ -2646,6 +2683,34 @@ class SettingsView(tk.Frame):
         """A block of rows in a page that can be hidden as one (frame.grid_remove())."""
         frame = parent.place(tk.Frame(parent.frame, bg=PANEL))
         return Group(frame, parent.page)
+
+    def _ratio_group(self, parent, wide):
+        """A block of rows shown only with the 21:9 screen ratio (wide), or only with 16:9."""
+        group = self._group(parent)
+
+        def shown(*_):
+            try:
+                if (self.vars["screen_ratio"].get() == RATIOS[1]) == wide:
+                    group.frame.grid()
+                else:
+                    group.frame.grid_remove()
+            except tk.TclError:  # the launcher was drawn again since
+                pass
+        self.vars["screen_ratio"].trace_add("write", shown)
+        shown()
+        return group
+
+    def _output_choice(self, group, wide, desc=None):
+        if wide:
+            self._choice(group, "uw_resolution", "Output resolution", UW_RESOLUTIONS, desc=desc)
+        else:
+            self._choice(group, "resolution", "Output resolution", RESOLUTIONS, ["720p", "1080p", "1440p", "4K"],
+                         desc=desc)
+
+    def _render_choice(self, group, wide, desc=None):
+        """One setting (the renderer's scale), shown as what it comes to at each screen ratio."""
+        self._choice(group, "render_scale", "Render resolution (sharper, slower)", SCALES,
+                     UW_SCALE_LABELS if wide else ["720p", "1080p", "1440p", "2160p"], desc=desc)
 
     def _section(self, group, text, remark=None):
         """A group's heading: small capitals over a line. remark: a sentence under it about the whole group."""

@@ -24,19 +24,39 @@
 // vertical) and sub_821C1570 (x: f1, r5 alignment): 0 the 4:3 area in the middle (+68 its left edge), 1 left of the
 // safe area (+52), 2 the middle (+44 the width, halved), 3 right of the safe area (+60), 4 the full width (+8 =
 // width / 640, no offset), 5 unscaled, 6 to 640, 7 the middle of the safe area. When wider than 16:9 the placements
-// are set up for the 16:9 area in the middle (x = (width - 16:9 width) / 2), then +68 gets that x added and +44 the
-// whole width (the middle stays the middle); full-width elements are moved into the 16:9 area too, except the ones
-// that cover the whole virtual width (fades, damage, scope masks), which keep stretching to the edges.
+// are set up for the 16:9 area in the middle (x = (width - 16:9 width) / 2), then +68 gets that x added, +52 and +60
+// the 16:9 area's safe sides and +44 the whole width (the middle stays the middle); full-width elements are moved into
+// the 16:9 area too, except the ones that cover the whole virtual width (fades, damage, scope masks), which keep
+// stretching to the edges.
 //
 // Most of the HUD, the hints, menus, the phone and the loading screen are Scaleform movies. Each is drawn by
 // sub_82589B08 (r3 the movie's entry, its short name at +0 and the movie at +552; r4-r7 left, top, width, height):
 // it sets the movie's viewport (the buffer's size from 0x841ED170 +4/+8) and displays it. The movies are 16:9 and
 // shown whole in the middle of a wider viewport, but they place things from the edges of the viewport (the HUD at
-// the far left, the loading bar), so a full-width viewport is narrowed to the 16:9 area in the middle.
+// the far left, the loading bar), so a full-width viewport is narrowed to the 16:9 area in the middle. The display's
+// own viewport is set again afterwards: the 2D drawing that follows in the frame (ammo, stance, compass, crosshair)
+// doesn't set one, so while a hint box showed it was squeezed into the movie's (23 Dec).
+//
+// sub_82571E38 queues a movie's display (r3 the entry, f1-f4 x, y, w, h). The pause menu, the phone and the lockpick
+// ('cm_ig') cover the screen at 16:9, so when wider the sides are filled black with it (user, 23 Dec). Not with the
+// other things shown in 'cm_ig' (touchpad.cpp's FullScreenMenu: the ring while hacking), and only once what the movie
+// draws covers its picture: a menu opens up to half a second before it's loaded, with nothing in 'cm_ig' (the lockpick)
+// or still the ring (the phone's cameras). Scaleform's renderer is watched for that while the movie is displayed:
+// sub_823DA7A0 draws triangles (r4 the first vertex, r5 the lowest index, r6 how many vertices) from the vertices at
+// +328 in the format at +336 (x and y as 16-bit integers first; 4, 8 or 12 bytes each), placed by the matrix at +252
+// and then the one at +228 (each a, b, tx, c, d, ty) into -1..1; sub_823DAAE8 draws bitmaps (text).
+// Once on, the sides stay black until the menu closes: "Saving content", after Save and Quit, is the paused menu
+// drawing nothing over a black background of the engine's own (widened too, ApplyRect).
+//
+// Script overlays (fades, title texts) are drawn by sub_8217CBF0 from an x and a width worked out apart, so the ones
+// that cover the whole 16:9 area are widened to the display where they're drawn (user, 23 Dec: a fade from black left
+// the sides showing).
 
 #include "generated/default/qos_pch.h"
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -62,6 +82,15 @@ REX_EXTERN(__imp__sub_821C1318);  // ScrPlace setup
 REX_EXTERN(__imp__sub_821C1710);  // ScrPlace_ApplyRect
 REX_EXTERN(__imp__sub_821C1570);  // ScrPlace_ApplyX
 REX_EXTERN(__imp__sub_82589B08);  // displays a Scaleform movie (r3 entry, r4-r7 viewport)
+REX_EXTERN(__imp__sub_82597CE8);  // sets the viewport (r3 D3D device, r4 x y w h, f1 max z, f2 min z)
+REX_EXTERN(__imp__sub_82571E38);  // queues a Scaleform movie's display
+REX_EXTERN(__imp__sub_8217CBF0);  // draws a script overlay (hud element)
+REX_EXTERN(__imp__sub_823DA7A0);  // Scaleform's renderer: triangles
+REX_EXTERN(__imp__sub_823DAAE8);  // Scaleform's renderer: bitmaps
+
+namespace qos::touchpad {
+bool FullScreenMenu(const uint8_t* base);  // touchpad.cpp
+}
 
 namespace qos::widescreen {
 
@@ -70,6 +99,8 @@ constexpr uint32_t kWidth = 1280, kHeight = 720, kSceneHeight = 608;
 constexpr uint32_t kVidConfig = 0x841ED128;
 constexpr uint32_t kWhiteMaterial = 0x841EB5E8 + 6544;  // the material sub_82566A48 draws its bars with
 constexpr uint32_t kBlack = 0x82049A90;                 // {0, 0, 0, 1}
+constexpr uint32_t kDevice = 0x843E0038;                // the renderer's D3D device (its state 0x843DFFB0 +136)
+constexpr int kPictureDraws = 4;                        // a menu movie drawing less than this shows nothing
 
 std::once_flag g_once;
 uint32_t g_height = kHeight;
@@ -98,7 +129,9 @@ float Requested(const std::string& s) {
 
 void Decide() {
   const std::string want = REXCVAR_GET(screen_ratio);
-  if (rex::cvar::GetFlagByName("gpu_plugin") != "native") {
+  // Empty is the native renderer too: qos_app.h picks it when --gpu_plugin isn't given, without setting the cvar.
+  const std::string plugin = rex::cvar::GetFlagByName("gpu_plugin");
+  if (!plugin.empty() && plugin != "native") {
     if (want != "16:9") REXLOG_INFO("widescreen: 16:9 (--screen_ratio needs the native renderer)");
     return;
   }
@@ -154,6 +187,16 @@ void FixVidConfig(uint8_t* base) {
 }
 
 bool g_in_video = false;
+struct Drawn {
+  int draws = 0;
+  float x0 = 9.0f, x1 = -9.0f, y0 = 9.0f, y1 = -9.0f;  // what the triangles span; the picture is -1..1
+  bool Covers() const { return x0 < -0.95f && x1 > 0.95f && y0 < -0.95f && y1 > 0.95f; }
+};
+thread_local Drawn t_drawn;            // by the movie being displayed (render thread)
+thread_local bool t_watch = false;     // it's 'cm_ig'
+std::atomic<int> g_menu_draws{0};      // drawn by 'cm_ig' the last time it was displayed
+std::atomic<bool> g_menu_covers{false};  // and whether that covered the picture
+bool g_menu_shown = false;             // the open full-screen menu has shown its picture
 
 constexpr uint32_t kPlacements[] = {0x828A1708, 0x828A1758, 0x828A17A8};
 float g_box_x = 0.0f, g_full_w = 0.0f;  // the 16:9 area's left edge and the display width, once boxed
@@ -176,16 +219,30 @@ void SetUpPlacement(PPCContext& ctx, uint8_t* base) {
     return;
   }
   const double x = (w - box_w) / 2.0;
+  uint8_t* s = base + p;
+  // The safe area (sub_821C11E8) is measured from the display's edges, so set up for the box its side margins come out
+  // as 0, and from the box's own left edge, so elements aligned left or right (ammo, stance) were drawn at the
+  // display's left edge (23 Dec). Take the margin from a full-width set-up instead, in proportion.
+  const PPCContext saved = ctx;
+  __imp__sub_821C1318(ctx, base);
+  const double margin = double(LoadBEFloat(s + 52)) * box_w / w;
+  ctx = saved;
   ctx.f1.f64 = x, ctx.f3.f64 = box_w;
   __imp__sub_821C1318(ctx, base);
-  uint8_t* s = base + p;
+  const float unit = LoadBEFloat(s + 0);  // pixels per virtual unit
+  if (unit > 0.0f) {
+    StoreBEFloat(s + 28, float(margin) / unit);  // the safe area's sides in virtual units, from the box's left edge
+    StoreBEFloat(s + 36, float(box_w - margin) / unit);
+  }
+  StoreBEFloat(s + 52, float(x + margin));  // and in pixels of the display
+  StoreBEFloat(s + 60, float(x + box_w - margin));
   StoreBEFloat(s + 68, LoadBEFloat(s + 68) + float(x));
   StoreBEFloat(s + 44, float(w));
   g_box_x = float(x), g_full_w = float(w);
-  static bool logged = false;
-  if (!logged) {
-    logged = true;
-    REXLOG_INFO("widescreen: HUD in the middle {}x{} of {} (from x {})", box_w, h, w, x);
+  static int logged = 0;  // the three placements, one without a margin
+  if (logged < 3) {
+    ++logged;
+    REXLOG_INFO("widescreen: HUD in the middle {}x{} of {} (from x {}, side margin {:.1f})", box_w, h, w, x, margin);
   }
 }
 
@@ -194,7 +251,19 @@ void ApplyRect(PPCContext& ctx, uint8_t* base) {
   const uint32_t p = ctx.r3.u32, px = ctx.r4.u32, pw = ctx.r6.u32, horz = ctx.r8.u32;
   const bool fix = horz == 4 && Boxed(p) && px && pw;
   const float vx = fix ? LoadBEFloat(base + px) : 0.0f, vw = fix ? LoadBEFloat(base + pw) : 0.0f;
+  const bool boxed = Boxed(p) && px && pw;
   __imp__sub_821C1710(ctx, base);
+  // The menu has closed (the HUD is drawn all through play): the next one waits for its picture again.
+  if (g_menu_shown && !qos::touchpad::FullScreenMenu(base)) g_menu_shown = false;
+  if (boxed && g_menu_shown && g_menu_draws < kPictureDraws) {
+    // The saving screen's background: 16:9 wide, now the display's.
+    const float x = LoadBEFloat(base + px), w = LoadBEFloat(base + pw);
+    if (x <= g_box_x + 2.0f && x + w >= g_full_w - g_box_x - 2.0f) {
+      StoreBEFloat(base + px, 0.0f);
+      StoreBEFloat(base + pw, g_full_w);
+      return;
+    }
+  }
   if (!fix) return;
   const bool whole = vx <= 0.5f && vx + vw >= 639.5f;
   const float scale = (whole ? g_full_w : g_full_w - 2.0f * g_box_x) / 640.0f;
@@ -214,7 +283,7 @@ void DisplayMovie(PPCContext& ctx, uint8_t* base) {
   const uint32_t w = ctx.r6.u32, h = ctx.r7.u32;
   const uint32_t box_w = h * 16 / 9 & ~1u;
   if (Wide() && ctx.r4.u32 == 0 && w > box_w + 2) {
-    ctx.r4.u64 = (w - box_w) / 2;
+    ctx.r4.u64 = (w + 1 - box_w) / 2;
     ctx.r6.u64 = box_w;
   }
   static std::mutex m;
@@ -227,7 +296,106 @@ void DisplayMovie(PPCContext& ctx, uint8_t* base) {
       REXLOG_INFO("widescreen: movie '{}' at {},{} {}x{}", name, ctx.r4.u32, ctx.r5.u32, ctx.r6.u32, ctx.r7.u32);
     }
   }
+  t_watch = Wide() && std::strncmp(name, "cm_ig", 6) == 0;
+  t_drawn = {};
   __imp__sub_82589B08(ctx, base);
+  if (t_watch) {
+    g_menu_draws = t_drawn.draws;
+    g_menu_covers = t_drawn.Covers();
+    t_watch = false;
+  }
+  const uint32_t device = Wide() ? LoadBE32(base + kDevice) : 0;
+  if (!device) return;
+  // The whole display's viewport again, as the movie leaves it at 16:9 (z 0 to 0 too). Always: most movies come with
+  // the 16:9 area already, from their placement.
+  const PPCContext saved = ctx;
+  ctx.r1.u64 = ctx.r1.u32 - 128;
+  StoreBE32(base + ctx.r1.u32, saved.r1.u32);
+  const uint32_t rect = ctx.r1.u32 + 96;
+  const uint32_t whole[4] = {0, 0, kWidth, Height()};
+  for (uint32_t i = 0; i < 4; ++i) StoreBE32(base + rect + i * 4, whole[i]);
+  ctx.r3.u64 = device, ctx.r4.u64 = rect;
+  ctx.f1.f64 = 0.0, ctx.f2.f64 = 0.0;
+  __imp__sub_82597CE8(ctx, base);
+  ctx = saved;
+}
+
+// A black rectangle, queued with the 2D drawing.
+void DrawBlack(PPCContext& ctx, uint8_t* base, double x, double y, double w, double h) {
+  const PPCContext saved = ctx;
+  ctx.r1.u64 = ctx.r1.u32 - 128;
+  uint8_t* args = base + ctx.r1.u32;
+  std::memset(args, 0, 128);
+  StoreBE32(args, saved.r1.u32);
+  StoreBE32(args + 84, kBlack);
+  StoreBE32(args + 92, LoadBE32(base + kWhiteMaterial));
+  ctx.f1.f64 = x, ctx.f2.f64 = y, ctx.f3.f64 = w, ctx.f4.f64 = h;
+  ctx.f5.f64 = 0.0, ctx.f6.f64 = 0.0, ctx.f7.f64 = 1.0, ctx.f8.f64 = 1.0;
+  __imp__sub_82570C08(ctx, base);
+  ctx = saved;
+}
+
+// Black at the sides of the full-screen menus over the game. The movie's rect (f1-f4) is the 16:9 area by now, a hair
+// under 160 after the float sums, and gets cut to whole pixels: rounded here.
+void QueueMovie(PPCContext& ctx, uint8_t* base) {
+  if (Wide()) {
+    if (ctx.r4.u32 == 0) ctx.f1.f64 = std::round(ctx.f1.f64), ctx.f3.f64 = std::round(ctx.f3.f64);
+    if (g_box_x > 0.0f && std::strncmp(reinterpret_cast<const char*>(base + ctx.r3.u32), "cm_ig", 6) == 0) {
+      // Just opened (not queued for a while): the count is still the last menu's.
+      static std::chrono::steady_clock::time_point last;
+      const auto time = std::chrono::steady_clock::now();
+      if (time - last > std::chrono::milliseconds(150) && !g_menu_shown) g_menu_draws = 0, g_menu_covers = false;
+      last = time;
+      const bool menu = qos::touchpad::FullScreenMenu(base);
+      const int draws = g_menu_draws;
+      g_menu_shown = menu && (g_menu_shown || g_menu_covers);
+      const bool black = g_menu_shown;
+      if (black) {
+        DrawBlack(ctx, base, 0.0, 0.0, g_box_x, Height());
+        DrawBlack(ctx, base, g_full_w - g_box_x, 0.0, g_box_x, Height());
+      }
+      static int state = 0, logged = 0;
+      const int now = black ? 3 : menu ? 2 : 1;
+      if (now != state && logged < 40) {
+        ++logged;
+        REXLOG_INFO("widescreen: menu {}, {} draws{}", black ? "with black sides" : menu ? "loading" : "over the game",
+                    draws, g_menu_covers ? ", covers the picture" : "");
+      }
+      state = now;
+    }
+  }
+  __imp__sub_82571E38(ctx, base);
+}
+
+// Adds a triangle draw's bounds to what the movie has drawn (see the top).
+void WatchTriangles(const PPCContext& ctx, const uint8_t* base) {
+  ++t_drawn.draws;
+  if (t_drawn.Covers()) return;
+  const uint8_t* renderer = base + ctx.r3.u32;
+  const uint32_t vertices = LoadBE32(renderer + 328), format = LoadBE32(renderer + 336);
+  if (!vertices || (format != 1 && format != 3 && format != 4)) return;
+  const uint32_t stride = format == 3 ? 8 : format == 4 ? 12 : 4;
+  float m[6], v[6];
+  for (int i = 0; i < 6; ++i) m[i] = LoadBEFloat(renderer + 252 + i * 4), v[i] = LoadBEFloat(renderer + 228 + i * 4);
+  const uint8_t* at = base + vertices + (ctx.r4.u32 + ctx.r5.u32) * stride;
+  const uint32_t count = std::min(ctx.r6.u32, 2048u);
+  for (uint32_t i = 0; i < count; ++i, at += stride) {
+    const float x = int16_t(at[0] << 8 | at[1]), y = int16_t(at[2] << 8 | at[3]);
+    const float px = m[0] * x + m[1] * y + m[2], py = m[3] * x + m[4] * y + m[5];
+    const float sx = v[0] * px + v[1] * py + v[2], sy = v[3] * px + v[4] * py + v[5];
+    t_drawn.x0 = std::min(t_drawn.x0, sx), t_drawn.x1 = std::max(t_drawn.x1, sx);
+    t_drawn.y0 = std::min(t_drawn.y0, sy), t_drawn.y1 = std::max(t_drawn.y1, sy);
+  }
+}
+
+bool g_in_overlay = false;
+
+// A script overlay's stretch pic: one that covers the 16:9 area's width covers the display's.
+void WidenOverlay(PPCContext& ctx) {
+  const double x = ctx.f1.f64, right = x + ctx.f3.f64;
+  if (g_box_x <= 0.0f || x > g_box_x + 1.0 || right < g_full_w - g_box_x - 1.0) return;
+  ctx.f1.f64 = 0.0;
+  ctx.f3.f64 = g_full_w;
 }
 
 // The movie's stretch pic, drawn 16:9 in the middle of a wider display with black at the sides.
@@ -288,6 +456,7 @@ extern "C" REX_FUNC(sub_82570C08) {
     qos::widescreen::DrawVideoPillarboxed(ctx, base);
     return;
   }
+  if (qos::widescreen::g_in_overlay) qos::widescreen::WidenOverlay(ctx);
   __imp__sub_82570C08(ctx, base);
 }
 
@@ -295,3 +464,20 @@ extern "C" REX_FUNC(sub_821C1318) { qos::widescreen::SetUpPlacement(ctx, base); 
 extern "C" REX_FUNC(sub_821C1710) { qos::widescreen::ApplyRect(ctx, base); }
 extern "C" REX_FUNC(sub_821C1570) { qos::widescreen::ApplyX(ctx, base); }
 extern "C" REX_FUNC(sub_82589B08) { qos::widescreen::DisplayMovie(ctx, base); }
+extern "C" REX_FUNC(sub_82571E38) { qos::widescreen::QueueMovie(ctx, base); }
+
+extern "C" REX_FUNC(sub_8217CBF0) {
+  qos::widescreen::g_in_overlay = qos::widescreen::Wide();
+  __imp__sub_8217CBF0(ctx, base);
+  qos::widescreen::g_in_overlay = false;
+}
+
+extern "C" REX_FUNC(sub_823DA7A0) {
+  if (qos::widescreen::t_watch) qos::widescreen::WatchTriangles(ctx, base);
+  __imp__sub_823DA7A0(ctx, base);
+}
+
+extern "C" REX_FUNC(sub_823DAAE8) {
+  if (qos::widescreen::t_watch) ++qos::widescreen::t_drawn.draws;
+  __imp__sub_823DAAE8(ctx, base);
+}
