@@ -78,8 +78,8 @@ DISPLAY_MODES = ["Fullscreen", "Borderless", "Windowed"]
 RESOLUTION_LABELS = ["720p", "1080p", "1440p", "4K"]
 RES_FLAG = {"1080p": "1080p", "1440p": "1440p", "4K": "4k"}
 RES_SIZE = {"Original (720p)": (1280, 720), "1080p": (1920, 1080), "1440p": (2560, 1440), "4K": (3840, 2160)}
-# Screen ratio (user, 28 Nov / 23 Dec): 21:9 has its own output resolutions, single player only (src/widescreen.cpp,
-# --screen_ratio: the game draws 1280x540 or so and sees more at the sides; multiplayer stays 16:9 in the middle).
+# Screen ratio (user, 28 Nov / 23 Dec): 21:9 has its own output resolutions (src/widescreen.cpp and mp/src/widescreen.cpp,
+# --screen_ratio: the game draws 1280x540 or so and sees more at the sides).
 RATIOS = ["16:9", "21:9"]
 UW_RESOLUTIONS = ["2560×1080", "3440×1440", "3840×1600"]
 UW_SIZE = {"2560×1080": (2560, 1080), "3440×1440": (3440, 1440), "3840×1600": (3840, 1600)}
@@ -1106,7 +1106,7 @@ def game_cvars(s, screen=None) -> dict:
     c["resolution"] = RES_FLAG[s["resolution"]] if full and s["resolution"] in RES_FLAG else ""
     if ultrawide(s):
         # --screen_ratio and --resolution both take a size. The video mode the games see stays 16:9: the presenter
-        # shows single player's wider frame at its own shape, but would stretch multiplayer's 16:9 one to a 21:9 mode.
+        # shows the wider frame at its own shape.
         size = "{}x{}".format(*output_size(s))
         c["screen_ratio"] = size
         c["resolution"] = size if full else ""
@@ -2201,8 +2201,8 @@ class SettingsView(ui.Shell):
                          more="The display the game opens on, in Windows' order (Settings > System > Display numbers "
                               "them).")
         self._choice(page, "screen_ratio", "Screen ratio", RATIOS, hint="21:9 shows more at the sides.",
-                     more="21:9 is for ultrawide screens and shows more at the sides. Menus, the HUD and videos stay "
-                          "16:9 in the middle. Single player only, and experimental.")
+                     more="21:9 is for ultrawide screens and shows more at the sides. The HUD, menu text and "
+                          "videos stay in the middle. Experimental: tell us if something looks wrong.")
         self._choice(self._ratio_group(page, False), "resolution", "Output resolution", RESOLUTIONS, RESOLUTION_LABELS,
                      hint="The size of the picture on your screen.")
         self._choice(self._ratio_group(page, True), "uw_resolution", "Output resolution", UW_RESOLUTIONS,
@@ -2218,7 +2218,7 @@ class SettingsView(ui.Shell):
         self._choice(self._ratio_group(page, True), "render_scale", "Render resolution", SCALES, UW_SCALE_LABELS,
                      hint="What the renderer draws the game at.",
                      more="The game draws 540 lines at 21:9; the render resolution is what the native renderer "
-                          "draws them at. Multiplayer stays 16:9, a third sharper than the number here.")
+                          "draws them at.")
         self._choice(page, "aa", "Anti-aliasing", AA, hint="Smooths jagged edges.",
                      more="SMAA is the sharper of the two. FXAA is lighter and a little softer.")
         if IS_WINDOWS:  # the Linux SDK is built without FidelityFX (tools/build_sdk.sh)

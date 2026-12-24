@@ -1904,9 +1904,16 @@ copy of the own47 build, weren't rebuilt).
 
 ## Resume here
 
-- **Next: multiplayer at 21:9 (user, 24 Dec), the main feature of 0.6.0.** default_mp.xex is a program of its own: find
-  widescreen.cpp's places in it (display setup, HUD placement, Scaleform viewport and masks, menu videos) and look at
-  the scoreboard, killfeed, lobby and class menus, scopes, killcam and spectator view; then map the Italian addresses.
+- **Multiplayer at 21:9 (24 Dec), the main feature of 0.6.0: built, tested by the user on the US disc at 3440x1440.**
+  mp/src/widescreen.cpp, single player's at default_mp.xex's addresses (its header lists the pairs; the functions are the
+  same code). Italian addresses in editions/it/mp.map. The launcher only needed new texts: the ratio already went into
+  qosmp.toml. `--menu_video_sides=false` turns the mirrored sides off.
+  - A match's menus, the scoreboard and the loading screen are menudefs, not movies: WidenBar knows their panels, lines,
+    banners and bands by position and size (common_mp.ff, code_post_gfx_mp.ff) and draws them over the display's width;
+    text, buttons and columns stay put. The loading picture ($levelbriefing, its lines are part of it) is mirrored.
+  - Good (user): view, main menu, options, scoreboard, ammo/minimap/timer, sniper scope, panels, banner, loading screen.
+  - Not looked at: main menu's orange bar and blue strip after their last fix, lobby, map select, Customize Equipment;
+    names over players, killcam, spectating and the team scoreboard (a second player); the Italian disc; 3840x1600.
 - **Release 0.5.0 prepared (24 Dec, user: "release as 0.5.0"):** QOS_RELEASE, launcher VERSION and GAME_VERSION 0.5.0
   (installs rebuild), SDK bundle qos33 (on the "sdk" release since 24 Dec 08:59), notes docs/releases/0.5.0.md: 21:9 in
   single player with the wide phone and menus, the overlay and pop-ups, the launcher redesign, Copy report. Tag v0.5.0 on
