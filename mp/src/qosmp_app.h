@@ -11,6 +11,7 @@
 #include <rex/cvar.h>
 #include <rex/rex_app.h>
 #include <rex/system/gpu_plugin.h>
+#include <rex/ui/overlay/achievement_notification.h>
 
 #include "audio_options.h"
 #include "crash_win.h"
@@ -22,6 +23,13 @@ REXCVAR_DEFINE_BOOL(show_fps_detail, false, "UI",
 REXCVAR_DEFINE_INT32(overlay_opacity, 75, "UI", "With show_fps_detail: how solid its box is, in percent").range(50, 100);
 REXCVAR_DEFINE_DOUBLE(brightness, 1.0, "GPU", "Picture brightness, native renderer (1 = the game's)")
     .range(0.5, 2.0);
+// The achievement pop-ups, as in single player. Without these two the native renderer drew none, the runtime's own showed
+// instead, and the launcher's settings did nothing here.
+REXCVAR_DEFINE_BOOL(achievement_popups, true, "UI", "Show the achievement unlocked popup");
+REXCVAR_DEFINE_INT32(popup_position, 6, "UI",
+                     "Where the achievement popup shows: 1 top left, 2 top, 3 top right, 4 bottom left, 5 bottom, 6 "
+                     "bottom right (native renderer)")
+    .range(1, 6);
 
 namespace qos::kbm_binds {
 void SetDefaults();  // ../src/kbm_binds.cpp: 007's keyboard layout for the SDK's keyboard/mouse pad
@@ -57,12 +65,19 @@ class QosMpApp : public rex::ReXApp {
     qosmp::dlc::InstallFromFolder();
   }
 
+  // None of the runtime's own with the native renderer, which draws the pop-up itself (native-plugin/overlay_panels.h).
+  std::unique_ptr<rex::ui::AchievementNotificationDialog> CreateAchievementNotificationDialog() override {
+    if (!REXCVAR_GET(achievement_popups) || native_renderer_) return nullptr;
+    return rex::ReXApp::CreateAchievementNotificationDialog();
+  }
+
   void OnPreSetup(rex::RuntimeConfig& config) override {
     qos::kbm_binds::SetDefaults();
     qos::audio::Setup();  // as single player (src/audio_options.cpp)
     if (config.gpu_plugin.empty()) config.gpu_plugin = "native";  // the SDK has no Xenos plugin (sdk-patches/0035)
     if (config.gpu_plugin == "xenos-vulkan") config.graphics = rex::system::LoadGpuPlugin("xenos", "vulkan");
-    if (config.gpu_plugin == "native" && !std::getenv("BOTS_GFX_NESTED_DRAWS")) {
+    native_renderer_ = config.gpu_plugin == "native";
+    if (native_renderer_ && !std::getenv("BOTS_GFX_NESTED_DRAWS")) {
 #ifdef _WIN32
       _putenv_s("BOTS_GFX_NESTED_DRAWS", "1");
 #else
@@ -70,4 +85,7 @@ class QosMpApp : public rex::ReXApp {
 #endif
     }
   }
+
+ private:
+  bool native_renderer_ = false;
 };

@@ -1904,6 +1904,10 @@ copy of the own47 build, weren't rebuilt).
 
 ## Resume here
 
+- **Multiplayer's achievement pop-ups follow the launcher (25 Dec).** qosmp_app.h lacked --achievement_popups and
+  --popup_position, so the native renderer drew none and the runtime's own showed. The launcher already wrote both settings.
+  `--test_popup=true` shows one every 15 s and unlocks nothing. Seen by the user: top left in single player's style, and
+  none with them off.
 - **Multiplayer bots (25 Dec, asked for by a player for offline play): `--mp_bots=N`, mp/src/bots.cpp (its header has the
   addresses and how each part works).** Launcher: Multiplayer page, Bots: Off (default), Fixed number, or Fill the match
   (`--mp_bots=11 --mp_bots_fill=true`: 12 less the people there). Team modes get one more bot if the sides would be uneven,
@@ -1940,7 +1944,6 @@ copy of the own47 build, weren't rebuilt).
   run on the collision read out of all 12 maps' files, without the maps' static models, doors and glass; it says nothing about
   balance. Bots are left out of Xbox LIVE matches. Test at --mp_frame_rate=60: the dev build starts at 30, where bots think
   only 10 times a second (their aim is the same at both).
-  Known gap: multiplayer ignores the launcher's Achievement pop-ups and Pop-up position (qosmp_app.h lacks both cvars).
 - **Multiplayer at 21:9 (24 Dec), the main feature of 0.6.0: built, tested by the user on the US disc at 3440x1440.**
   mp/src/widescreen.cpp, single player's at default_mp.xex's addresses (its header lists the pairs; the functions are the
   same code). Italian addresses in editions/it/mp.map. The launcher only needed new texts: the ratio already went into

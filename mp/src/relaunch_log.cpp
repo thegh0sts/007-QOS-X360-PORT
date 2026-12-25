@@ -16,6 +16,7 @@
 
 #include "generated/default/qosmp_pch.h"
 
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -33,6 +34,8 @@
 
 REXCVAR_DEFINE_STRING(test_sys_error, "", "Game",
                       "Test: raise a Sys_Error with this text about 10 s after start (not in the restarted copy)");
+REXCVAR_DEFINE_BOOL(test_popup, false, "UI",
+                    "Test: show an achievement pop-up every 15 seconds, without unlocking anything");
 
 // The launcher's Play multiplayer passes it (user, 29 Nov): multiplayer started on its own closes when it's left,
 // instead of starting single player. A Sys_Error restart keeps it (title_switch passes this command line on);
@@ -136,8 +139,27 @@ void RestoreLaunchData() {
               loader.launch_data.size(), message);
 }
 
-// --test_sys_error: from Com_Frame (frame_rate_fov.cpp).
+namespace {
+void TestPopup() {
+  static const bool on = REXCVAR_GET(test_popup);
+  static auto next = std::chrono::steady_clock::now() + std::chrono::seconds(15);
+  if (!on || std::chrono::steady_clock::now() < next) return;
+  next += std::chrono::seconds(15);
+  auto& achievements = rex::system::kernel_state()->achievements();
+  const auto list = achievements.ListAchievements();
+  if (list.empty()) {
+    REXLOG_WARN("test pop-up: no achievements known");
+    return;
+  }
+  static size_t shown = 0;
+  const auto& one = list[shown++ % list.size()];
+  REXLOG_INFO("test pop-up: {}, {}", one.label, achievements.ShowAchievementNotification(one.id) ? "sent" : "not sent");
+}
+}  // namespace
+
+// --test_sys_error and --test_popup: from Com_Frame (frame_rate_fov.cpp).
 void OnFrame(PPCContext& ctx, uint8_t* base) {
+  TestPopup();
   static int frames = 0;
   static bool done = false;
   if (done) return;
