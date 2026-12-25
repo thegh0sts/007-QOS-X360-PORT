@@ -1917,11 +1917,27 @@ copy of the own47 build, weren't rebuilt).
   (BotSpawn), and a third bot next to two goes elsewhere (Third; "went elsewhere" in the log). On Barge, 6 against 6, the
   log's "bunched up" went from 21% to 7%, nearly all of it in the first minute, when each side starts together; respawns
   beside a teammate from 25 of 54 to 2 of 49 (logs 061, 062).
-  **Not run in the game yet:** Bond Escape, Bond Versus, Golden Gun, a bot leaving as a person joins (and whether a full
-  match shows in System Link's list), the launcher's settings, the Italian disc, ten of the maps. Those passed offline: the
-  bot code was run on the collision read out of all 12 maps' files, without the maps' static models, doors and glass; it
-  says nothing about balance. Bots are left out of Xbox LIVE matches. Test at --mp_frame_rate=60: the dev build starts at
-  30, where bots think only 10 times a second (their aim is the same at both).
+  **Second set (25 Dec, evening), user: "start with the 1-6":** all in the header of bots.cpp.
+  - Names start with "(AI) ", 15 characters in all.
+  - Sides: `--mp_bots_with=3 --mp_bots_against=6` (launcher: Choose teams), tdm and koth. C++ decides who belongs where (Axis,
+    dvar bots_axis), the script's Side() only sends them. Don't work it out in the script's main loop: its locals got mixed up
+    after the restart that ends the warm-up (map_restart), and bots changed sides all the time (logs 063 to 065).
+    Suspected: `x=undefined` on a local, or locals first made after a `continue`. tdm has no warm-up: moved within 4 s of joining.
+  - Difficulty: `--mp_bots_skill=4` adapts (ReadScore, +0.1 a kill, -0.15 a death, 1 to 3); `--mp_bots_skill_with` for the
+    host's side.
+  - Guards at the ways into the zone once a side holds it; Bond's side shares out who goes ahead, beside him and to the way
+    out; Bond goes round half the time and keeps off bombs he knows to be guarded.
+  - Ladders: surface flag 8, on 7 of the 12 maps (Construction Site's upper level needs them). The game's pmove climbs by
+    itself, but only starts while the player moves towards it, so a bot that touches one already steps back first. Down is
+    the drop beside it (falls hurt from 256).
+  Seen by the user on Barge: 4 against 6 from the start and to the end (tdm log 068, koth log 066), guards, the upper levels
+  reached; in the logs climbs without anybody stuck (067), the difficulty following the score, Bond Versus going through its rounds.
+  **Not run in the game yet:** Bond Escape, Golden Gun, a bot leaving as a person joins (and whether a full match shows in
+  System Link's list), the launcher's bot settings, the Italian disc, ten of the maps. Those passed offline: the bot code was
+  run on the collision read out of all 12 maps' files, without the maps' static models, doors and glass; it says nothing about
+  balance. Bots are left out of Xbox LIVE matches. Test at --mp_frame_rate=60: the dev build starts at 30, where bots think
+  only 10 times a second (their aim is the same at both).
+  Known gap: multiplayer ignores the launcher's Achievement pop-ups and Pop-up position (qosmp_app.h lacks both cvars).
 - **Multiplayer at 21:9 (24 Dec), the main feature of 0.6.0: built, tested by the user on the US disc at 3440x1440.**
   mp/src/widescreen.cpp, single player's at default_mp.xex's addresses (its header lists the pairs; the functions are the
   same code). Italian addresses in editions/it/mp.map. The launcher only needed new texts: the ratio already went into

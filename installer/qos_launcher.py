@@ -205,11 +205,13 @@ OLD_PAD_PROMPTS = {"Keyboard only": "Keyboard and mouse", "Xbox only": "Xbox con
 # How multiplayer finds other players (user, 24 Dec: one of these, both could be filled in before).
 CONNECTIONS = ["Local network", "Host addresses", "Xbox LIVE server"]
 # Bots in the multiplayer matches you host (mp/src/bots.cpp; user, 25 Dec): a number of them, or as many as fill the match
-# (12 less the people there). And how good they are: --mp_bots_skill's numbers.
-BOTS = ["Off", "Fixed number", "Fill the match"]
+# (12 less the people there), or so many on your team and so many against you (--mp_bots_with, --mp_bots_against). And how
+# good they are: --mp_bots_skill's numbers; those on your team can have their own (--mp_bots_skill_with, -1: the same).
+BOTS = ["Off", "Fixed number", "Fill the match", "Choose teams"]
 MOST_BOTS = 11  # a match holds 12
-BOT_SKILLS = ["Easy", "Normal", "Hard", "Mixed"]
-BOT_SKILL = {"Mixed": 0, "Easy": 1, "Normal": 2, "Hard": 3}
+BOT_SKILLS = ["Easy", "Normal", "Hard", "Mixed", "Adapts to you"]
+BOT_SKILL = {"Mixed": 0, "Easy": 1, "Normal": 2, "Hard": 3, "Adapts to you": 4}
+BOT_SKILLS_WITH = ["Same", "Easy", "Normal", "Hard", "Mixed"]
 DEFAULTS = {
     "display_mode": "Borderless",
     "screen_ratio": RATIOS[0],
@@ -261,7 +263,10 @@ DEFAULTS = {
     "xuid": "",
     "bots": BOTS[0],
     "bot_count": 7,
+    "bots_with": 3,
+    "bots_against": 6,
     "mp_bots_skill": BOT_SKILLS[1],
+    "mp_bots_skill_with": BOT_SKILLS_WITH[0],
     # A folder with the game's DLC (STFS packages, e.g. the map pack): multiplayer installs what's new in it at its
     # start (mp/src/dlc_folder.cpp, --dlc_folder). Empty: none.
     "dlc_folder": "",
@@ -401,6 +406,7 @@ def load_settings():
                         ("popup_position", POPUP_POSITIONS),
                         ("input_device", INPUT_DEVICES), ("render_threads", RENDER_THREADS), ("mp_fps", FPS),
                         ("slow_motion", SLOW_MOTION), ("mp_bots_skill", BOT_SKILLS), ("bots", BOTS),
+                        ("mp_bots_skill_with", BOT_SKILLS_WITH),
                         ("audio_buffer", AUDIO_BUFFER), ("speakers", SPEAKERS), ("display_mode", DISPLAY_MODES)):
         if s.get(key) not in values:
             s[key] = DEFAULTS[key]
@@ -410,7 +416,8 @@ def load_settings():
     if not isinstance(stored, dict) or "mp_fov" not in stored:  # 0.3.0: multiplayer's own, from the shared one
         s["mp_fov"] = s.get("fov", 65)
     for key, lo, hi in (("brightness", 50, 200), ("overlay_opacity", 50, 100), ("deadzone", 0, 40), ("fov", 65, 110), ("mp_fov", 65, 110),
-                        ("bot_count", 1, MOST_BOTS), ("monitor", 0, 16), ("gyro_sensitivity", 50, 300)):
+                        ("bot_count", 1, MOST_BOTS), ("bots_with", 0, MOST_BOTS - 1), ("bots_against", 1, MOST_BOTS),
+                        ("monitor", 0, 16), ("gyro_sensitivity", 50, 300)):
         try:
             s[key] = min(hi, max(lo, int(s[key])))
         except (TypeError, ValueError):
@@ -458,7 +465,8 @@ def clean_live_server(text):
 
 
 # Runtime settings only multiplayer gets (kept out of qos.toml): single player stays as it was.
-MP_ONLY_CVARS = ("live_server", "mp_bots", "mp_bots_fill", "mp_bots_skill")
+MP_ONLY_CVARS = ("live_server", "mp_bots", "mp_bots_fill", "mp_bots_with", "mp_bots_against", "mp_bots_skill",
+                 "mp_bots_skill_with")
 
 
 def toml_cvars(cvars, toml):
@@ -1147,9 +1155,14 @@ def game_cvars(s, screen=None) -> dict:
     c["bloom"] = bool(s.get("bloom", True))
     c["hit_markers"] = bool(s.get("hit_markers", True))
     bots = s.get("bots", BOTS[0])
-    c["mp_bots"] = {BOTS[1]: int(s.get("bot_count", 7)), BOTS[2]: MOST_BOTS}.get(bots, 0)
+    with_you = int(s.get("bots_with", 3))
+    against = min(int(s.get("bots_against", 6)), MOST_BOTS - with_you)  # a match holds 12, and one's you
+    c["mp_bots"] = {BOTS[1]: int(s.get("bot_count", 7)), BOTS[2]: MOST_BOTS, BOTS[3]: with_you + against}.get(bots, 0)
     c["mp_bots_fill"] = bots == BOTS[2]
+    c["mp_bots_with"] = with_you if bots == BOTS[3] else -1
+    c["mp_bots_against"] = against if bots == BOTS[3] else 0
     c["mp_bots_skill"] = BOT_SKILL.get(s.get("mp_bots_skill"), 2)
+    c["mp_bots_skill_with"] = BOT_SKILL.get(s.get("mp_bots_skill_with"), -1)
     c["lod_scale"] = float(LOD_SCALE.get(s.get("detail_distance"), 1.0))
     c["sun_shadow_range"] = float(SHADOW_RANGE_SCALE.get(s.get("shadow_range"), 1.0))
     c["brightness"] = int(s.get("brightness", 100)) / 100  # the native renderer's last pass
@@ -1308,6 +1321,7 @@ _DISPLAY_CVARS = ("fullscreen", "resolution", "video_mode_width", "video_mode_he
                   "fullscreen_exclusive", "screen_ratio")
 _AIM_CVARS = ("aim_target_follow", "aim_target_stick", "aim_target_snap", "aim_kbm_target_snap")
 _INPUT_CVARS = ("pad_prompts", "mnk_mode", "mnk_mouse", "input_backend", "mouse_sensitivity", "mouse_invert") + _AIM_CVARS
+_BOT_CVARS = ("mp_bots", "mp_bots_fill", "mp_bots_with", "mp_bots_against")
 LAUNCHER_CVARS = {
     "monitor": ("monitor",),
     "gpu": ("vulkan_device",),
@@ -1318,8 +1332,11 @@ LAUNCHER_CVARS = {
     "fps": ("frame_rate",),
     "mp_fps": ("mp_frame_rate",),
     "mp_fov": ("mp_fov",),
-    "bots": ("mp_bots", "mp_bots_fill"),
+    "bots": _BOT_CVARS,
     "bot_count": ("mp_bots",),
+    "bots_with": _BOT_CVARS,
+    "bots_against": _BOT_CVARS,
+    "mp_bots_skill_with": ("mp_bots_skill_with",),
     "mp_bots_skill": ("mp_bots_skill",),
     "vsync": ("vsync",),
     "fov": ("fov",),
@@ -1378,6 +1395,7 @@ CVAR_GROUPS = [
     ("left_stick_deadzone_percentage", "right_stick_deadzone_percentage"),
     _DISPLAY_CVARS,
     _INPUT_CVARS,
+    _BOT_CVARS,
 ]
 
 
@@ -2438,15 +2456,24 @@ class SettingsView(ui.Shell):
         self._section(page, "Bots")
         self._choice(page, "bots", "Bots", BOTS, hint="Computer players in the matches you host.",
                      more="Fixed number: always as many bots as you choose. Fill the match: always 12 players, and a bot "
-                          "leaves when another player joins. They play on every map and in every mode. Not in Xbox LIVE "
-                          "matches.")
+                          "leaves when another player joins. Choose teams: so many bots on your team and so many against "
+                          "you. They play on every map and in every mode. Not in Xbox LIVE matches.")
         self._slider(self._group_when(page, "bots", lambda bots: bots == BOTS[1]), "bot_count", "Number of bots", 1,
                      MOST_BOTS, 1, "", "One more joins if the teams would be uneven.",
                      "A match holds 12 players. If it's full, a bot makes room for a player who joins.")
+        teams = self._group_when(page, "bots", lambda bots: bots == BOTS[3])
+        self._slider(teams, "bots_with", "Bots on your team", 0, MOST_BOTS - 1, 1, "", "They play on your side.",
+                     "For Team Deathmatch and capturing points. In the other modes, the game makes the teams.")
+        self._slider(teams, "bots_against", "Bots against you", 1, MOST_BOTS, 1, "", "A match holds 12 players with you.",
+                     "Fewer join if there isn't room for all of them: a match holds 12 players, and one is you.")
         self._choice(self._group_when(page, "bots", lambda bots: bots != BOTS[0]), "mp_bots_skill", "Bot difficulty", BOT_SKILLS,
                      hint="How well they aim and how fast they react.",
-                     more="Mixed gives each bot a skill of its own. The bots have the same health, weapons and "
+                     more="Mixed gives each bot a skill of its own. Adapts to you: the bots against you get better as you "
+                          "win fights and ease off as you lose them. The bots have the same health, weapons and "
                           "ammunition as you at every difficulty.")
+        self._choice(self._group_when(page, "bots", lambda bots: bots != BOTS[0]), "mp_bots_skill_with",
+                     "Your team's difficulty", BOT_SKILLS_WITH, hint="How good the bots on your team are.",
+                     more="Same: like the bots against you, or Normal when those adapt to you. Only in modes with teams.")
         self._section(page, "Network")
         # How other players are found, one of three (user, 24 Dec); only the chosen one's address is used
         # (game_cvars), the other is kept.

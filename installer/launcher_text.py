@@ -2061,16 +2061,39 @@ TEXT = {
         "Des joueurs contrôlés par l'ordinateur dans vos parties.",
         'Jugadores controlados por el ordenador en tus partidas.',
         'Giocatori controllati dal computer nelle tue partite.'),
+    'Choose teams': ('Teams festlegen', 'Choisir les équipes', 'Elegir equipos', 'Scegli le squadre'),
     'Fixed number: always as many bots as you choose. Fill the match: always 12 players, and a bot leaves when another '
-    'player joins. They play on every map and in every mode. Not in Xbox LIVE matches.': (
+    'player joins. Choose teams: so many bots on your team and so many against you. They play on every map and in every '
+    'mode. Not in Xbox LIVE matches.': (
         'Feste Anzahl: immer so viele Bots, wie du wählst. Partie auffüllen: immer 12 Spieler, und ein Bot geht, wenn ein '
-        'anderer Spieler beitritt. Sie spielen auf jeder Karte und in jedem Modus. Nicht in Xbox-LIVE-Partien.',
+        'anderer Spieler beitritt. Teams festlegen: so viele Bots in deinem Team und so viele gegen dich. Sie spielen auf '
+        'jeder Karte und in jedem Modus. Nicht in Xbox-LIVE-Partien.',
         "Nombre fixe : toujours autant de bots que choisi. Compléter la partie : toujours 12 joueurs, et un bot part quand un "
-        'autre joueur arrive. Ils jouent sur toutes les cartes et dans tous les modes. Pas dans les parties Xbox LIVE.',
+        'autre joueur arrive. Choisir les équipes : tant de bots dans votre équipe et tant contre vous. Ils jouent sur toutes '
+        'les cartes et dans tous les modes. Pas dans les parties Xbox LIVE.',
         'Número fijo: siempre tantos bots como elijas. Completar la partida: siempre 12 jugadores, y un bot se va cuando '
-        'entra otro jugador. Juegan en todos los mapas y modos. No en partidas de Xbox LIVE.',
+        'entra otro jugador. Elegir equipos: tantos bots en tu equipo y tantos contra ti. Juegan en todos los mapas y modos. '
+        'No en partidas de Xbox LIVE.',
         'Numero fisso: sempre tanti bot quanti ne scegli. Riempi la partita: sempre 12 giocatori, e un bot esce quando entra '
-        'un altro giocatore. Giocano su ogni mappa e in ogni modalità. Non nelle partite Xbox LIVE.'),
+        'un altro giocatore. Scegli le squadre: tanti bot nella tua squadra e tanti contro di te. Giocano su ogni mappa e in '
+        'ogni modalità. Non nelle partite Xbox LIVE.'),
+    'Bots on your team': ('Bots in deinem Team', 'Bots dans votre équipe', 'Bots en tu equipo', 'Bot nella tua squadra'),
+    'They play on your side.': ('Sie spielen auf deiner Seite.', 'Ils jouent de votre côté.', 'Juegan de tu lado.',
+                                'Giocano dalla tua parte.'),
+    'For Team Deathmatch and capturing points. In the other modes, the game makes the teams.': (
+        'Für Team-Deathmatch und das Einnehmen von Punkten. In den anderen Modi stellt das Spiel die Teams zusammen.',
+        "Pour le match à mort par équipe et la capture de points. Dans les autres modes, c'est le jeu qui forme les équipes.",
+        'Para el duelo por equipos y la captura de puntos. En los demás modos, el juego forma los equipos.',
+        'Per il deathmatch a squadre e la conquista dei punti. Nelle altre modalità è il gioco a formare le squadre.'),
+    'Bots against you': ('Bots gegen dich', 'Bots contre vous', 'Bots contra ti', 'Bot contro di te'),
+    'A match holds 12 players with you.': (
+        'Eine Partie fasst mit dir 12 Spieler.', 'Une partie accueille 12 joueurs, vous compris.',
+        'En una partida caben 12 jugadores contigo.', 'Una partita ospita 12 giocatori, te compreso.'),
+    "Fewer join if there isn't room for all of them: a match holds 12 players, and one is you.": (
+        'Es kommen weniger, wenn nicht für alle Platz ist: In eine Partie passen 12 Spieler, und einer davon bist du.',
+        "Il en vient moins s'il n'y a pas de place pour tous : une partie accueille 12 joueurs, et vous en êtes un.",
+        'Entran menos si no hay sitio para todos: en una partida caben 12 jugadores y uno eres tú.',
+        "Ne entrano meno se non c'è posto per tutti: una partita ospita 12 giocatori e uno sei tu."),
     'One more joins if the teams would be uneven.': (
         'Einer mehr, wenn die Teams sonst ungleich wären.',
         'Un de plus si les équipes sont inégales.',
@@ -2088,16 +2111,30 @@ TEXT = {
         'Leur précision et leur vitesse de réaction.',
         'Su puntería y su velocidad de reacción.',
         'Quanto mirano bene e quanto reagiscono in fretta.'),
-    'Mixed gives each bot a skill of its own. The bots have the same health, weapons and ammunition as you at every '
-    'difficulty.': (
-        'Gemischt gibt jedem Bot ein eigenes Können. Auf jeder Stufe haben die Bots dieselbe Gesundheit, dieselben Waffen '
-        'und dieselbe Munition wie du.',
-        'Mixte donne à chaque bot son propre niveau. Quelle que soit la difficulté, les bots ont la même santé, les mêmes '
+    'Mixed gives each bot a skill of its own. Adapts to you: the bots against you get better as you win fights and ease off '
+    'as you lose them. The bots have the same health, weapons and ammunition as you at every difficulty.': (
+        'Gemischt gibt jedem Bot ein eigenes Können. Passt sich an: Die Bots gegen dich werden besser, wenn du Kämpfe gewinnst, '
+        'und lassen nach, wenn du sie verlierst. Auf jeder Stufe haben die Bots dieselbe Gesundheit, dieselben Waffen und '
+        'dieselbe Munition wie du.',
+        "Mixte donne à chaque bot son propre niveau. S'adapte à vous : les bots adverses progressent quand vous gagnez des "
+        'combats et se calment quand vous en perdez. Quelle que soit la difficulté, les bots ont la même santé, les mêmes '
         'armes et les mêmes munitions que vous.',
-        'Mixta da a cada bot su propio nivel. En todas las dificultades, los bots tienen la misma salud, las mismas armas '
-        'y la misma munición que tú.',
-        'Mista dà a ogni bot una sua abilità. A ogni difficoltà i bot hanno la stessa salute, le stesse armi e le stesse '
-        'munizioni che hai tu.'),
+        'Mixta da a cada bot su propio nivel. Se adapta a ti: los bots rivales mejoran cuando ganas combates y aflojan cuando '
+        'los pierdes. En todas las dificultades, los bots tienen la misma salud, las mismas armas y la misma munición que tú.',
+        'Mista dà a ogni bot una sua abilità. Si adatta a te: i bot avversari migliorano quando vinci gli scontri e si calmano '
+        'quando li perdi. A ogni difficoltà i bot hanno la stessa salute, le stesse armi e le stesse munizioni che hai tu.'),
+    'Adapts to you': ('Passt sich an', "S'adapte à vous", 'Se adapta a ti', 'Si adatta a te'),
+    'Same': ('Gleich', 'Identique', 'Igual', 'Uguale'),
+    "Your team's difficulty": ('Schwierigkeit deines Teams', 'Difficulté de votre équipe', 'Dificultad de tu equipo',
+                               'Difficoltà della tua squadra'),
+    'How good the bots on your team are.': (
+        'Wie gut die Bots in deinem Team sind.', 'Le niveau des bots de votre équipe.',
+        'El nivel de los bots de tu equipo.', 'Il livello dei bot della tua squadra.'),
+    'Same: like the bots against you, or Normal when those adapt to you. Only in modes with teams.': (
+        'Gleich: wie die Bots gegen dich, oder Normal, wenn die sich dir anpassen. Nur in Modi mit Teams.',
+        "Identique : comme les bots adverses, ou Normal quand ceux-ci s'adaptent à vous. Seulement dans les modes en équipe.",
+        'Igual: como los bots rivales, o Normal cuando estos se adaptan a ti. Solo en los modos por equipos.',
+        'Uguale: come i bot avversari, o Normale quando questi si adattano a te. Solo nelle modalità a squadre.'),
     'Easy': ('Leicht', 'Facile', 'Fácil', 'Facile'),
     'Hard': ('Schwer', 'Difficile', 'Difícil', 'Difficile'),
     'Mixed': ('Gemischt', 'Mixte', 'Mixta', 'Mista'),
