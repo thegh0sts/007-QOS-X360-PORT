@@ -1904,6 +1904,12 @@ copy of the own47 build, weren't rebuilt).
 
 ## Resume here
 
+- **The Italian disc's multiplayer didn't install from a local launcher build (25 Dec): "0x821005C8 from 0x82120CFC - target not
+  in any function".** Not the edition's map: codegen writes generated/rexglue.cmake (and mp/'s) anew when the game is built in
+  this folder, with the original manifest in it, and the local launcher build packed that. Releases are built from the committed
+  file, so they weren't affected. Now cmake/edition.cmake puts it right at each configure (qos_keep_manifest), and
+  build_installer packs the committed file if it finds a rewritten one. Tried here on the rewritten file (configure only); the
+  Italian install with it wasn't described by the user.
 - **Bots, third set (25 Dec, night): the game's cover, mines, the lobby, sides in Bond Evasion.** All in bots.cpp's header.
   - Cover: against the wall that hides them, the game's own way (Shelter). Button 0x80000 enters; it does NOT leave, as the game
     sets cover_stick_exit 1: pulling away from the wall does, or button 0x400000 (log 077: they stayed in it until they died).

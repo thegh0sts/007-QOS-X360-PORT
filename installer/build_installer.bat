@@ -45,6 +45,9 @@ mkdir payload\project\mp\src payload\project\mp\generated
 for %%F in (qosmp_manifest.toml mp_functions.toml mp_functions_scan.toml CMakeLists.txt CMakePresets.json) do copy /y "..\mp\%%F" payload\project\mp\ >nul || goto :missing
 copy /y ..\mp\src\*.* payload\project\mp\src\ >nul || goto :missing
 copy /y ..\mp\generated\rexglue.cmake payload\project\mp\generated\ >nul || goto :missing
+rem Codegen writes these two anew when the game is built in this folder, without the line of ours that has it take another
+rem edition's manifest: the Italian disc's multiplayer didn't build then (25 Dec). The committed ones instead.
+for %%F in (generated/rexglue.cmake mp/generated/rexglue.cmake) do call :committed %%F || goto :fail
 mkdir payload\licenses
 copy /y ..\licenses\*.txt payload\licenses\ >nul || goto :missing
 
@@ -89,4 +92,14 @@ echo A project file is missing. Run this from the installer folder inside the pr
 exit /b 1
 :fail
 echo Build failed, see the messages above.
+exit /b 1
+
+:committed
+set "PACKED=payload\project\%~1"
+set "PACKED=%PACKED:/=\%"
+findstr /c:"QOS_CODEGEN_MANIFEST" "%PACKED%" >nul && exit /b 0
+echo %~1 was written anew by codegen: packing the committed one.
+git -C .. show "HEAD:%~1" > "%PACKED%"
+findstr /c:"QOS_CODEGEN_MANIFEST" "%PACKED%" >nul && exit /b 0
+echo Couldn't get it from git. Run: git restore %~1
 exit /b 1

@@ -261,6 +261,24 @@ function(qos_edition_setup program manifest_name)
     set(QOS_CODEGEN_MANIFEST "${gen}/${manifest_name}" PARENT_SCOPE)
 endfunction()
 
+# Has generated/rexglue.cmake run codegen on the edition's manifest. The committed file does, but codegen writes the file
+# anew at times, with the original edition's manifest in it: another edition's build then fails (the Italian disc's
+# multiplayer, 25 Dec: "target not in any function"). Call it right before including the file.
+function(qos_keep_manifest file)
+    file(READ "${file}" text)
+    string(FIND "${text}" [[codegen ${QOS_CODEGEN_MANIFEST}]] at)
+    if(NOT at EQUAL -1)
+        return()
+    endif()
+    string(REGEX REPLACE [[codegen [$][{]CMAKE_CURRENT_SOURCE_DIR[}]/[A-Za-z0-9_]+[.]toml]]
+        [[codegen ${QOS_CODEGEN_MANIFEST}]] fixed "${text}")
+    if(fixed STREQUAL text)
+        message(FATAL_ERROR "${file} doesn't run codegen the way it used to: qos_keep_manifest needs a look.")
+    endif()
+    file(WRITE "${file}" "${fixed}")
+    message(STATUS "Codegen had written ${file} anew: it's on this edition's manifest again")
+endfunction()
+
 # Replaces the sources in <list> (ours, not thirdparty/) with the edition's copies in <build>/edition/<path in the
 # repository>, and writes copies of the headers beside them (qos_edition_include_dirs puts them first).
 function(qos_edition_sources list_var)

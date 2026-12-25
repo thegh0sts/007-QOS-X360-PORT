@@ -45,6 +45,14 @@ for f in qosmp_manifest.toml mp_functions.toml mp_functions_scan.toml CMakeLists
 done
 cp ../mp/src/* payload/project/mp/src/
 cp ../mp/generated/rexglue.cmake payload/project/mp/generated/
+# Codegen writes these two anew when the game is built in this folder, without the line of ours that has it take another
+# edition's manifest: the committed ones then (see build_installer.bat).
+for f in generated/rexglue.cmake mp/generated/rexglue.cmake; do
+  grep -q QOS_CODEGEN_MANIFEST "payload/project/$f" && continue
+  echo "$f was written anew by codegen: packing the committed one."
+  git -C .. show "HEAD:$f" > "payload/project/$f"
+  grep -q QOS_CODEGEN_MANIFEST "payload/project/$f" || { echo "Couldn't get it from git. Run: git restore $f"; exit 1; }
+done
 mkdir -p payload/licenses
 cp ../licenses/*.txt payload/licenses/
 

@@ -13,6 +13,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 include(${CMAKE_CURRENT_SOURCE_DIR}/../cmake/edition.cmake)
 qos_edition_setup(mp qosmp_manifest.toml)
 
+qos_keep_manifest("${CMAKE_CURRENT_SOURCE_DIR}/generated/rexglue.cmake")
 include(generated/rexglue.cmake)
 
 set(QOS_SP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/..)
