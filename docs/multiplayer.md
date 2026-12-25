@@ -37,13 +37,17 @@ All players' PCs must be on the same network (the same router, or the same virtu
 
 ## Bots
 
-To play without other people, or to fill a match, set **Number of bots** (up to 11) and **Bot difficulty** on the launcher's
-**Multiplayer** tab, then host a match with **Create Game** and **Start Match**. They play on every map and in every mode.
+To play without other people, or to fill a match, choose under **Bots** on the launcher's **Multiplayer** tab, then host a
+match with **Create Game** and **Start Match**. They play on every map and in every mode, as well as **Bot difficulty** says.
 
-- One bot leaves for each other player who joins, and comes back when they go. Only the host's settings count.
+- **Fixed number**: always as many bots as you choose, up to 11. In team modes one more joins if the sides would be uneven.
+- **Fill the match**: always 12 players. With 3 people there are 9 bots; one leaves when another person joins, and comes back
+  when they go.
+- Only the host's settings count. If a match is full, a bot makes room for whoever joins.
+- They join once the match has started, so they aren't in the lobby.
 - There are no bots in Xbox LIVE matches.
 
-> Bots are new. They've been played with in Classic and Team Deathmatch; the other modes have had less testing, so please report anything odd.
+> Bots are new. They've been played with in Classic, Team Deathmatch and the capture point mode; the other modes have had less testing, so please report anything odd.
 
 ## Playing over the internet
 

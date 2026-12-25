@@ -204,10 +204,12 @@ OLD_PAD_PROMPTS = {"Keyboard only": "Keyboard and mouse", "Xbox only": "Xbox con
 
 # How multiplayer finds other players (user, 24 Dec: one of these, both could be filled in before).
 CONNECTIONS = ["Local network", "Host addresses", "Xbox LIVE server"]
-# Bots in the multiplayer matches you host (mp/src/bots.cpp), and how good they are: --mp_bots_skill's numbers.
+# Bots in the multiplayer matches you host (mp/src/bots.cpp; user, 25 Dec): a number of them, or as many as fill the match
+# (12 less the people there). And how good they are: --mp_bots_skill's numbers.
+BOTS = ["Off", "Fixed number", "Fill the match"]
+MOST_BOTS = 11  # a match holds 12
 BOT_SKILLS = ["Easy", "Normal", "Hard", "Mixed"]
 BOT_SKILL = {"Mixed": 0, "Easy": 1, "Normal": 2, "Hard": 3}
-MOST_BOTS = 11  # a match holds 12
 DEFAULTS = {
     "display_mode": "Borderless",
     "screen_ratio": RATIOS[0],
@@ -257,7 +259,8 @@ DEFAULTS = {
     # characters at most) and its XUID, made once per install (load_settings): every player in a game needs their own.
     "gamertag": "Player",
     "xuid": "",
-    "mp_bots": 0,
+    "bots": BOTS[0],
+    "bot_count": 7,
     "mp_bots_skill": BOT_SKILLS[1],
     # A folder with the game's DLC (STFS packages, e.g. the map pack): multiplayer installs what's new in it at its
     # start (mp/src/dlc_folder.cpp, --dlc_folder). Empty: none.
@@ -397,7 +400,7 @@ def load_settings():
                         ("texture_filtering", TEXTURE_FILTERING), ("fps", FPS), ("fps_counter", FPS_COUNTER),
                         ("popup_position", POPUP_POSITIONS),
                         ("input_device", INPUT_DEVICES), ("render_threads", RENDER_THREADS), ("mp_fps", FPS),
-                        ("slow_motion", SLOW_MOTION), ("mp_bots_skill", BOT_SKILLS),
+                        ("slow_motion", SLOW_MOTION), ("mp_bots_skill", BOT_SKILLS), ("bots", BOTS),
                         ("audio_buffer", AUDIO_BUFFER), ("speakers", SPEAKERS), ("display_mode", DISPLAY_MODES)):
         if s.get(key) not in values:
             s[key] = DEFAULTS[key]
@@ -407,7 +410,7 @@ def load_settings():
     if not isinstance(stored, dict) or "mp_fov" not in stored:  # 0.3.0: multiplayer's own, from the shared one
         s["mp_fov"] = s.get("fov", 65)
     for key, lo, hi in (("brightness", 50, 200), ("overlay_opacity", 50, 100), ("deadzone", 0, 40), ("fov", 65, 110), ("mp_fov", 65, 110),
-                        ("mp_bots", 0, MOST_BOTS), ("monitor", 0, 16), ("gyro_sensitivity", 50, 300)):
+                        ("bot_count", 1, MOST_BOTS), ("monitor", 0, 16), ("gyro_sensitivity", 50, 300)):
         try:
             s[key] = min(hi, max(lo, int(s[key])))
         except (TypeError, ValueError):
@@ -455,7 +458,7 @@ def clean_live_server(text):
 
 
 # Runtime settings only multiplayer gets (kept out of qos.toml): single player stays as it was.
-MP_ONLY_CVARS = ("live_server", "mp_bots", "mp_bots_skill")
+MP_ONLY_CVARS = ("live_server", "mp_bots", "mp_bots_fill", "mp_bots_skill")
 
 
 def toml_cvars(cvars, toml):
@@ -1143,7 +1146,9 @@ def game_cvars(s, screen=None) -> dict:
     c["damage_blur"] = bool(s.get("damage_blur", True))
     c["bloom"] = bool(s.get("bloom", True))
     c["hit_markers"] = bool(s.get("hit_markers", True))
-    c["mp_bots"] = int(s.get("mp_bots", 0))  # mp/src/bots.cpp
+    bots = s.get("bots", BOTS[0])
+    c["mp_bots"] = {BOTS[1]: int(s.get("bot_count", 7)), BOTS[2]: MOST_BOTS}.get(bots, 0)
+    c["mp_bots_fill"] = bots == BOTS[2]
     c["mp_bots_skill"] = BOT_SKILL.get(s.get("mp_bots_skill"), 2)
     c["lod_scale"] = float(LOD_SCALE.get(s.get("detail_distance"), 1.0))
     c["sun_shadow_range"] = float(SHADOW_RANGE_SCALE.get(s.get("shadow_range"), 1.0))
@@ -1313,7 +1318,8 @@ LAUNCHER_CVARS = {
     "fps": ("frame_rate",),
     "mp_fps": ("mp_frame_rate",),
     "mp_fov": ("mp_fov",),
-    "mp_bots": ("mp_bots",),
+    "bots": ("mp_bots", "mp_bots_fill"),
+    "bot_count": ("mp_bots",),
     "mp_bots_skill": ("mp_bots_skill",),
     "vsync": ("vsync",),
     "fov": ("fov",),
@@ -2111,10 +2117,10 @@ class SettingsView(ui.Shell):
         self._put(row, ui.Selector(row.ctl, [tr("Off"), tr("On")], lambda: int(bool(v.get()) != invert),
                                    lambda i: v.set(bool(i) != invert), v))
 
-    def _slider(self, group, key, name, lo, hi, step, unit, hint=None, more=None, off=False):
+    def _slider(self, group, key, name, lo, hi, step, unit, hint=None, more=None):
         v = self.vars[key] = tk.IntVar(value=int(self.s[key]))
         row = self._row(group, name, hint, more, key)
-        self._put(row, ui.Slider(row.ctl, v, lo, hi, step, unit, zero=tr("Off") if off else None))
+        self._put(row, ui.Slider(row.ctl, v, lo, hi, step, unit))
 
     def _entry(self, group, key, name, placeholder, hint=None, more=None):
         v = self.vars[key] = tk.StringVar(value=self.s.get(key, ""))
@@ -2430,10 +2436,14 @@ class SettingsView(ui.Shell):
         row = self._row(page, "XUID", "Your profile's ID, made for this install. The game tells players apart by it.")
         tk.Label(row.ctl, text=self.s.get("xuid", ""), font=("Consolas", -ui.px(14)), fg=ui.FG, bg=ui.BG).pack()
         self._section(page, "Bots")
-        self._slider(page, "mp_bots", "Number of bots", 0, MOST_BOTS, 1, "", "Computer players to fill your matches.",
-                     "They join matches you host, on every map and in every mode. One leaves when another player "
-                     "joins and comes back when they go. Not in Xbox LIVE matches.", off=True)
-        self._choice(self._group_when(page, "mp_bots", lambda n: n > 0), "mp_bots_skill", "Bot difficulty", BOT_SKILLS,
+        self._choice(page, "bots", "Bots", BOTS, hint="Computer players in the matches you host.",
+                     more="Fixed number: always as many bots as you choose. Fill the match: always 12 players, and a bot "
+                          "leaves when another player joins. They play on every map and in every mode. Not in Xbox LIVE "
+                          "matches.")
+        self._slider(self._group_when(page, "bots", lambda bots: bots == BOTS[1]), "bot_count", "Number of bots", 1,
+                     MOST_BOTS, 1, "", "One more joins if the teams would be uneven.",
+                     "A match holds 12 players. If it's full, a bot makes room for a player who joins.")
+        self._choice(self._group_when(page, "bots", lambda bots: bots != BOTS[0]), "mp_bots_skill", "Bot difficulty", BOT_SKILLS,
                      hint="How well they aim and how fast they react.",
                      more="Mixed gives each bot a skill of its own. The bots have the same health, weapons and "
                           "ammunition as you at every difficulty.")

@@ -2053,22 +2053,34 @@ TEXT = {
     'Bilinear': ('Bilinear', 'Bilinéaire', 'Bilineal', 'Bilineare'),
     'Max': ('Max', 'Max', 'Máx.', 'Max'),
     'Bots': ('Bots', 'Bots', 'Bots', 'Bot'),
+    'Fixed number': ('Feste Anzahl', 'Nombre fixe', 'Número fijo', 'Numero fisso'),
+    'Fill the match': ('Partie auffüllen', 'Compléter la partie', 'Completar la partida', 'Riempi la partita'),
     'Number of bots': ('Anzahl der Bots', 'Nombre de bots', 'Número de bots', 'Numero di bot'),
-    'Computer players to fill your matches.': (
-        'Computerspieler, die deine Partien auffüllen.',
-        "Des joueurs contrôlés par l'ordinateur pour compléter vos parties.",
-        'Jugadores controlados por el ordenador para completar tus partidas.',
-        'Giocatori controllati dal computer per riempire le tue partite.'),
-    'They join matches you host, on every map and in every mode. One leaves when another player joins and comes back when '
-    'they go. Not in Xbox LIVE matches.': (
-        'Sie treten Partien bei, die du hostest, auf jeder Karte und in jedem Modus. Einer geht, wenn ein anderer Spieler '
-        'beitritt, und kommt zurück, wenn dieser geht. Nicht in Xbox-LIVE-Partien.',
-        "Ils rejoignent les parties que vous hébergez, sur toutes les cartes et dans tous les modes. L'un d'eux part quand "
-        "un autre joueur arrive et revient quand ce joueur s'en va. Pas dans les parties Xbox LIVE.",
-        'Se unen a las partidas que alojes, en todos los mapas y modos. Uno se va cuando entra otro jugador y vuelve '
-        'cuando este se marcha. No en partidas de Xbox LIVE.',
-        'Entrano nelle partite che ospiti, su ogni mappa e in ogni modalità. Uno esce quando entra un altro giocatore e '
-        'torna quando questo se ne va. Non nelle partite Xbox LIVE.'),
+    'Computer players in the matches you host.': (
+        'Computerspieler in den Partien, die du hostest.',
+        "Des joueurs contrôlés par l'ordinateur dans vos parties.",
+        'Jugadores controlados por el ordenador en tus partidas.',
+        'Giocatori controllati dal computer nelle tue partite.'),
+    'Fixed number: always as many bots as you choose. Fill the match: always 12 players, and a bot leaves when another '
+    'player joins. They play on every map and in every mode. Not in Xbox LIVE matches.': (
+        'Feste Anzahl: immer so viele Bots, wie du wählst. Partie auffüllen: immer 12 Spieler, und ein Bot geht, wenn ein '
+        'anderer Spieler beitritt. Sie spielen auf jeder Karte und in jedem Modus. Nicht in Xbox-LIVE-Partien.',
+        "Nombre fixe : toujours autant de bots que choisi. Compléter la partie : toujours 12 joueurs, et un bot part quand un "
+        'autre joueur arrive. Ils jouent sur toutes les cartes et dans tous les modes. Pas dans les parties Xbox LIVE.',
+        'Número fijo: siempre tantos bots como elijas. Completar la partida: siempre 12 jugadores, y un bot se va cuando '
+        'entra otro jugador. Juegan en todos los mapas y modos. No en partidas de Xbox LIVE.',
+        'Numero fisso: sempre tanti bot quanti ne scegli. Riempi la partita: sempre 12 giocatori, e un bot esce quando entra '
+        'un altro giocatore. Giocano su ogni mappa e in ogni modalità. Non nelle partite Xbox LIVE.'),
+    'One more joins if the teams would be uneven.': (
+        'Einer mehr, wenn die Teams sonst ungleich wären.',
+        'Un de plus si les équipes sont inégales.',
+        'Uno más si los equipos quedan desiguales.',
+        'Uno in più se le squadre sono dispari.'),
+    "A match holds 12 players. If it's full, a bot makes room for a player who joins.": (
+        'In eine Partie passen 12 Spieler. Ist sie voll, macht ein Bot Platz, wenn ein Spieler beitritt.',
+        "Une partie accueille 12 joueurs. Si elle est pleine, un bot laisse sa place au joueur qui arrive.",
+        'En una partida caben 12 jugadores. Si está llena, un bot deja sitio al jugador que entra.',
+        'Una partita ospita 12 giocatori. Se è piena, un bot fa posto a chi entra.'),
     'Bot difficulty': ('Schwierigkeit der Bots', 'Difficulté des bots', 'Dificultad de los bots',
                        'Difficoltà dei bot'),
     'How well they aim and how fast they react.': (

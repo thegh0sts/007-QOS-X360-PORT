@@ -1905,15 +1905,21 @@ copy of the own47 build, weren't rebuilt).
 ## Resume here
 
 - **Multiplayer bots (25 Dec, asked for by a player for offline play): `--mp_bots=N`, mp/src/bots.cpp (its header has the
-  addresses and how each part works).** Launcher: Multiplayer page, Bots, off by default. Seen working by the user on the
-  US disc with 8 bots: Classic (script "os") on Barge and Miami, team deathmatch on Barge: names, kits, even teams, finding
-  their way, fighting, weapons, grenades, cover, helping, going round by the side ("yes" to spread out, from different
-  directions and lively, 25 Dec 13:03), the user's flash blinding a bot (log 056), no bot stuck in 3 minutes there.
-  jump_height is 64 in Classic and 39 elsewhere: read from the game, less 5. **Not run in the game yet:** the modes with
-  objectives (capture points, Bond Escape, Bond Versus, Golden Gun), a bot leaving as a person joins, 11 bots, the
-  launcher's settings, the Italian disc, ten of the maps. Those passed offline: the bot code was run on the collision read
-  out of all 12 maps' files, without the maps' static models, doors and glass; it says nothing about balance. Bots are left
-  out of Xbox LIVE matches. Next: personalities and weapons to match, jobs in capture points, bots per side.
+  addresses and how each part works).** Launcher: Multiplayer page, Bots: Off (default), Fixed number, or Fill the match
+  (`--mp_bots=11 --mp_bots_fill=true`: 12 less the people there). Team modes get one more bot if the sides would be uneven,
+  and a bot changes sides when it dies if they're two apart.
+  Seen working by the user on the US disc: Classic (script "os") on Barge and Miami; team deathmatch on Barge, with 11 bots
+  6 against 6 at 60 FPS; the capture point mode (koth) on Barge: the bots took the zone 5 times in 90 s (log 059). Names,
+  kits, types to tell apart (soldier, rusher, flanker, sniper, camper), grenades, cover, helping, flanking, the user's flash
+  blinding a bot. jump_height is 64 in Classic and 39 elsewhere: read from the game, less 5.
+  **Bunching up in team deathmatch** (user, 25 Dec, twice): after the second round of changes the log says "bunched up" 21%
+  of the time (two or more of its side within 300) at 6 against 6 on Barge, where the simulation says 3%. The game has
+  teams respawn together; not heard back from the user on that build yet.
+  **Not run in the game yet:** Bond Escape, Bond Versus, Golden Gun, a bot leaving as a person joins (and whether a full
+  match shows in System Link's list), the launcher's settings, the Italian disc, ten of the maps. Those passed offline: the
+  bot code was run on the collision read out of all 12 maps' files, without the maps' static models, doors and glass; it
+  says nothing about balance. Bots are left out of Xbox LIVE matches. Test at --mp_frame_rate=60: the dev build starts at
+  30, where bots think only 10 times a second (their aim is the same at both).
 - **Multiplayer at 21:9 (24 Dec), the main feature of 0.6.0: built, tested by the user on the US disc at 3440x1440.**
   mp/src/widescreen.cpp, single player's at default_mp.xex's addresses (its header lists the pairs; the functions are the
   same code). Italian addresses in editions/it/mp.map. The launcher only needed new texts: the ratio already went into
