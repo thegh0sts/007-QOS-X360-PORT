@@ -1904,6 +1904,13 @@ copy of the own47 build, weren't rebuilt).
 
 ## Resume here
 
+- **Cheat "Auto takedowns" (26 Dec, user):** `--cheat_auto_takedowns`, launcher Cheats tab (five languages), single player. The
+  player starts a takedown, its button is pressed for him 120 ms after it's asked for. src/cheats.cpp (top) has how takedowns
+  run: steps (sub_823866D0 begins, sub_82387398 runs; +0x4C the input, +0x44 what it came to) and the prompt
+  (sub_8217D5F0). Works (user, log 375: six takedowns, all passed). In four of them the prompt itself was left as missed
+  (state 3), since the step ended before the client pressed it: now set too (log 376:
+  five takedowns, all passed, no prompt left as missed). Boss fights use the same prompts
+  and should pass as well (not tried; the user only asked for takedowns). The Italian disc: addresses mapped, not run.
 - **Release 0.6.0 prepared (25 Dec, user: "release as 0.6.0"):** QOS_RELEASE, launcher VERSION and GAME_VERSION 0.6.0 (installs
   rebuild), the same SDK bundle qos33, notes docs/releases/0.6.0.md: bots, multiplayer at 21:9, achievements in System Link,
   the pop-ups. Tag v0.6.0 on the release commit by its ID, wait for launcher.yml and linux.yml, check the draft, publish.

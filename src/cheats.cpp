@@ -20,6 +20,21 @@
 // Pad: XInputGetState (menu_quit.cpp's hook) passes user 0's state through OnPad, which takes the hotkey buttons away
 // from the game while they're used. Keys: rex::input::mnk::KeyDown (SDK patch 0033), keyboard and mouse mode only.
 //
+// Auto takedowns (user, 26 Dec): the button prompts of takedowns and boss fights are pressed by themselves. Both kinds are
+// begun by sub_823866D0 and shown and judged by CG_UpdateInteractions (sub_8217D5F0, r3 cg, every client frame), in cg's:
+//   +0x3486C state: 0 none, 1 waiting for the press, 2 passed, 3 missed (another button, or too late)
+//   +0x34878 a button is still down from before: presses don't count until all are up
+//   +0x3487C presses still wanted; +0x34880 1 for a button to press over and over (judged when the time's up)
+//   +0x34884 / +0x34888 when it began / ends, in cg.time (+0x355EC), ms
+// While one waits, the player's own buttons are held off (so none can miss), and shortly after it began nothing more is
+// wanted: the game passes it as it would a press in time. (The game has qk_always_succeed too, "All QKs and Boss Fights
+// will succeed regardless of button press": it lets the time run out and then turns the miss into a pass.)
+// The takedown itself is a chain of steps (sub_823866D0 begins one, sub_82387398 runs it every server frame, r4 the step):
+//   +0x4C its input (none for a step without a button), whose +8 is 1 passed, 2 missed, 4 / 8 other ways to fail
+//   +0x44 what the step came to: 2 SuccessDest, 4 FailureDest, 8 AltFailureDest, 0x10 TimeoutFailureDest
+// The input is marked passed too, so it doesn't hang on the picture. An ordinary takedown is a step without a button, one
+// with (countdown 1) and the end. The wait is real time: a first version waited in cg.time and never pressed (log 374).
+//
 // Achievements: the game's own award function (sub_82305E30, which already skips everything while mis_cheat is set,
 // the game's level-unlock cheat) returns at once while any cheat is on, so achievements can't be earned with them.
 
@@ -28,6 +43,7 @@
 #include <cstdint>
 
 #include <atomic>
+#include <chrono>
 #include <cstring>
 
 #include <rex/cvar.h>
@@ -38,11 +54,15 @@ REXCVAR_DEFINE_BOOL(cheat_no_death, false, "Cheats", "Bond takes damage but can'
 REXCVAR_DEFINE_BOOL(cheat_god_mode, false, "Cheats", "God mode: Bond takes no damage");
 REXCVAR_DEFINE_BOOL(cheat_infinite_ammo, false, "Cheats", "Infinite ammo (player_sustainAmmo)");
 REXCVAR_DEFINE_BOOL(cheat_notarget, false, "Cheats", "Enemies ignore Bond (notarget)");
+REXCVAR_DEFINE_BOOL(cheat_auto_takedowns, false, "Cheats",
+                    "The button prompts of takedowns and boss fights are pressed by themselves");
 REXCVAR_DEFINE_BOOL(cheat_noclip, false, "Cheats", "No-clip hotkey: F5 or both sticks clicked turn it on and off");
 REXCVAR_DEFINE_BOOL(cheat_slow_motion, false, "Cheats", "Slow motion hotkey: F6 or D-pad right turn it on and off");
 REXCVAR_DEFINE_DOUBLE(cheat_slow_motion_speed, 0.5, "Cheats", "Game speed while slow motion is on (0.1-1)");
 
 REX_EXTERN(__imp__sub_82305E30);  // the game's achievement award (r3 achievement)
+REX_EXTERN(__imp__sub_8217D5F0);  // CG_UpdateInteractions (r3 cg)
+REX_EXTERN(__imp__sub_82387398);  // a takedown's step: run (r3 where the next one goes, r4 step, f1 time)
 REX_EXTERN(sub_822EBA78);  // va(format, ...)
 REX_EXTERN(sub_822C1F50);  // SV_GameSendServerCommand(client, text) (letterbox.cpp's hook)
 
@@ -115,7 +135,7 @@ void HoldFlag(uint8_t* player, bool in_level, uint32_t bit, bool on, bool& ours,
 
 bool Active() {
   return REXCVAR_GET(cheat_no_death) || REXCVAR_GET(cheat_god_mode) || REXCVAR_GET(cheat_infinite_ammo) ||
-         REXCVAR_GET(cheat_notarget) || REXCVAR_GET(cheat_noclip) || REXCVAR_GET(cheat_slow_motion);
+         REXCVAR_GET(cheat_notarget) || REXCVAR_GET(cheat_auto_takedowns) || REXCVAR_GET(cheat_noclip) || REXCVAR_GET(cheat_slow_motion);
 }
 
 namespace {
@@ -140,6 +160,71 @@ void Print(PPCContext& ctx, uint8_t* base, uint32_t text) {
   ctx = saved;
 }
 }  // namespace
+
+int64_t NowMs() {
+  return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch())
+      .count();
+}
+constexpr int64_t kPressAfter = 120;  // ms: so that the prompt is seen, as with a quick player
+
+// Before the game judges the prompt that's up, if any (see the top).
+void PressPrompt(uint8_t* cg) {
+  constexpr uint32_t kState = 0x3486C, kHeld = 0x34878, kWanted = 0x3487C, kOver = 0x34880, kBegan = 0x34884,
+                     kEnds = 0x34888;
+  static uint32_t prompt = 0;  // when the one that's up began, in cg.time
+  static int64_t seen = 0;
+  static bool pressed = false;
+  if (LoadBE32(cg + kState) != 1) return;
+  const uint32_t began = LoadBE32(cg + kBegan);
+  if (began != prompt || !seen) {
+    prompt = began;
+    seen = NowMs();
+    pressed = false;
+  }
+  cg[kHeld] = 1;
+  if (NowMs() - seen < kPressAfter) return;
+  StoreBE32(cg + kWanted, 0);
+  if (pressed) return;
+  pressed = true;
+  REXLOG_INFO("cheats: takedown prompt pressed ({} ms to press it{})", LoadBE32(cg + kEnds) - began,
+              cg[kOver] ? ", over and over" : "");
+}
+
+// The takedown's step that runs (see the top).
+uint32_t g_step = 0;
+int64_t g_step_since = 0;
+bool g_step_passed = false;
+
+// takedown_keys.cpp: a step has begun.
+void OnTakedownStep(uint8_t* base, uint32_t step) {
+  if (!REXCVAR_GET(cheat_auto_takedowns)) return;
+  g_step = step;
+  g_step_since = NowMs();
+  g_step_passed = false;
+  const uint32_t input = LoadBE32(base + step + 0x4C);
+  REXLOG_INFO("cheats: takedown step: input {} ({:#x}), countdown {}, button {}, prompt {}", input ? "yes" : "no",
+              input ? LoadBE32(base + input + 8) : 0, int32_t(LoadBE32(base + step + 0x150)),
+              int32_t(LoadBE32(base + step + 0x154)), LoadBE32(base + 0x82770180 + 0x3486C));
+}
+
+void PassStep(uint8_t* base, uint32_t step) {
+  const uint32_t input = LoadBE32(base + step + 0x4C);
+  if (!input || step != g_step || NowMs() - g_step_since < kPressAfter) return;
+  const uint32_t flags = LoadBE32(base + input + 8);
+  if (flags & 1) return;
+  StoreBE32(base + input + 8, flags | 1);
+  // The step may end before the client's next look at the prompt, which would then be shown as missed.
+  uint8_t* const cg = base + 0x82770180;
+  if (LoadBE32(cg + 0x3486C) == 1) StoreBE32(cg + 0x3487C, 0);
+  if (!g_step_passed) REXLOG_INFO("cheats: takedown step passed (was {:#x})", flags);
+  g_step_passed = true;
+}
+
+void StepEnded(uint8_t* base, uint32_t step, uint32_t before) {
+  const uint32_t now = LoadBE32(base + step + 0x44);
+  if ((now & 0x1E) != (before & 0x1E))
+    REXLOG_INFO("cheats: takedown step came to {:#x} after {} ms", now & 0x1E, NowMs() - g_step_since);
+}
 
 // From XInputGetState for user 0 (all pads share user 0), after the game's state is filled in: the hotkey buttons
 // toggle their cheat and are taken away from the game while they're used.
@@ -241,6 +326,22 @@ void OnFrame(PPCContext& ctx, uint8_t* base) {
 }
 
 }  // namespace qos::cheats
+
+extern "C" REX_FUNC(sub_8217D5F0) {
+  if (REXCVAR_GET(cheat_auto_takedowns)) qos::cheats::PressPrompt(base + ctx.r3.u32);
+  __imp__sub_8217D5F0(ctx, base);
+}
+
+extern "C" REX_FUNC(sub_82387398) {
+  if (!REXCVAR_GET(cheat_auto_takedowns)) {
+    __imp__sub_82387398(ctx, base);
+    return;
+  }
+  const uint32_t step = ctx.r4.u32, before = qos::cheats::LoadBE32(base + step + 0x44);
+  qos::cheats::PassStep(base, step);
+  __imp__sub_82387398(ctx, base);
+  qos::cheats::StepEnded(base, step, before);
+}
 
 extern "C" REX_FUNC(sub_82305E30) {
   if (qos::cheats::Active()) {

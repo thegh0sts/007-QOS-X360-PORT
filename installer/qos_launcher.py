@@ -302,6 +302,7 @@ DEFAULTS = {
     "cheat_god_mode": False,
     "cheat_infinite_ammo": False,
     "cheat_notarget": False,
+    "cheat_auto_takedowns": False,
     # Hotkey cheats (src/cheats.cpp): the switch makes the hotkey work, the hotkey turns it on and off in game.
     "cheat_noclip": False,
     "slow_motion": "Off",
@@ -1002,7 +1003,8 @@ def game_args(s, screen=None):
     here so they hold only for a launcher start (the game started on its own has none), and the DLC settings because
     the two programs pass them on to each other (src/title_switch.h copies the command line)."""
     args = ["--gpu_plugin", "native"]
-    for cheat in ("cheat_no_death", "cheat_god_mode", "cheat_infinite_ammo", "cheat_notarget", "cheat_noclip"):
+    for cheat in ("cheat_no_death", "cheat_god_mode", "cheat_infinite_ammo", "cheat_notarget",
+                  "cheat_auto_takedowns", "cheat_noclip"):
         if s.get(cheat):
             args.append(f"--{cheat}=true")
     speed = SLOW_MOTION_SPEED.get(s.get("slow_motion"))
@@ -2414,6 +2416,9 @@ class SettingsView(ui.Shell):
                      "Firing never uses up ammo, so there's no need to pick any up.")
         self._toggle(page, "cheat_notarget", "Enemies ignore you", "They don't see or attack Bond.",
                      "Enemies don't see or attack Bond. Scripted moments can still make them react.")
+        self._toggle(page, "cheat_auto_takedowns", "Auto takedowns", "Takedown buttons are pressed for you.",
+                     "You start a takedown as usual, and the buttons it then asks for are pressed for you. Boss fights "
+                     "work the same way.")
         self._section(page, "Hotkeys")
         self._toggle(page, "cheat_noclip", "No-clip", "F5, or both sticks together.",
                      "Fly anywhere, through walls and floors. On makes the hotkey work in the game; the hotkey turns it "

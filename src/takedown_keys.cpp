@@ -62,8 +62,14 @@ void OnFrame() {
 
 }  // namespace qos::takedown_keys
 
+namespace qos::cheats {
+void OnTakedownStep(uint8_t* base, uint32_t step);  // cheats.cpp
+}
+
 extern "C" REX_FUNC(sub_823866D0) {
+  const uint32_t step = ctx.r3.u32;
   __imp__sub_823866D0(ctx, base);
+  qos::cheats::OnTakedownStep(base, step);
   if (REXCVAR_GET(takedown_wasd)) Set(true);
 }
 
