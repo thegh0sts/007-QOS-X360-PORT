@@ -52,7 +52,7 @@ match with **Create Game** and **Start Match**. They play on every map and in ev
 - They join once the match has started, so they aren't in the lobby.
 - There are no bots in Xbox LIVE matches.
 
-> Bots are new. They've been played with in Classic, Team Deathmatch and the capture point mode; the other modes have had less testing, so please report anything odd.
+> Bots are new. They've been played with in every mode, but not on every map yet, so please report anything odd.
 
 ## Playing over the internet
 

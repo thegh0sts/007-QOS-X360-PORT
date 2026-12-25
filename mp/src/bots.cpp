@@ -75,6 +75,8 @@
 // Types (Type, Traits): soldiers, rushers, flankers, snipers and campers, each with weapons to suit. The last two stay at
 // places looked for once the map's known (FindPerches, ChoosePerch) and move on after a while or once they're shot at.
 //
+// The golden gun (Seeker): most go for it while it's free, and two in three of those for whoever has it.
+//
 // Helping (Help): whoever on its side has just lost health, person or bot, gets the nearest two who aren't fighting, if few are there.
 //
 // Cover (TakeCover): hurt, or out of rounds, a bot looks over the ground around it for the nearest place its enemies can't
@@ -1015,6 +1017,18 @@ bool Capturer(int number) {
   return TraitsOf(number).type != kMarksman && before % 2 == 0;
 }
 
+// Who's after the golden gun whatever goes on around: while it's free all but the snipers and campers, while somebody has it
+// two in three of those are after them (user, 25 Dec: they did neither; every shot nearby led them off).
+bool Seeker(int number) {
+  if (g_goal.mode != kGoldenGun || g_goal.at.empty() || g_goal.who == number || TraitsOf(number).type >= kMarksman) return false;
+  return g_goal.who < 0 || (number + g_goal.who) % 3 != 0;
+}
+
+// On the way to what the mode is about, and not to be led off it.
+bool OnTheWay(int number) {
+  return (Capturer(number) && !InZone(g_players[number].at, 200.0f)) || Seeker(number);
+}
+
 // The ways into the zone, for those who guard them: a place on each, 350 or so from it, and which way they'd come from.
 struct WayIn {
   int32_t node;
@@ -1124,7 +1138,14 @@ int32_t Objective(Bot& bot, int number, const Vec& at) {
   const bool friendly = known && g_players[number].team != 0 && g_players[number].team == g_players[who].team;
   auto exactly = [&](const Vec& place) {
     bot.exact = true, bot.place = place;
-    return Nearest(place);
+    int32_t found = Nearest(place);
+    if (found >= 0) return found;
+    float best = 200.0f;  // on something it can't walk up to: beside that, to jump up from there
+    for (size_t i = 0; i < g_nodes.size(); ++i) {
+      const float up = std::abs(g_nodes[i].at.z - place.z), off = Flat(g_nodes[i].at, place) + up;
+      if (up < 100.0f && off < best) best = off, found = int32_t(i);
+    }
+    return found;
   };
   switch (g_goal.mode) {
     case kCapture:  // into the zone, and about in it (the smallest are 256 across half)
@@ -1164,8 +1185,8 @@ int32_t Objective(Bot& bot, int number, const Vec& at) {
       return known && Rank(number) % 5 < 3 ? About(g_goal.at[Rank(number) % g_goal.at.size()], 350.0f) : -1;
     }
     case kGoldenGun:
-      if (who < 0) return Chance(0.75f) ? exactly(g_goal.at[0]) : -1;
-      if (known && who != number && Chance(0.65f)) {
+      if (who < 0) return Seeker(number) || Chance(0.3f) ? exactly(g_goal.at[0]) : -1;
+      if (known && who != number && (Seeker(number) || Chance(0.2f))) {
         bot.prey = who;
         return Nearest(g_players[who].at);
       }
@@ -1229,14 +1250,14 @@ void NewRoute(Bot& bot, int number, const Vec& at, int32_t time) {
   if (from < 0) return;
   int32_t to = -1;
   bot.prey = bot.follow = -1, bot.route_at = time, bot.fetching = bot.exact = false;
-  if (const int item = Runner(number) || (Capturer(number) && g_players[number].best >= kArmed) ? -1 : Wanted(number, at, time); item >= 0) {
+  if (const int item = Runner(number) || ((Capturer(number) || Seeker(number)) && g_players[number].best >= kArmed) ? -1 : Wanted(number, at, time); item >= 0) {
     to = Nearest(g_items[item].at);
     bot.fetching = to >= 0, bot.item = g_items[item].at, bot.item_since = 0;
   }
   const bool near_zone = g_goal.mode != kCapture || g_goal.at.empty() || Flat(bot.seen, g_goal.at[0]) < 500.0f;
   const bool captures = Capturer(number), split = bot.split;
   bot.split = false;
-  if (split) bot.chase = false;
+  if (split || Seeker(number)) bot.chase = false;
   const bool crowded = g_players[number].team != 0 && Mates(number, bot.seen, 450.0f) >= 2;  // enough after that one
   if (Runner(number) || !near_zone || crowded || (captures && !InZone(bot.seen, 200.0f))) bot.chase = false;
   if (split && !captures && to < 0) to = Search(bot, number, at);
@@ -1404,7 +1425,8 @@ void Look(Bot& bot, int number, Tracer& trace, int32_t time) {
   auto nearest = [&](float within) {
     int found = -1;
     for (int who = 0; who < kMaxClients; ++who) {
-      const float far = Flat(g_players[who].at, me.at);
+      // Whoever has the golden gun counts double.
+      const float far = Flat(g_players[who].at, me.at) * (g_goal.mode == kGoldenGun && who == g_goal.who ? 0.5f : 1.0f);
       if (who != bot.enemy && far < within && sees(who)) within = far, found = who, bot.head = head;
     }
     return found;
@@ -1414,7 +1436,7 @@ void Look(Bot& bot, int number, Tracer& trace, int32_t time) {
     bot.enemy = who, bot.seen_since = again ? time - skill.reaction * 2 / 3 : time;
     bot.seen_at = time, bot.seen = g_players[who].at;
     bot.known[who] = {bot.seen, time};
-    if (!Runner(number) && !(Capturer(number) && !InZone(me.at, 200.0f)) && !(bot.covering && !bot.cover_at)) bot.route.clear(), bot.next = 0, bot.covering = false;
+    if (!Runner(number) && !OnTheWay(number) && !(bot.covering && !bot.cover_at)) bot.route.clear(), bot.next = 0, bot.covering = false;
     bot.reload = false, bot.hold_until = 0;
     bot.error_until = bot.burst_until = bot.pause_until = 0;
     bot.enemy_health = g_players[who].health, bot.hit_at = time;
@@ -1567,7 +1589,8 @@ Command Fight(Bot& bot, int number, int32_t time, float seconds) {
   };
   bool moved = false;
   const bool captures = Capturer(number), inside = InZone(me.at, 200.0f);
-  if (Runner(number) || bot.covering || (captures && !inside && far > 90.0f)) {  // on its way all the same, shooting
+  const bool seeks = Seeker(number) && bot.enemy != g_goal.who;
+  if (Runner(number) || bot.covering || ((seeks || (captures && !inside)) && far > 90.0f)) {  // on its way all the same, shooting
     Advance(bot, me.at);
     if (bot.next < bot.route.size()) {
       const Vec& to = g_nodes[bot.route[bot.next]].at;
@@ -1828,7 +1851,7 @@ bool Cover(Bot& bot, int number, int32_t time, float seconds, Command& c) {
   const bool well = me.health * 10 >= bot.most_health * 9;
   if ((well && !wants && !me.reloading && since > 400) || since > 9000) {  // out again, to where it was
     g_recovered += well;
-    bot.chase = time - bot.seen_at < 12000 && !Capturer(number);
+    bot.chase = time - bot.seen_at < 12000 && !Capturer(number) && !Seeker(number);
     return over();
   }
   // Low, facing where they'd come from, looking about a little.
@@ -2041,7 +2064,7 @@ Command Decide(Bot& bot, int number, Tracer& trace, int32_t time) {
       if (Cover(bot, number, time, seconds, c)) return c;
     }
     TakeCover(bot, number, trace, time);
-    if (!bot.covering && bot.route.empty() && Capturer(number) && !InZone(me.at, 200.0f)) NewRoute(bot, number, at, time);
+    if (!bot.covering && bot.route.empty() && OnTheWay(number) && bot.enemy != (Seeker(number) ? g_goal.who : -1)) NewRoute(bot, number, at, time);
     c = Fight(bot, number, time, seconds);
     c.weapon = bot.weapon;
     return c;
@@ -2061,7 +2084,7 @@ Command Decide(Bot& bot, int number, Tracer& trace, int32_t time) {
   const float loaded = hand ? hand->clip / std::max(g_weapons[hand->weapon].rounds, 1.0f) : 1.0f;
   const bool reload = hand && hand->stock > 0 && loaded < (near < 250.0f ? 0.1f : bot.reload ? 0.8f : 0.4f);
   c.weapon = bot.weapon;
-  if (time - bot.heard_at > 2500 && !bot.chase && !bot.fetching && TraitsOf(number).type < kMarksman && !Capturer(number))  // shots nearby: go and look
+  if (time - bot.heard_at > 2500 && !bot.chase && !bot.fetching && TraitsOf(number).type < kMarksman && !Capturer(number) && !Seeker(number))  // shots nearby: go and look
     for (int who = 0; who < kMaxClients; ++who)
       if (Enemies(number, who) && g_players[who].shooting && Flat(g_players[who].at, at) < 1600.0f &&
           (me.team == 0 || Mates(number, g_players[who].at, 700.0f) < 2)) {
@@ -2114,7 +2137,7 @@ Command Decide(Bot& bot, int number, Tracer& trace, int32_t time) {
       bot.route.clear(), bot.next = 0;
     } else if (bot.next >= bot.route.size() && !bot.route.empty()) {
       const float far = Flat(bot.place, at);
-      if (far > 5.0f && far < 90.0f && time - bot.was_at < 1500) {
+      if (far > 5.0f && far < 130.0f && time - bot.was_at < 1500) {
         const float direction = std::atan2(bot.place.y - at.y, bot.place.x - at.x) * kDegrees;
         TurnTo(bot, direction, 0.0f, 400.0f * seconds);
         c.yaw = bot.yaw, c.pitch = bot.pitch;
@@ -2470,7 +2493,13 @@ void ReadGoal(PPCContext& ctx, uint8_t* base) {
   if (goal.mode == kCapture && goal.who != g_goal.who)  // those on guard are needed in it, or it's over
     for (Bot& bot : g_bots)
       if (bot.watch >= 0) bot.watch = -1, bot.route.clear(), bot.next = 0, bot.rest = 0, bot.hold_until = 0;
+  const bool moved = goal.mode == kGoldenGun && (goal.who != g_goal.who || (goal.who < 0 && !goal.at.empty() && !g_goal.at.empty() && Flat(goal.at[0], g_goal.at[0]) > 50.0f));
   g_goal = goal;
+  if (!moved) return;
+  if (goal.who >= 0) REXLOG_INFO("bots: player {} has the golden gun", goal.who);
+  else if (!goal.at.empty()) REXLOG_INFO("bots: the golden gun is free at {:.0f} {:.0f} {:.0f}", goal.at[0].x, goal.at[0].y, goal.at[0].z);
+  for (int i = 0; i < kMaxClients; ++i)
+    if (Bot& bot = g_bots[i]; bot.playing && !bot.covering && Seeker(i)) bot.route.clear(), bot.next = 0, bot.rest = 0, bot.hold_until = 0, bot.exact = false;
 }
 
 // How the people do against the bots ("kills deaths" of all of them, from our script): with --mp_bots_skill=4 the bots

@@ -1932,8 +1932,11 @@ copy of the own47 build, weren't rebuilt).
     the drop beside it (falls hurt from 256).
   Seen by the user on Barge: 4 against 6 from the start and to the end (tdm log 068, koth log 066), guards, the upper levels
   reached; in the logs climbs without anybody stuck (067), the difficulty following the score, Bond Versus going through its rounds.
-  **Not run in the game yet:** Bond Escape, Golden Gun, a bot leaving as a person joins (and whether a full match shows in
-  System Link's list), the launcher's bot settings, the Italian disc, ten of the maps. Those passed offline: the bot code was
+  Then the launcher's bot settings and Bond Escape, both good, and Golden Gun, where the bots did neither of what they should:
+  every shot nearby led them off. Now most go for the gun, and two in three of those for whoever has it (Seeker). On Rooftop
+  it's on a platform 48 high: they jump up from beside it. Seen working on Barge and Rooftop (log 070).
+  **Not run in the game yet:** a bot leaving as a person joins (and whether a full match shows in System Link's list), the
+  Italian disc, nine of the maps. Those passed offline: the bot code was
   run on the collision read out of all 12 maps' files, without the maps' static models, doors and glass; it says nothing about
   balance. Bots are left out of Xbox LIVE matches. Test at --mp_frame_rate=60: the dev build starts at 30, where bots think
   only 10 times a second (their aim is the same at both).
