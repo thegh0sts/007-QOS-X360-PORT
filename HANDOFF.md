@@ -1904,6 +1904,19 @@ copy of the own47 build, weren't rebuilt).
 
 ## Resume here
 
+- **Bots, third set (25 Dec, night): the game's cover, mines, the lobby, sides in Bond Evasion.** All in bots.cpp's header.
+  - Cover: against the wall that hides them, the game's own way (Shelter). Button 0x80000 enters; it does NOT leave, as the game
+    sets cover_stick_exit 1: pulling away from the wall does, or button 0x400000 (log 077: they stayed in it until they died).
+  - Nothing on the 12 maps blows up but proximity mines, which go off by anybody faster than 100 within 180. Bots notice them
+    (or not: Skill::alert), shoot the other side's, go round the rest. Not seen in the game yet: no mines turned up.
+  - Lobby: rows added to the host's own list on screen (BeginFeederData and so on), nothing over the network.
+  - `--mp_bots_with` in Bond Evasion ("be"), in the first round only: the game has everybody change sides between rounds.
+    pickBond() picks nobody if his side has less than half the players, so be.gsc's text is patched (dvar bots_least).
+  - The ground is walked anew when the mode changes on the same map (ForgetGround): some walls are there in one mode only (log
+    077: Bond walked against one on Barge).
+  - A bot that swapped its gun for one on the ground swapped back, over and over: its old one lies in the same place.
+  Seen by the user on Barge (logs 078 to 080): bots in cover and out again, six names in the lobby, 3 against 4, a Bond in
+  each of 6 rounds, Bond Evasion right after Team Conflict, no more weapon swapping. Not run: the Italian disc with these.
 - **Multiplayer achievements in System Link (25 Dec), user: "it's an old game so i don't see the point is keeping the old
   rules": mp/src/achievements.cpp (its header has the addresses).** The game gave them only in public Xbox LIVE matches.
   giveAchievement() now works in System Link, not for bots and only for names in the game's table (its scripts also give
@@ -1963,8 +1976,8 @@ copy of the own47 build, weren't rebuilt).
     banners and bands by position and size (common_mp.ff, code_post_gfx_mp.ff) and draws them over the display's width;
     text, buttons and columns stay put. The loading picture ($levelbriefing, its lines are part of it) is mirrored.
   - Good (user): view, main menu, options, scoreboard, ammo/minimap/timer, sniper scope, panels, banner, loading screen.
-  - Not looked at: main menu's orange bar and blue strip after their last fix, lobby, map select, Customize Equipment;
-    names over players, killcam, spectating and the team scoreboard (a second player); the Italian disc; 3840x1600.
+  - Main menu, lobby, map select and Customize Equipment: fine (user, 25 Dec).
+  - Not looked at: names over players, killcam, spectating and the team scoreboard (a second player); the Italian disc; 3840x1600.
 - **Release 0.5.0 prepared (24 Dec, user: "release as 0.5.0"):** QOS_RELEASE, launcher VERSION and GAME_VERSION 0.5.0
   (installs rebuild), SDK bundle qos33 (on the "sdk" release since 24 Dec 08:59), notes docs/releases/0.5.0.md: 21:9 in
   single player with the wide phone and menus, the overlay and pop-ups, the launcher redesign, Copy report. Tag v0.5.0 on

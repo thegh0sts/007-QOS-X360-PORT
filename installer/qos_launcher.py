@@ -2463,7 +2463,7 @@ class SettingsView(ui.Shell):
                      "A match holds 12 players. If it's full, a bot makes room for a player who joins.")
         teams = self._group_when(page, "bots", lambda bots: bots == BOTS[3])
         self._slider(teams, "bots_with", "Bots on your team", 0, MOST_BOTS - 1, 1, "", "They play on your side.",
-                     "For Team Deathmatch and capturing points. In the other modes, the game makes the teams.")
+                     "For Team Deathmatch, capturing points and Bond Evasion. In the other modes, the game makes the teams.")
         self._slider(teams, "bots_against", "Bots against you", 1, MOST_BOTS, 1, "", "A match holds 12 players with you.",
                      "Fewer join if there isn't room for all of them: a match holds 12 players, and one is you.")
         self._choice(self._group_when(page, "bots", lambda bots: bots != BOTS[0]), "mp_bots_skill", "Bot difficulty", BOT_SKILLS,

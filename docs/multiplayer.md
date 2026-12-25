@@ -43,16 +43,18 @@ match with **Create Game** and **Start Match**. They play on every map and in ev
 - **Fixed number**: always as many bots as you choose, up to 11. In team modes one more joins if the sides would be uneven.
 - **Fill the match**: always 12 players. With 3 people there are 9 bots; one leaves when another person joins, and comes back
   when they go.
-- **Choose teams**: so many bots on your team and so many against you, in Team Deathmatch and the capture point mode. In the
-  other modes the game makes the teams.
+- **Choose teams**: so many bots on your team and so many against you, in Team Conflict, the capture point mode and Bond
+  Evasion. In the other modes the game makes the teams.
 - **Bot difficulty** can also be **Adapts to you**: the bots against you get better as you win fights and ease off as you lose
   them. **Your team's difficulty** sets how good the bots on your side are.
 - Bots have "(AI)" in front of their names.
 - Only the host's settings count. If a match is full, a bot makes room for whoever joins.
-- They join once the match has started, so they aren't in the lobby.
+- They join once the match has started. The host sees their names in the lobby; the other players don't.
 - There are no bots in Xbox LIVE matches.
 
-> Bots are new. They've been played with in every mode, but not on every map yet, so please report anything odd.
+> Bots are new. They've been played with in every mode, but not on every map yet, and not with a second person joining. Please
+> report anything odd, and how it goes when somebody joins a match with bots: whether one makes room, and whether whoever
+> joined earns their own achievements.
 
 ## Achievements
 

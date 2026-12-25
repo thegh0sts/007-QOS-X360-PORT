@@ -2080,11 +2080,14 @@ TEXT = {
     'Bots on your team': ('Bots in deinem Team', 'Bots dans votre équipe', 'Bots en tu equipo', 'Bot nella tua squadra'),
     'They play on your side.': ('Sie spielen auf deiner Seite.', 'Ils jouent de votre côté.', 'Juegan de tu lado.',
                                 'Giocano dalla tua parte.'),
-    'For Team Deathmatch and capturing points. In the other modes, the game makes the teams.': (
-        'Für Team-Deathmatch und das Einnehmen von Punkten. In den anderen Modi stellt das Spiel die Teams zusammen.',
-        "Pour le match à mort par équipe et la capture de points. Dans les autres modes, c'est le jeu qui forme les équipes.",
-        'Para el duelo por equipos y la captura de puntos. En los demás modos, el juego forma los equipos.',
-        'Per il deathmatch a squadre e la conquista dei punti. Nelle altre modalità è il gioco a formare le squadre.'),
+    'For Team Deathmatch, capturing points and Bond Evasion. In the other modes, the game makes the teams.': (
+        'Für Team-Deathmatch, das Einnehmen von Punkten und Bond Evasion. In den anderen Modi stellt das Spiel die Teams '
+        'zusammen.',
+        "Pour le match à mort par équipe, la capture de points et Bond Evasion. Dans les autres modes, c'est le jeu qui forme "
+        'les équipes.',
+        'Para el duelo por equipos, la captura de puntos y Bond Evasion. En los demás modos, el juego forma los equipos.',
+        'Per il deathmatch a squadre, la conquista dei punti e Bond Evasion. Nelle altre modalità è il gioco a formare le '
+        'squadre.'),
     'Bots against you': ('Bots gegen dich', 'Bots contre vous', 'Bots contra ti', 'Bot contro di te'),
     'A match holds 12 players with you.': (
         'Eine Partie fasst mit dir 12 Spieler.', 'Une partie accueille 12 joueurs, vous compris.',
