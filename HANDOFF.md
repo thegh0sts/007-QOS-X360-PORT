@@ -1904,6 +1904,17 @@ copy of the own47 build, weren't rebuilt).
 
 ## Resume here
 
+- **Multiplayer achievements in System Link (25 Dec), user: "it's an old game so i don't see the point is keeping the old
+  rules": mp/src/achievements.cpp (its header has the addresses).** The game gave them only in public Xbox LIVE matches.
+  giveAchievement() now works in System Link, not for bots and only for names in the game's table (its scripts also give
+  "7_QUICK_KILLS", which isn't in it: an error). The totals nine of them need (kills, matches, money, capture point wins,
+  golden gun, cover and blind fire kills) are counted through _persistence_util.gsc and kept on the host's PC in
+  <user data>/achievements/system-link-totals.txt (XUID, stat number, value), not in the Xbox LIVE statistics.
+  Private Xbox LIVE matches still give none. The game counts each round as a match, and its first money achievement comes at
+  1000, not 10,000: its own doing. The script's text stays in memory between maps, so it's patched once.
+  Seen by the user on Barge: bomb defused, won as Bond, best player and the first money one, with pop-ups; the totals
+  went on after a restart (logs 075, 076). **Not run yet:** another person earning theirs (the host keeps their totals), the
+  Italian disc (addresses mapped).
 - **Multiplayer's achievement pop-ups follow the launcher (25 Dec).** qosmp_app.h lacked --achievement_popups and
   --popup_position, so the native renderer drew none and the runtime's own showed. The launcher already wrote both settings.
   `--test_popup=true` shows one every 15 s and unlocks nothing. Seen by the user: top left in single player's style, and

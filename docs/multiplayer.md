@@ -54,6 +54,15 @@ match with **Create Game** and **Start Match**. They play on every map and in ev
 
 > Bots are new. They've been played with in every mode, but not on every map yet, so please report anything odd.
 
+## Achievements
+
+Multiplayer's achievements can be earned in System Link matches, also against bots. (On the console they needed a public
+Xbox LIVE match.)
+
+- The ones that count up, such as 1,000 kills or 100 matches, start from zero in System Link and add up from match to match.
+  The host's PC keeps these totals, so they only go on when the same person hosts.
+- Private Xbox LIVE matches give none, as on the console.
+
 ## Playing over the internet
 
 System Link finds games with LAN broadcasts, so players in different places need to be on one virtual network:

@@ -5,6 +5,7 @@
 #pragma once
 
 #include <cstdlib>
+#include <filesystem>
 #include <memory>
 #include <string>
 
@@ -43,6 +44,10 @@ namespace qosmp::dlc {
 void InstallFromFolder();  // dlc_folder.cpp: installs the map packs from --dlc_folder
 }  // namespace qosmp::dlc
 
+namespace qosmp::achievements {
+void Load(const std::filesystem::path& user_data);  // achievements.cpp: System Link's totals
+}  // namespace qosmp::achievements
+
 class QosMpApp : public rex::ReXApp {
  public:
   using rex::ReXApp::ReXApp;
@@ -63,6 +68,7 @@ class QosMpApp : public rex::ReXApp {
   void OnPostSetup() override {
     qosmp::relaunch::RestoreLaunchData();
     qosmp::dlc::InstallFromFolder();
+    if (runtime()) qosmp::achievements::Load(runtime()->user_data_root());
   }
 
   // None of the runtime's own with the native renderer, which draws the pop-up itself (native-plugin/overlay_panels.h).
