@@ -1909,20 +1909,23 @@ copy of the own47 build, weren't rebuilt).
   this folder, with the original manifest in it, and the local launcher build packed that. Releases are built from the committed
   file, so they weren't affected. Now cmake/edition.cmake puts it right at each configure (qos_keep_manifest), and
   build_installer packs the committed file if it finds a rewritten one. Tried here on the rewritten file (configure only); the
-  Italian install with it wasn't described by the user.
-- **Bots, third set (25 Dec, night): the game's cover, mines, the lobby, sides in Bond Evasion.** All in bots.cpp's header.
+  Italian install then built multiplayer twice (25 Dec, 21:12 and 21:17), and a Team Conflict match with six bots on Barge ran
+  on it: cover, fights, guns fetched, the achievement totals kept, no errors.
+- **Bots, third set (25 Dec, night): the game's cover, mines, sides in Bond Evasion.** All in bots.cpp's header.
   - Cover: against the wall that hides them, the game's own way (Shelter). Button 0x80000 enters; it does NOT leave, as the game
     sets cover_stick_exit 1: pulling away from the wall does, or button 0x400000 (log 077: they stayed in it until they died).
   - Nothing on the 12 maps blows up but proximity mines, which go off by anybody faster than 100 within 180. Bots notice them
     (or not: Skill::alert), shoot the other side's, go round the rest. Not seen in the game yet: no mines turned up.
-  - Lobby: rows added to the host's own list on screen (BeginFeederData and so on), nothing over the network.
+  - Names in the lobby: added, then taken out again (25 Dec, 21:30). Hosting over System Link goes from the setup screen straight
+    to the map (uiScript StartServer), so the lists it added to (feeders 18 and 25) are never asked for: in none of 39 logs.
+    1271db6's message says otherwise. Lesson: look for the feature's own log line before calling it seen.
   - `--mp_bots_with` in Bond Evasion ("be"), in the first round only: the game has everybody change sides between rounds.
     pickBond() picks nobody if his side has less than half the players, so be.gsc's text is patched (dvar bots_least).
   - The ground is walked anew when the mode changes on the same map (ForgetGround): some walls are there in one mode only (log
     077: Bond walked against one on Barge).
   - A bot that swapped its gun for one on the ground swapped back, over and over: its old one lies in the same place.
-  Seen by the user on Barge (logs 078 to 080): bots in cover and out again, six names in the lobby, 3 against 4, a Bond in
-  each of 6 rounds, Bond Evasion right after Team Conflict, no more weapon swapping. Not run: the Italian disc with these.
+  Seen by the user on Barge (logs 078 to 080): bots in cover and out again, 3 against 4, a Bond in
+  each of 6 rounds, Bond Evasion right after Team Conflict, no more weapon swapping. On the Italian disc: see above.
 - **Multiplayer achievements in System Link (25 Dec), user: "it's an old game so i don't see the point is keeping the old
   rules": mp/src/achievements.cpp (its header has the addresses).** The game gave them only in public Xbox LIVE matches.
   giveAchievement() now works in System Link, not for bots and only for names in the game's table (its scripts also give

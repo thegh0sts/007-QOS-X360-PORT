@@ -49,7 +49,7 @@ match with **Create Game** and **Start Match**. They play on every map and in ev
   them. **Your team's difficulty** sets how good the bots on your side are.
 - Bots have "(AI)" in front of their names.
 - Only the host's settings count. If a match is full, a bot makes room for whoever joins.
-- They join once the match has started. The host sees their names in the lobby; the other players don't.
+- They join once the match has started.
 - There are no bots in Xbox LIVE matches.
 
 > Bots are new. They've been played with in every mode, but not on every map yet, and not with a second person joining. Please

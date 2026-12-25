@@ -133,13 +133,6 @@ REXCVAR_DEFINE_DOUBLE(mp_bots_budget, 3.0, "Game", "Test: milliseconds a server 
     .range(0.5, 50.0);
 
 REX_EXTERN(__imp__sub_82290680);  // SV_BotFrame
-REX_EXTERN(__imp__sub_822AC038);  // fills a list of the menus (f1 which)
-REX_EXTERN(__imp__sub_8232CE28);
-REX_EXTERN(__imp__sub_8232CE98);
-REX_EXTERN(__imp__sub_8232CF00);
-REX_EXTERN(__imp__sub_8232CF98);
-REX_EXTERN(__imp__sub_822BAFB0);  // a dvar's value as a yes or no (r3 its name)
-REX_EXTERN(__imp__sub_821D2858);  // whether this PC hosts a party (r3)
 REX_EXTERN(__imp__sub_822904A0);  // SV_BotUserMove (r3 client_t)
 REX_EXTERN(__imp__sub_8228AA60);  // SV_ClientThink (r3 client_t, r4 usercmd)
 REX_EXTERN(__imp__sub_82227AC0);  // G_TraceCapsule
@@ -2816,14 +2809,12 @@ std::string Name() {
 }
 
 // The game's message for a new bot has its name as bot0, bot1...
-std::vector<std::string> g_lined_up;  // the names shown in the lobby, for the bots that join next
 void Rename(char* message) {
   char* from = std::strstr(message, "\\name\\bot");
   if (!from) return;
   from += 6;
   char* to = from + std::strcspn(from, "\\\"");
-  const std::string name = g_lined_up.empty() ? Name() : g_lined_up.front(), rest = to;
-  if (!g_lined_up.empty()) g_lined_up.erase(g_lined_up.begin());
+  const std::string name = Name(), rest = to;
   std::memcpy(from, name.data(), name.size());
   std::memcpy(from + name.size(), rest.c_str(), rest.size() + 1);
   REXLOG_INFO("bots: {} joins", name);
@@ -2958,37 +2949,6 @@ void Frame(PPCContext& ctx, uint8_t* base) {
                       Capturer(i) ? ", capturing" : "");
     g_summary_at = time;
   }
-}
-
-// --- The lobby ------------------------------------------------------------------------------------------------------
-
-// Bots join once the match runs; the lobby is about people, whom the host's PC talks to. So that they show in it (user, 25
-// Dec), their names are added to the list on the host's own screen, and nowhere else. The menus (Flash) get their lists
-// from sub_822AC038 (f1 which: 18 the lobby's players, 25 the party's): BeginFeederData sub_8232CE28 (r5 how many), for each
-// row AddFeederItem sub_8232CF00 (r5 its name) and sub_8232CE98 (r5 a letter for the headset icon), EndFeederData sub_8232CF98.
-constexpr uint32_t kLobby = 0x8346FBA0, kParty = 0x8344D100, kNoHeadset = 0x8204B850;  // "n"
-int g_rows = 0;       // so many bots go below the list that's being made
-bool g_listing = false;
-
-// How many bots go below a list of so many people: none if this PC doesn't host, or not over System Link.
-int LobbyBots(PPCContext& ctx, uint8_t* base, double list, int people) {
-  if (REXCVAR_GET(mp_bots) <= 0 || (list != 18.0 && list != 25.0) || people < 1) return 0;
-  if (!(WithTexts(ctx, base, __imp__sub_822BAFB0, "systemlink") & 0xFF)) return 0;
-  const PPCContext saved = ctx;
-  ctx.r1.u64 = (ctx.r1.u32 - 128) & ~15u;
-  ctx.r3.u64 = list == 18.0 ? kLobby : kParty;
-  __imp__sub_821D2858(ctx, base);  // whether this PC hosts it
-  const bool host = ctx.r3.u32 != 0;
-  ctx = saved;
-  const int bots = host ? Asked(people, 12) : 0;
-  static int last = -1;
-  if (const int now = int(list) * 10000 + people * 100 + bots; now != last) {
-    last = now;
-    REXLOG_INFO("bots: lobby list {} with {} people, {} bots shown", int(list), people, bots);
-  }
-  std::lock_guard<std::mutex> lock(g_mutex);
-  while (int(g_lined_up.size()) < bots) g_lined_up.push_back(Name());
-  return bots;
 }
 
 // --- The test view --------------------------------------------------------------------------------------------------
@@ -3360,41 +3320,6 @@ extern "C" REX_FUNC(sub_822904A0) {
 extern "C" REX_FUNC(sub_821771D8) {
   __imp__sub_821771D8(ctx, base);
   if (REXCVAR_GET(mp_bots) > 0 && REXCVAR_GET(mp_bots_view)) qosmp::bots::DrawView(ctx, base);
-}
-
-extern "C" REX_FUNC(sub_822AC038) {
-  qosmp::bots::g_listing = REXCVAR_GET(mp_bots) > 0;
-  __imp__sub_822AC038(ctx, base);
-  qosmp::bots::g_listing = false, qosmp::bots::g_rows = 0;
-}
-
-extern "C" REX_FUNC(sub_8232CE28) {
-  if (qosmp::bots::g_listing) {
-    qosmp::bots::g_rows = qosmp::bots::LobbyBots(ctx, base, ctx.f1.f64, ctx.r5.s32);
-    ctx.r5.s64 = ctx.r5.s32 + qosmp::bots::g_rows;
-  }
-  __imp__sub_8232CE28(ctx, base);
-}
-
-extern "C" REX_FUNC(sub_8232CF98) {
-  for (int i = 0; i < qosmp::bots::g_rows; ++i) {
-    const PPCContext saved = ctx;
-    ctx.r1.u64 = (ctx.r1.u32 - 256) & ~15u;
-    const uint32_t text = ctx.r1.u32 + 128;
-    std::memset(base + text, 0, 32);
-    {
-      std::lock_guard<std::mutex> lock(qosmp::bots::g_mutex);
-      if (size_t(i) < qosmp::bots::g_lined_up.size())
-        std::memcpy(base + text, qosmp::bots::g_lined_up[i].data(), std::min<size_t>(qosmp::bots::g_lined_up[i].size(), 31));
-    }
-    ctx.r5.u64 = text;
-    __imp__sub_8232CF00(ctx, base);
-    ctx.r3 = saved.r3, ctx.f1 = saved.f1, ctx.r5.u64 = qosmp::bots::kNoHeadset;
-    __imp__sub_8232CE98(ctx, base);
-    ctx = saved;
-  }
-  qosmp::bots::g_rows = 0;
-  __imp__sub_8232CF98(ctx, base);
 }
 
 extern "C" REX_FUNC(sub_8228BAC0) {
