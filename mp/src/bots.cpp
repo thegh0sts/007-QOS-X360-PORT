@@ -54,6 +54,11 @@
 // Weapon definition: +0x5D8 speed, +0x5DC speed upwards. A flash or a concussion leaves the player state with when it
 // began (+0x1120) and how long it lasts (+0x1124, ms): players' screens show it, and bots act on it here (Dazed).
 //
+// Ways (Route, Unwelcome): each route has a taste of its own, and in team modes keeps off where others on its side are or
+// go; and some go round by the side (Round; user, 25 Dec: most battles were on one side of the map, as the game has teams respawn together).
+//
+// Helping (Help): whoever on its side has just lost health, person or bot, gets the nearest two who aren't fighting, if few are there.
+//
 // Cover (TakeCover): hurt, or out of rounds, a bot looks over the ground around it for the nearest place its enemies can't
 // see it crouching at, goes there shooting, and comes out when it's well (health is back 5 s after the last hit, by the
 // script _healthoverlay.gsc) and loaded. The maps don't mark any.
@@ -156,8 +161,9 @@ double Milliseconds() {
 
 // --- The walkable ground -------------------------------------------------------------------------------------------
 
-constexpr float kGrid = 20.0f, kStep = 18.0f, kJump = 42.0f, kDrop = 100.0f, kFloor = 0.7f;
-// (The game: jump_height 39 and jump_stepSize 18.)
+constexpr float kGrid = 20.0f, kStep = 18.0f, kDrop = 100.0f, kFloor = 0.7f;
+constexpr uint32_t kJumpDvar = 0x825ACDB4;  // jump_height: 39, but 64 in Classic (_globallogic.gsc)
+float g_jump = 34.0f;  // what a bot gets onto: a little less (user's log, 25 Dec: 37 to 39 failed at 39)
 constexpr size_t kMaxNodes = 80000;
 constexpr uint32_t kPlayerSolid = 0x00810011;  // what stops a player, without other players
 constexpr int kDx[8] = {1, 0, -1, 0, 1, -1, -1, 1}, kDy[8] = {0, 1, 0, -1, 1, 1, -1, -1};
@@ -234,8 +240,8 @@ Way Move(Tracer& trace, const Vec& from, float x, float y, Vec& out) {
   const Trace ahead = trace(from, {x, y, from.z});
   if (ahead.solid) return kNone;
   if (ahead.fraction < 1.0f) {
-    const Trace up = trace(from, {from.x, from.y, from.z + kJump});
-    for (const float height : {kStep, kJump}) {
+    const Trace up = trace(from, {from.x, from.y, from.z + g_jump});
+    for (const float height : {kStep, g_jump}) {
       const float z = std::min(height, up.end.z - from.z);
       if (z <= lift + 0.5f) break;  // the ceiling
       lift = z;
@@ -364,6 +370,25 @@ void Retrace(int32_t to, std::vector<int32_t>& route) {
   std::reverse(route.begin(), route.end());
 }
 
+// What makes a way less welcome than its length, by squares of kPatch: where others on a bot's side are or go already, and
+// a taste of its own, so that they don't all come through the same door.
+constexpr float kPatch = 160.0f;
+std::unordered_map<uint64_t, float> g_crowd;
+uint32_t g_taste = 0;  // 0: the shortest way
+
+uint64_t Patch(const Vec& at) {
+  return uint64_t(uint32_t(int32_t(std::floor(at.x / kPatch)))) << 32 | uint32_t(int32_t(std::floor(at.y / kPatch)));
+}
+
+float Unwelcome(const Vec& at) {
+  if (!g_taste) return 0.0f;
+  const uint64_t patch = Patch(at);
+  uint64_t h = (patch ^ (uint64_t(g_taste) << 17)) * 0x9E3779B97F4A7C15ull;
+  h ^= h >> 32;
+  const auto crowd = g_crowd.find(patch);
+  return float(h & 0xFF) / 255.0f * 0.9f + (crowd == g_crowd.end() ? 0.0f : crowd->second);
+}
+
 bool Route(int32_t from, int32_t to, std::vector<int32_t>& route) {
   route.clear();
   g_visits.resize(g_nodes.size());
@@ -390,7 +415,7 @@ bool Route(int32_t from, int32_t to, std::vector<int32_t>& route) {
       const Node& node = g_nodes[next];
       int walls = 0;
       for (int i = 0; i < 4; ++i) walls += node.way[i] != kWalk;
-      const float cost = g_visits[n].cost + kGrid * (side < 4 ? 1.0f : 1.414f) + walls * 8.0f + node.trouble * 100.0f +
+      const float cost = g_visits[n].cost + kGrid * (side < 4 ? 1.0f : 1.414f) * (1.0f + Unwelcome(node.at)) + walls * 8.0f + node.trouble * 100.0f +
                          (way == kJumpUp ? 80.0f : way == kDropDown ? 60.0f : 0.0f);
       Visit& v = g_visits[next];
       if (v.round == g_round && (v.closed || v.cost <= cost)) continue;
@@ -419,7 +444,7 @@ constexpr Skill kSkills[3] = {{900, 200.0f, 9.0f, 1200, 1900, 0.0f, 0.45f},
 // A bot's habits, for as long as the map lasts: chances from 0 to 1.
 struct Traits {
   int skill = 0;  // 1 to 3; 0: not chosen yet
-  float rush = 0.5f, jump = 0.2f, crouch = 0.2f, grenade = 0.2f, hold = 0.05f, cover = 0.5f;
+  float rush = 0.5f, jump = 0.2f, crouch = 0.2f, grenade = 0.2f, hold = 0.05f, cover = 0.5f, flank = 0.2f;
 };
 
 enum Kind : uint8_t { kUnarmed, kRifle, kMachineGun, kSubmachineGun, kShotgun, kPistol, kLauncher, kSniper };
@@ -443,6 +468,14 @@ struct Throwable {
   uint32_t clip = 0, stock = 0;
 };
 Throwable g_throwables[kWeaponCount];
+struct Burst {  // a flash or a concussion that just went off
+  Vec at;
+  Throw kind = kNoThrow;
+  int owner = -1;
+  int32_t when = -1000000;
+};
+Burst g_bursts[8];
+uint32_t g_burst = 0;
 struct Missile {
   uint32_t entity = 0;
   Vec at;
@@ -543,6 +576,7 @@ struct Player {
   std::vector<Held> held;
   std::vector<uint32_t> grenades;  // to throw
   int32_t dazed_until = 0;         // by a flash or a concussion
+  int32_t hurt_at = -1000000;      // when it last lost health
   float best = 0.0f;  // the best it carries, in general, with the rounds it has for it
   bool playing = false, ground = false, shooting = false, reloading = false;
   Vec at;
@@ -579,6 +613,9 @@ struct Bot {
   uint32_t danger = 0;                                 // a grenade near it (its entity), and when it runs from it
   int32_t flee_at = 0;                                 // 0: it hasn't noticed
   int32_t stagger_until = 0;
+  size_t flank = 0;                                    // its route goes round by a place this far along; 0: it doesn't
+  int helping = -1;                                    // somebody on its side it goes to help, and since when
+  int32_t help_at = -1000000;
   bool covering = false;                               // on its way into cover (its route), or in it
   int32_t cover_at = 0, no_cover = 0, most_health = 0;  // in it since; no more before; what it had at its best
   float stagger = 0.0f;
@@ -631,7 +668,7 @@ struct Bot {
 };
 Bot g_bots[kMaxClients];
 Traits g_traits[kMaxClients];
-uint32_t g_dodges = 0, g_dazed = 0, g_covers = 0, g_recovered = 0;
+uint32_t g_dodges = 0, g_dazed = 0, g_covers = 0, g_recovered = 0, g_helps = 0, g_flanks = 0;
 uint32_t g_swings = 0, g_grenades = 0, g_fetched = 0, g_places = 0, g_defused = 0;
 uint32_t g_reached = 0, g_stuck = 0, g_spawns = 0, g_detours = 0, g_fights = 0;
 int32_t g_last_time = 0, g_summary_at = 0;
@@ -653,9 +690,10 @@ const Traits& TraitsOf(int number) {
   const float better = (t.skill - 1) * 0.12f;
   t.rush = Random(0.25f, 0.9f), t.jump = Random(0.0f, 0.25f) + better, t.crouch = Random(0.05f, 0.45f);
   t.grenade = Random(0.08f, 0.3f) + better * 0.5f, t.hold = Chance(0.25f) ? Random(0.1f, 0.25f) : 0.02f;
+  t.flank = Random(0.0f, 0.45f);
   t.cover = std::clamp(0.3f + 0.2f * t.skill + Random(-0.15f, 0.15f) - (t.rush - 0.5f) * 0.4f, 0.1f, 0.95f);
-  REXLOG_INFO("bots: bot {}: skill {}, rush {:.2f}, jump {:.2f}, crouch {:.2f}, grenade {:.2f}, hold {:.2f}, cover {:.2f}", number,
-              t.skill, t.rush, t.jump, t.crouch, t.grenade, t.hold, t.cover);
+  REXLOG_INFO("bots: bot {}: skill {}, rush {:.2f}, jump {:.2f}, crouch {:.2f}, grenade {:.2f}, hold {:.2f}, cover {:.2f}, flank {:.2f}", number,
+              t.skill, t.rush, t.jump, t.crouch, t.grenade, t.hold, t.cover, t.flank);
   return t;
 }
 const Skill& SkillOf(int number) { return kSkills[TraitsOf(number).skill - 1]; }
@@ -693,13 +731,25 @@ void Notice(Bot& bot, int number, int32_t time) {
     if (me.team != 0 && bot.thinks % 10 == 0)
       for (int mate = 0; mate < kMaxClients; ++mate)
         if (mate != number && g_bots[mate].playing && g_players[mate].playing && g_players[mate].team == me.team &&
-            g_bots[mate].known[who].when > last.when)
+            g_bots[mate].known[who].when > last.when && Flat(g_bots[mate].known[who].at, me.at) < 1800.0f)
           last = g_bots[mate].known[who];
   }
 }
 
+// How many on its side are about a place, or on their way there.
+int Mates(int number, const Vec& at, float within) {
+  int count = 0;
+  for (int who = 0; who < kMaxClients; ++who) {
+    if (who == number || !g_players[who].playing || g_players[who].team != g_players[number].team) continue;
+    const Bot& mate = g_bots[who];
+    count += Flat(g_players[who].at, at) < within ||
+             (mate.playing && !mate.route.empty() && Flat(g_nodes[mate.route.back()].at, at) < within);
+  }
+  return count;
+}
+
 // Somewhere to look for somebody: far from where it has looked, and not at the other end of the map.
-int32_t Search(Bot& bot, const Vec& at) {
+int32_t Search(Bot& bot, int number, const Vec& at) {
   int32_t found = -1;
   float best = -1e9f;
   for (int i = 0; i < 12; ++i) {
@@ -709,6 +759,7 @@ int32_t Search(Bot& bot, const Vec& at) {
     float good = 1500.0f;
     for (uint32_t k = 0; k < std::min<uint32_t>(bot.searches, 5); ++k)
       good = std::min(good, Flat(g_nodes[n].at, bot.searched[k]));
+    if (g_players[number].team != 0) good -= 500.0f * Mates(number, g_nodes[n].at, 700.0f);
     if (good -= far * 0.35f; good > best) best = good, found = n;
   }
   if (found >= 0) bot.searched[bot.searches++ % 5] = g_nodes[found].at;
@@ -829,7 +880,25 @@ int32_t Objective(Bot& bot, int number, const Vec& at) {
   }
 }
 
+// Somewhere off to a side to go round by, where few of its own are: -1 if nothing suits.
+int32_t Round(int number, const Vec& at, const Vec& to) {
+  const float straight = Flat(at, to);
+  if (straight < 500.0f) return -1;
+  int32_t found = -1;
+  float best = 250.0f;
+  for (int i = 0; i < 24; ++i) {
+    const int32_t n = int32_t(g_random() % g_nodes.size());
+    const Vec& by = g_nodes[n].at;
+    const float length = Flat(at, by) + Flat(by, to);
+    if (length > straight * 1.9f + 200.0f || Flat(at, by) < 200.0f || Flat(by, to) < 200.0f) continue;
+    const float aside = std::abs((to.x - at.x) * (by.y - at.y) - (to.y - at.y) * (by.x - at.x)) / straight;
+    if (const float good = aside - 250.0f * Mates(number, by, 400.0f); good > best) best = good, found = n;
+  }
+  return found;
+}
+
 void NewRoute(Bot& bot, int number, const Vec& at, int32_t time) {
+  bot.flank = 0;
   bot.covering = false;
   if (g_route_made || time < bot.rest || g_nodes.size() < 200) return;
   g_route_made = true;
@@ -849,23 +918,50 @@ void NewRoute(Bot& bot, int number, const Vec& at, int32_t time) {
   } else if (bot.chase) {
     bot.chase = false;
     to = Nearest(bot.seen);
-  } else if (g_random() % 10 < 9) {  // towards somebody: mostly whoever is near
+  } else if (g_random() % 10 < (g_players[number].team ? 7 : 9)) {  // towards somebody: mostly whoever is near
     const float spread = g_random() % 10 < 7 ? 500.0f : 5000.0f;
     float best = 1e9f;
     for (int who = 0; who < kMaxClients; ++who) {
       const Sighting& last = bot.known[who];
       if (!Enemies(number, who) || time - last.when > 15000) continue;
-      const float far = Flat(last.at, at) + Random(0.0f, spread) + (time - last.when) * 0.05f;
+      const float far = Flat(last.at, at) + Random(0.0f, spread) + (time - last.when) * 0.05f +
+                        (g_players[number].team ? 450.0f * Mates(number, last.at, 400.0f) : 0.0f);  // enough on that one
       if (far < best) best = far, bot.prey = who;
     }
     if (bot.prey >= 0) to = Nearest(bot.known[bot.prey].at);
   }
-  if (to < 0) to = Search(bot, at);
+  if (to < 0) to = Search(bot, number, at);
   for (int i = 0; i < 12 && (to < 0 || i > 0); ++i) {  // or somewhere else, the first that's far enough
     to = int32_t(g_random() % g_nodes.size());
     if (Flat(g_nodes[to].at, at) > 600.0f) break;
   }
-  if (!Route(from, to, bot.route)) {  // no way there: to one of the places there is a way to
+  g_taste = 0;
+  if (!bot.fetching && !bot.exact && !Runner(number) && bot.follow < 0) {
+    g_taste = g_random() | 1u;
+    g_crowd.clear();
+    for (int who = 0; who < kMaxClients && g_players[number].team; ++who) {
+      const Bot& mate = g_bots[who];
+      if (who == number || !g_players[who].playing || g_players[who].team != g_players[number].team) continue;
+      g_crowd[Patch(g_players[who].at)] += 0.8f;
+      uint64_t last = 0;
+      for (size_t i = mate.next; mate.playing && i < mate.route.size(); i += 4)
+        if (const uint64_t patch = Patch(g_nodes[mate.route[i]].at); patch != last) g_crowd[patch] += 0.8f, last = patch;
+    }
+  }
+  bool found_way = false;
+  const bool holds = g_goal.mode == kCapture && !g_goal.at.empty() && Flat(at, g_goal.at[0]) < 400.0f;
+  if (g_taste && !holds && Chance(0.05f + TraitsOf(number).flank))
+    if (const int32_t by = Round(number, at, g_nodes[to].at); by >= 0 && Route(from, by, bot.route)) {
+      std::vector<int32_t> rest;
+      if (Route(by, to, rest)) {
+        bot.flank = bot.route.size();
+        bot.route.insert(bot.route.end(), rest.begin() + 1, rest.end());
+        found_way = true, ++g_flanks;
+      }
+    }
+  if (!found_way) found_way = Route(from, to, bot.route);
+  g_taste = 0;
+  if (!found_way) {  // no way there: to one of the places there is a way to
     ++g_detours;
     bot.exact = false;
     if (bot.fetching) bot.fetching = false, bot.not_item = bot.item, bot.not_item_until = time + 30000;
@@ -1220,7 +1316,16 @@ bool Dazed(Bot& bot, int number, int32_t time, float seconds, Command& c) {
   if (bot.enemy >= 0) bot.fire_until = time + int32_t(Random(300.0f, 1200.0f)), bot.last_enemy = -1;
   bot.enemy = -1, bot.health = me.health;
   if (time >= bot.stagger_until) {
-    g_dazed += bot.stagger_until == 0 || time - bot.stagger_until > 1000;
+    if (bot.stagger_until == 0 || time - bot.stagger_until > 1000) {
+      ++g_dazed;
+      const Burst* by = nullptr;
+      for (const Burst& burst : g_bursts)
+        if (time - burst.when < 1000 && (!by || Flat(burst.at, me.at) < Flat(by->at, me.at))) by = &burst;
+      REXLOG_INFO("bots: bot {} dazed for {:.1f} s by {}", number, (me.dazed_until - time) / 1000.0f,
+                  !by ? std::string("something")
+                      : fmt::format("a {} of player {}'s, {:.0f} away", by->kind == kFlash ? "flash" : "concussion",
+                                    by->owner, Flat(by->at, me.at)));
+    }
     bot.stagger = Random(-180.0f, 180.0f), bot.stagger_until = time + int32_t(Random(400.0f, 900.0f));
   }
   TurnTo(bot, bot.yaw + std::sin(time / 250.0f) * 12.0f, 10.0f, 90.0f * seconds);
@@ -1426,6 +1531,43 @@ bool Return(Bot& bot, const Player& me, int32_t time, float seconds, Command& c)
   return true;
 }
 
+// Goes to somebody on its side who's being shot at: the two nearest who have nobody to fight themselves, four for Bond.
+void Help(Bot& bot, int number, int32_t time) {
+  const Player& me = g_players[number];
+  if (me.team == 0 || Runner(number) || me.best < kArmed || me.health * 2 < bot.most_health || time - bot.help_at < 9000)
+    return;
+  for (int mate = 0; mate < kMaxClients; ++mate) {
+    const Player& other = g_players[mate];
+    if (mate == number || !other.playing || other.team != me.team || time - other.hurt_at > 1200) continue;
+    const bool bond = Runner(mate);
+    const float far = Flat(other.at, me.at);
+    if (far < 80.0f || far > (bond ? 2500.0f : 1000.0f)) continue;
+    if (!bond && Mates(number, other.at, 450.0f) > 2) continue;  // (one of them is the one who's hurt) enough there
+    int nearer = 0;
+    for (int who = 0; who < kMaxClients; ++who) {
+      const Player& third = g_players[who];
+      if (who == number || who == mate || !g_bots[who].playing || !third.playing || third.team != me.team) continue;
+      const bool going = g_bots[who].helping == mate && time - g_bots[who].help_at < 5000;
+      nearer += going || (g_bots[who].enemy < 0 && !Runner(who) && Flat(third.at, other.at) < far);
+    }
+    if (nearer >= (bond ? 4 : 2)) continue;
+    // To where the enemy is, if anybody of its side knows; else to the one who's hurt.
+    Vec to = other.at;
+    float best = 1800.0f;
+    for (int who = 0; who < kMaxClients; ++who) {
+      const Sighting& last = bot.known[who];
+      if (!Enemies(number, who) || time - last.when > 3000) continue;
+      if (const float off = Flat(last.at, other.at); off < best) best = off, to = last.at;
+    }
+    if (g_goal.mode == kCapture && !g_goal.at.empty() && Flat(to, g_goal.at[0]) >= 500.0f) continue;  // the zone first
+    bot.helping = mate, bot.help_at = time;
+    bot.seen = to, bot.chase = true, bot.rest = 0, bot.hold_until = 0;
+    bot.route.clear(), bot.next = 0, bot.exact = false, bot.fetching = false;
+    ++g_helps;
+    return;
+  }
+}
+
 Command Decide(Bot& bot, int number, Tracer& trace, int32_t time) {
   const Player& me = g_players[number];
   const Vec at = me.at;
@@ -1465,6 +1607,7 @@ Command Decide(Bot& bot, int number, Tracer& trace, int32_t time) {
   }
   if (Grenade(bot, number, time, seconds, c)) return c;
   if (Cover(bot, number, time, seconds, c)) return c;
+  Help(bot, number, time);
 
   if (Flat(bot.was, at) > 24.0f) {
     if (bot.was_at) bot.moved = true;
@@ -1479,7 +1622,8 @@ Command Decide(Bot& bot, int number, Tracer& trace, int32_t time) {
   c.weapon = bot.weapon;
   if (time - bot.heard_at > 2500 && !bot.chase && !bot.fetching)  // shots nearby: go and look
     for (int who = 0; who < kMaxClients; ++who)
-      if (Enemies(number, who) && g_players[who].shooting && Flat(g_players[who].at, at) < 1600.0f) {
+      if (Enemies(number, who) && g_players[who].shooting && Flat(g_players[who].at, at) < 1600.0f &&
+          (me.team == 0 || Mates(number, g_players[who].at, 700.0f) < 2)) {
         bot.heard_at = time, bot.seen = g_players[who].at, bot.chase = true;
         bot.route.clear(), bot.next = 0;
         break;
@@ -1505,7 +1649,7 @@ Command Decide(Bot& bot, int number, Tracer& trace, int32_t time) {
     bot.was_at = time;
     return c;
   }
-  if (bot.prey >= 0 && !bot.route.empty() && time - bot.route_at > 2000 && me.ground &&
+  if (bot.prey >= 0 && !bot.route.empty() && bot.next >= bot.flank && time - bot.route_at > 2000 && me.ground &&
       (!Enemies(number, bot.prey) || Flat(bot.known[bot.prey].at, g_nodes[bot.route.back()].at) > 250.0f))
     NewRoute(bot, number, at, time);  // it has gone elsewhere
   if (bot.follow >= 0 && !bot.route.empty() && time - bot.route_at > 1500 && me.ground &&
@@ -1575,7 +1719,7 @@ Command Decide(Bot& bot, int number, Tracer& trace, int32_t time) {
   Advance(bot, at);
   if (bot.next >= bot.route.size()) return c;
   const Node& to = g_nodes[bot.route[bot.next]];
-  if (me.ground && (Flat(to.at, at) > 120.0f || to.at.z - at.z > 60.0f)) {  // fell, or was pushed off it
+  if (me.ground && (Flat(to.at, at) > 120.0f || to.at.z - at.z > 66.0f)) {  // fell, or was pushed off it
     bot.route.clear(), bot.next = 0;
     return c;
   }
@@ -1602,7 +1746,21 @@ Command Decide(Bot& bot, int number, Tracer& trace, int32_t time) {
     bot.yaw = Turn(bot.yaw + std::clamp(Turn(want - bot.yaw), -most, most));
   }
   c.yaw = bot.yaw;
-  Walk(c, std::atan2(to.at.y - at.y, to.at.x - at.x) * kDegrees);
+  float direction = std::atan2(to.at.y - at.y, to.at.x - at.x) * kDegrees;
+  if (held > 250)  // somebody's in the way: past them on the right, as they'll do
+    for (int who = 0; who < kMaxClients; ++who) {
+      const Player& other = g_players[who];
+      if (who == number || !other.playing || Flat(other.at, at) > 50.0f || std::abs(other.at.z - at.z) > 60.0f) continue;
+      if (std::abs(Turn(std::atan2(other.at.y - at.y, other.at.x - at.x) * kDegrees - direction)) > 70.0f) continue;
+      for (const float aside : {-70.0f, 70.0f, 180.0f}) {
+        const float way = (direction + aside) / kDegrees;
+        if (Find({at.x + std::cos(way) * 30.0f, at.y + std::sin(way) * 30.0f, at.z}, 25.0f) < 0) continue;
+        direction += aside;
+        break;
+      }
+      break;
+    }
+  Walk(c, direction);
   // Runs when it's going about straight ahead (the game wants the stick well forward); let go now and then, as it takes
   // a new press after a pause for breath.
   const bool busy = reload || me.reloading || watching || (c.buttons & (kButtonJump | kButtonUse));
@@ -1848,6 +2006,15 @@ void Frame(PPCContext& ctx, uint8_t* base) {
   const uint32_t limit = LoadBE32(base + kMaxClientsDvar);
   const uint32_t clients = first && limit ? std::min(LoadBE32(base + limit + 12), uint32_t(kMaxClients)) : 0;
   LearnWeapons(base);
+  if (const uint32_t dvar = LoadBE32(base + kJumpDvar)) {
+    const float jump = std::clamp(LoadBEFloat(base + dvar + 12) - 5.0f, 20.0f, 60.0f);
+    if (std::abs(jump - g_jump) > 0.5f) {  // another mode: what can be reached is another matter
+      REXLOG_INFO("bots: they jump {:.0f} high", jump);
+      g_jump = jump;
+      g_nodes.clear(), g_cells.clear(), g_visits.clear(), g_open = 0, g_done_logged = false;
+      for (Bot& bot : g_bots) bot.route.clear(), bot.next = 0, bot.flank = 0, bot.off_to = -1, bot.covering = false;
+    }
+  }
   if (std::abs(time - g_items_at) >= 200) {
     g_items_at = time;
     g_items.clear();
@@ -1859,6 +2026,7 @@ void Frame(PPCContext& ctx, uint8_t* base) {
       g_items.push_back({LoadVec(e + 0x164), weapon, LoadBE32(e + 0xA0)});
     }
   }
+  const std::vector<Missile> before = std::move(g_missiles);
   g_missiles.clear();
   for (uint32_t i = kMaxClients; i < kMaxEntities; ++i) {
     const uint8_t* e = base + kEntities + i * kEntitySize;
@@ -1866,6 +2034,10 @@ void Frame(PPCContext& ctx, uint8_t* base) {
     if (LoadBE32(e + 4) != 5 || !e[0x128] || weapon >= kWeaponCount || g_throwables[weapon].kind == kNoThrow) continue;
     g_missiles.push_back({i, LoadVec(e + 0x164), g_throwables[weapon].kind, int(LoadBE32(e + 0x17C))});
   }
+  for (const Missile& was : before)
+    if (was.kind != kFrag && std::none_of(g_missiles.begin(), g_missiles.end(),
+                                          [&](const Missile& now) { return now.entity == was.entity; }))
+      g_bursts[g_burst++ % 8] = {was.at, was.kind, was.owner, time};
   bool people = false;  // somebody who isn't a bot is playing
   for (Player& player : g_players) player.playing = false;
   for (uint32_t i = 0; i < clients; ++i) {
@@ -1896,7 +2068,10 @@ void Frame(PPCContext& ctx, uint8_t* base) {
     player.shooting = (LoadBE32(p + 0x33D4) & kButtonAttack) != 0;
     player.at = LoadVec(p + 32), player.yaw = LoadBEFloat(p + 0x120);
     player.eyes = std::clamp(LoadBEFloat(p + 0x12C), 10.0f, 70.0f);
-    player.team = LoadBE32(p + 0x3310), player.health = int32_t(LoadBE32(entity + 0x1CC));
+    const int32_t health = int32_t(LoadBE32(entity + 0x1CC));
+    if (time < player.hurt_at || !player.playing) player.hurt_at = -1000000;
+    else if (health < player.health) player.hurt_at = time;
+    player.team = LoadBE32(p + 0x3310), player.health = health;
     if (player.playing && player.ground) Seed(trace, player.at);
   }
   Explore(trace, people);  // more of it at a time while the player's still in the menus
@@ -1904,10 +2079,10 @@ void Frame(PPCContext& ctx, uint8_t* base) {
   if (time - g_goal_at >= 250 || time < g_goal_at) g_goal_at = time, ReadGoal(ctx, base);
   if (time - g_summary_at > 30000) {
     if (g_summary_at)
-      REXLOG_INFO("bots: so far {} spawns, {} fights, {} swings, {} grenades ({} run from, {} times dazed), {} times into cover ({} well again), {} weapons fetched ({} on the ground), {} "
+      REXLOG_INFO("bots: so far {} spawns, {} fights, {} swings, {} grenades ({} run from, {} times dazed), {} times into cover ({} well again), {} times to help, {} ways round, {} weapons fetched ({} on the ground), {} "
                   "routes finished, {} stuck, {} places without a way there; {} goals got to, {} bombs defused; the "
                   "mode: {}",
-                  g_spawns, g_fights, g_swings, g_grenades, g_dodges, g_dazed, g_covers, g_recovered, g_fetched, g_items.size(), g_reached, g_stuck, g_detours,
+                  g_spawns, g_fights, g_swings, g_grenades, g_dodges, g_dazed, g_covers, g_recovered, g_helps, g_flanks, g_fetched, g_items.size(), g_reached, g_stuck, g_detours,
                   g_places, g_defused, g_goal_text);
     g_summary_at = time;
   }

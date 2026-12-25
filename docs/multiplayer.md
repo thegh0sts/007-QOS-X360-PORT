@@ -43,7 +43,7 @@ To play without other people, or to fill a match, set **Number of bots** (up to 
 - One bot leaves for each other player who joins, and comes back when they go. Only the host's settings count.
 - There are no bots in Xbox LIVE matches.
 
-> Bots are new. They've been played with in Classic; the other modes have had less testing, so please report anything odd.
+> Bots are new. They've been played with in Classic and Team Deathmatch; the other modes have had less testing, so please report anything odd.
 
 ## Playing over the internet
 
