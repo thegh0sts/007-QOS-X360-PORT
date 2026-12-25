@@ -2052,6 +2052,43 @@ TEXT = {
     'Detailed': ('Detailliert', 'Détaillé', 'Detallado', 'Dettagliato'),
     'Bilinear': ('Bilinear', 'Bilinéaire', 'Bilineal', 'Bilineare'),
     'Max': ('Max', 'Max', 'Máx.', 'Max'),
+    'Bots': ('Bots', 'Bots', 'Bots', 'Bot'),
+    'Number of bots': ('Anzahl der Bots', 'Nombre de bots', 'Número de bots', 'Numero di bot'),
+    'Computer players to fill your matches.': (
+        'Computerspieler, die deine Partien auffüllen.',
+        "Des joueurs contrôlés par l'ordinateur pour compléter vos parties.",
+        'Jugadores controlados por el ordenador para completar tus partidas.',
+        'Giocatori controllati dal computer per riempire le tue partite.'),
+    'They join matches you host, on every map and in every mode. One leaves when another player joins and comes back when '
+    'they go. Not in Xbox LIVE matches.': (
+        'Sie treten Partien bei, die du hostest, auf jeder Karte und in jedem Modus. Einer geht, wenn ein anderer Spieler '
+        'beitritt, und kommt zurück, wenn dieser geht. Nicht in Xbox-LIVE-Partien.',
+        "Ils rejoignent les parties que vous hébergez, sur toutes les cartes et dans tous les modes. L'un d'eux part quand "
+        "un autre joueur arrive et revient quand ce joueur s'en va. Pas dans les parties Xbox LIVE.",
+        'Se unen a las partidas que alojes, en todos los mapas y modos. Uno se va cuando entra otro jugador y vuelve '
+        'cuando este se marcha. No en partidas de Xbox LIVE.',
+        'Entrano nelle partite che ospiti, su ogni mappa e in ogni modalità. Uno esce quando entra un altro giocatore e '
+        'torna quando questo se ne va. Non nelle partite Xbox LIVE.'),
+    'Bot difficulty': ('Schwierigkeit der Bots', 'Difficulté des bots', 'Dificultad de los bots',
+                       'Difficoltà dei bot'),
+    'How well they aim and how fast they react.': (
+        'Wie gut sie zielen und wie schnell sie reagieren.',
+        'Leur précision et leur vitesse de réaction.',
+        'Su puntería y su velocidad de reacción.',
+        'Quanto mirano bene e quanto reagiscono in fretta.'),
+    'Mixed gives each bot a skill of its own. The bots have the same health, weapons and ammunition as you at every '
+    'difficulty.': (
+        'Gemischt gibt jedem Bot ein eigenes Können. Auf jeder Stufe haben die Bots dieselbe Gesundheit, dieselben Waffen '
+        'und dieselbe Munition wie du.',
+        'Mixte donne à chaque bot son propre niveau. Quelle que soit la difficulté, les bots ont la même santé, les mêmes '
+        'armes et les mêmes munitions que vous.',
+        'Mixta da a cada bot su propio nivel. En todas las dificultades, los bots tienen la misma salud, las mismas armas '
+        'y la misma munición que tú.',
+        'Mista dà a ogni bot una sua abilità. A ogni difficoltà i bot hanno la stessa salute, le stesse armi e le stesse '
+        'munizioni che hai tu.'),
+    'Easy': ('Leicht', 'Facile', 'Fácil', 'Facile'),
+    'Hard': ('Schwer', 'Difficile', 'Difícil', 'Difficile'),
+    'Mixed': ('Gemischt', 'Mixte', 'Mixta', 'Mista'),
     'Hit markers': ('Treffermarkierungen', 'Marqueurs de touche', 'Marcadores de impacto', 'Indicatori di colpo'),
     'The mark at the crosshair when a shot hits an enemy. In multiplayer its sound still plays.': (
         'Die Markierung am Fadenkreuz, wenn ein Schuss einen Gegner trifft. Im Mehrspieler bleibt der Ton.',

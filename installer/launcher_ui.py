@@ -363,13 +363,13 @@ class Selector(Control):
 
 
 class Slider(tk.Frame):
-    """A value in a range: click or drag; Left and Right when it has the keyboard."""
+    """A value in a range: click or drag; Left and Right when it has the keyboard. zero: what 0 is called."""
 
-    def __init__(self, parent, var, lo, hi, step, unit="", bg=None):
+    def __init__(self, parent, var, lo, hi, step, unit="", bg=None, zero=None):
         bg = bg or BG
         super().__init__(parent, bg=bg, width=px(CONTROL_WIDTH), height=px(44))
         self.pack_propagate(False)
-        self.var, self.lo, self.hi, self.step, self.unit = var, lo, hi, step, unit
+        self.var, self.lo, self.hi, self.step, self.unit, self.zero = var, lo, hi, step, unit, zero
         self.value = tk.Label(self, font=text(14, True), fg=FG, bg=bg, anchor="e")
         self.value.pack(side="right", fill="y")
         self.bar = tk.Canvas(self, width=px(CONTROL_WIDTH - 64), height=px(44), bg=bg, highlightthickness=0, bd=0,
@@ -410,7 +410,7 @@ class Slider(tk.Frame):
         focused = self.bar.focus_get() is self.bar if self.bar.winfo_exists() else False
         self.bar.create_oval(x - 8, y - 8, x + 8, y + 8, fill=ACCENT, outline=FG if focused else KNOB, width=px(2))
         scale_up(self.bar)
-        self.value.configure(text=f"{now}{self.unit}")
+        self.value.configure(text=self.zero if self.zero and now == 0 else f"{now}{self.unit}")
 
 
 class Field(tk.Canvas):

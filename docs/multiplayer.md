@@ -35,6 +35,16 @@ Every player chooses **SYSTEM LINK** in the multiplayer menu.
 
 All players' PCs must be on the same network (the same router, or the same virtual network: see below).
 
+## Bots
+
+To play without other people, or to fill a match, set **Number of bots** (up to 11) and **Bot difficulty** on the launcher's
+**Multiplayer** tab, then host a match with **Create Game** and **Start Match**. They play on every map and in every mode.
+
+- One bot leaves for each other player who joins, and comes back when they go. Only the host's settings count.
+- There are no bots in Xbox LIVE matches.
+
+> Bots are new. They've been played with in Classic; the other modes have had less testing, so please report anything odd.
+
 ## Playing over the internet
 
 System Link finds games with LAN broadcasts, so players in different places need to be on one virtual network:

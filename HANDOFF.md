@@ -1904,6 +1904,15 @@ copy of the own47 build, weren't rebuilt).
 
 ## Resume here
 
+- **Multiplayer bots (25 Dec, asked for by a player for offline play): `--mp_bots=N`, mp/src/bots.cpp (its header has the
+  addresses and how each part works).** Launcher: Multiplayer page, Bots, off by default. Seen working by the user on the
+  US disc: Classic (script "os") on Barge and Miami, 8 bots: joining under made-up names, finding their way, fighting,
+  fetching weapons ("much more lively", 25 Dec 11:48). **Not run in the game yet:** every other mode (kits, teams, capture
+  points, Bond Escape, Bond Versus, Golden Gun), throwing and fetching grenades, taking cover, a bot leaving as a person
+  joins, 11 bots, the launcher's settings, the Italian disc. Those passed offline: the bot code was run on the collision
+  read out of all 12 maps' files (13166 places to walk on Barge, 13353 in the game), without the maps' static models, doors
+  and glass; it says nothing about balance. Bots are left out of Xbox LIVE matches. Next: helping teammates, personalities
+  and weapons to match, flanking, jobs in capture points, bots per side.
 - **Multiplayer at 21:9 (24 Dec), the main feature of 0.6.0: built, tested by the user on the US disc at 3440x1440.**
   mp/src/widescreen.cpp, single player's at default_mp.xex's addresses (its header lists the pairs; the functions are the
   same code). Italian addresses in editions/it/mp.map. The launcher only needed new texts: the ratio already went into

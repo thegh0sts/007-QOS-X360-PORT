@@ -22,6 +22,7 @@ set(QOS_MP_SOURCES
     src/relaunch_log.cpp
     src/frame_rate_fov.cpp
     src/widescreen.cpp
+    src/bots.cpp
     src/glow_hook.cpp
     src/console_log.cpp
     src/dlc_folder.cpp

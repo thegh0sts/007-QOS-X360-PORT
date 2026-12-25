@@ -18,11 +18,17 @@ REXCVAR_DEFINE_BOOL(hit_markers, true, "Game", "Show the hit marker when a shot 
 
 REX_EXTERN(__imp__sub_82274EE0);  // the script loader's source text (r4 the file name; returns the text)
 
+namespace qosmp::bots {
+void OnScript(const char* name, char* text);  // bots.cpp: adds bots (--mp_bots)
+}  // namespace qosmp::bots
+
 extern "C" REX_FUNC(sub_82274EE0) {
   const uint32_t name_address = ctx.r4.u32;
   __imp__sub_82274EE0(ctx, base);
-  if (REXCVAR_GET(hit_markers) || !name_address || !ctx.r3.u32) return;
+  if (!name_address || !ctx.r3.u32) return;
   const char* name = reinterpret_cast<const char*>(base + name_address);
+  qosmp::bots::OnScript(name, reinterpret_cast<char*>(base + ctx.r3.u32));
+  if (REXCVAR_GET(hit_markers)) return;
   if (std::strcmp(name, "maps/mp/gametypes/_damagefeedback.gsc") != 0) return;
   char* text = reinterpret_cast<char*>(base + ctx.r3.u32);
   static constexpr char kShow[] = "self.hud_damagefeedback.alpha = 1;";
