@@ -1904,6 +1904,12 @@ copy of the own47 build, weren't rebuilt).
 
 ## Resume here
 
+- **Release 0.6.0 prepared (25 Dec, user: "release as 0.6.0"):** QOS_RELEASE, launcher VERSION and GAME_VERSION 0.6.0 (installs
+  rebuild), the same SDK bundle qos33, notes docs/releases/0.6.0.md: bots, multiplayer at 21:9, achievements in System Link,
+  the pop-ups. Tag v0.6.0 on the release commit by its ID, wait for launcher.yml and linux.yml, check the draft, publish.
+  The bots without the lobby names were run once more on the US disc (log 081: six joined, 2 with and 4 against).
+  Players are asked to report on: other maps, a second person joining a match with bots. Not run: proximity mines, the German
+  and Spanish discs, bots on Linux.
 - **The Italian disc's multiplayer didn't install from a local launcher build (25 Dec): "0x821005C8 from 0x82120CFC - target not
   in any function".** Not the edition's map: codegen writes generated/rexglue.cmake (and mp/'s) anew when the game is built in
   this folder, with the original manifest in it, and the local launcher build packed that. Releases are built from the committed
