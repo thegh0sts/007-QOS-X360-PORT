@@ -1912,9 +1912,11 @@ copy of the own47 build, weren't rebuilt).
   6 against 6 at 60 FPS; the capture point mode (koth) on Barge: the bots took the zone 5 times in 90 s (log 059). Names,
   kits, types to tell apart (soldier, rusher, flanker, sniper, camper), grenades, cover, helping, flanking, the user's flash
   blinding a bot. jump_height is 64 in Classic and 39 elsewhere: read from the game, less 5.
-  **Bunching up in team deathmatch** (user, 25 Dec, twice): after the second round of changes the log says "bunched up" 21%
-  of the time (two or more of its side within 300) at 6 against 6 on Barge, where the simulation says 3%. The game has
-  teams respawn together; not heard back from the user on that build yet.
+  **Bunching up in team deathmatch** (user, 25 Dec: "around 2 in such close proximity"): the game has a side respawn at one
+  point (avoidSpawnReuse skips teammates). In tdm and koth the script now brings bots back 700 from living teammates
+  (BotSpawn), and a third bot next to two goes elsewhere (Third; "went elsewhere" in the log). On Barge, 6 against 6, the
+  log's "bunched up" went from 21% to 7%, nearly all of it in the first minute, when each side starts together; respawns
+  beside a teammate from 25 of 54 to 2 of 49 (logs 061, 062).
   **Not run in the game yet:** Bond Escape, Bond Versus, Golden Gun, a bot leaving as a person joins (and whether a full
   match shows in System Link's list), the launcher's settings, the Italian disc, ten of the maps. Those passed offline: the
   bot code was run on the collision read out of all 12 maps' files, without the maps' static models, doors and glass; it

@@ -55,6 +55,11 @@
 // Weapon definition: +0x5D8 speed, +0x5DC speed upwards. A flash or a concussion leaves the player state with when it
 // began (+0x1120) and how long it lasts (+0x1124, ms): players' screens show it, and bots act on it here (Dazed).
 //
+// Apart (user, 25 Dec: "around 2 in such close proximity"): the game brings a side back at one place, one after another (it
+// keeps off places the other side has just used, not its own: _spawnlogic.gsc, avoidSpawnReuse), so in the modes where
+// that's so our script has bots come back 700 from anybody of theirs (BotSpawn); and a third one next to two goes elsewhere
+// (Third).
+//
 // Ways (Route, Unwelcome): each route has a taste of its own, and in team modes keeps off where others on its side are or
 // go; and some go round by the side (Round; user, 25 Dec: most battles were on one side of the map, as the game has teams respawn together).
 //
@@ -648,6 +653,8 @@ struct Bot {
   int perch = -1;                                      // which of g_perches its route goes to
   Vec last_perch;
   size_t flank = 0;                                    // its route goes round by a place this far along; 0: it doesn't
+  bool split = false;                                  // it goes elsewhere, as there are two here already
+  int32_t split_at = 0;
   int helping = -1;                                    // somebody on its side it goes to help, and since when
   int32_t help_at = -1000000;
   bool covering = false;                               // on its way into cover (its route), or in it
@@ -704,7 +711,7 @@ Bot g_bots[kMaxClients];
 Traits g_traits[kMaxClients];
 int32_t g_together_at = 0;
 uint32_t g_together = 0, g_together_of = 0;  // looks at a bot, and those with two or more of its side close by
-uint32_t g_dodges = 0, g_dazed = 0, g_covers = 0, g_recovered = 0, g_helps = 0, g_flanks = 0, g_stays = 0;
+uint32_t g_dodges = 0, g_dazed = 0, g_covers = 0, g_recovered = 0, g_helps = 0, g_flanks = 0, g_stays = 0, g_splits = 0;
 uint32_t g_swings = 0, g_grenades = 0, g_fetched = 0, g_places = 0, g_defused = 0;
 uint32_t g_reached = 0, g_stuck = 0, g_spawns = 0, g_detours = 0, g_fights = 0;
 int32_t g_last_time = 0, g_summary_at = 0;
@@ -793,6 +800,18 @@ int Mates(int number, const Vec& at, float within) {
              (mate.playing && !mate.route.empty() && Flat(g_nodes[mate.route.back()].at, at) < within);
   }
   return count;
+}
+
+// Whether a bot is one too many: two or more of its side with a lower number are close by.
+bool Third(int number) {
+  const Player& me = g_players[number];
+  if (me.team == 0) return false;
+  int close = 0;
+  for (int who = 0; who < number; ++who) {
+    const Player& mate = g_players[who];
+    close += mate.playing && mate.team == me.team && Flat(mate.at, me.at) < 300.0f && std::abs(mate.at.z - me.at.z) < 100.0f;
+  }
+  return close >= 2;
 }
 
 // Somewhere to look for somebody: far from where it has looked, and not at the other end of the map.
@@ -1016,9 +1035,12 @@ void NewRoute(Bot& bot, int number, const Vec& at, int32_t time) {
     bot.fetching = to >= 0, bot.item = g_items[item].at, bot.item_since = 0;
   }
   const bool near_zone = g_goal.mode != kCapture || g_goal.at.empty() || Flat(bot.seen, g_goal.at[0]) < 500.0f;
-  const bool captures = Capturer(number);
+  const bool captures = Capturer(number), split = bot.split;
+  bot.split = false;
+  if (split) bot.chase = false;
   const bool crowded = g_players[number].team != 0 && Mates(number, bot.seen, 450.0f) >= 2;  // enough after that one
   if (Runner(number) || !near_zone || crowded || (captures && !InZone(bot.seen, 200.0f))) bot.chase = false;
+  if (split && !captures && to < 0) to = Search(bot, number, at);
   const Type type = TraitsOf(number).type;
   bot.perch = -1;
   if (to < 0 && type >= kMarksman && !Runner(number) && !captures && g_players[number].best >= kArmed && !g_perches.empty()) {
@@ -1066,7 +1088,7 @@ void NewRoute(Bot& bot, int number, const Vec& at, int32_t time) {
   }
   bool found_way = false;
   const bool holds = g_goal.mode == kCapture && !g_goal.at.empty() && Flat(at, g_goal.at[0]) < 400.0f;
-  if (g_taste && !holds && !(captures && Chance(0.6f)) && Chance(0.05f + TraitsOf(number).flank + (Mates(number, at, 400.0f) >= 2 ? 0.4f : 0.0f)))
+  if (g_taste && !holds && (split || !(captures && Chance(0.6f))) && Chance(split ? 1.0f : 0.05f + TraitsOf(number).flank + (Mates(number, at, 400.0f) >= 2 ? 0.4f : 0.0f)))
     if (const int32_t by = Round(number, at, g_nodes[to].at); by >= 0 && Route(from, by, bot.route)) {
       std::vector<int32_t> rest;
       if (Route(by, to, rest)) {
@@ -1847,6 +1869,12 @@ Command Decide(Bot& bot, int number, Tracer& trace, int32_t time) {
     bot.was_at = time;
     return c;
   }
+  if (time - bot.split_at > 5000 && time >= bot.hold_until && me.ground && !Runner(number) && bot.follow < 0 && !bot.fetching &&
+      !InZone(at, 500.0f) && Third(number)) {
+    bot.split = true, bot.split_at = time, bot.rest = 0, bot.heard_at = time + 2500;
+    ++g_splits;
+    NewRoute(bot, number, at, time);
+  }
   if (bot.prey >= 0 && !bot.route.empty() && bot.next >= bot.flank && time - bot.route_at > 2000 && me.ground &&
       (!Enemies(number, bot.prey) || Flat(bot.known[bot.prey].at, g_nodes[bot.route.back()].at) > 250.0f))
     NewRoute(bot, number, at, time);  // it has gone elsewhere
@@ -2328,10 +2356,10 @@ void Frame(PPCContext& ctx, uint8_t* base) {
   }
   if (time - g_summary_at > 30000) {
     if (g_summary_at)
-      REXLOG_INFO("bots: so far {} spawns, {} fights, {} swings, {} grenades ({} run from, {} times dazed), {} times into cover ({} well again), {} times to help, {} ways round, {} long stays, {} weapons fetched ({} on the ground), {} "
+      REXLOG_INFO("bots: so far {} spawns, {} fights, {} swings, {} grenades ({} run from, {} times dazed), {} times into cover ({} well again), {} times to help, {} ways round, {} long stays, {} went elsewhere, {} weapons fetched ({} on the ground), {} "
                   "routes finished, {} stuck, {} places without a way there; {} goals got to, {} bombs defused; "
                   "bunched up {:.0f}% of the time; the mode: {}",
-                  g_spawns, g_fights, g_swings, g_grenades, g_dodges, g_dazed, g_covers, g_recovered, g_helps, g_flanks, g_stays, g_fetched, g_items.size(), g_reached, g_stuck, g_detours,
+                  g_spawns, g_fights, g_swings, g_grenades, g_dodges, g_dazed, g_covers, g_recovered, g_helps, g_flanks, g_stays, g_splits, g_fetched, g_items.size(), g_reached, g_stuck, g_detours,
                   g_places, g_defused, 100.0f * g_together / std::max(g_together_of, 1u), g_goal_text);
     for (int i = 0; i < kMaxClients; ++i)
       if (const Player& player = g_players[i]; player.playing)
@@ -2431,6 +2459,11 @@ constexpr char kScript[] = R"(init()
 	if(level.teamBased&&level.gametype!="vs")even="1";
 	setdvar("bots_even",even);
 	moved=0;
+	if(level.gametype=="tdm"||level.gametype=="koth")
+	{
+		level.playersSpawn=level.onSpawnPlayer;
+		level.onSpawnPlayer=::BotSpawn;
+	}
 	thread Goals();
 	for(;;)
 	{
@@ -2478,6 +2511,41 @@ constexpr char kScript[] = R"(init()
 		}
 		wait .1;
 	}
+}
+BotSpawn()
+{
+	if(!isdefined(self.bot)||level.useStartSpawns)
+	{
+		self [[level.playersSpawn]]();
+		return;
+	}
+	all=level.spawn_generic;
+	if(level.gametype=="koth"&&isdefined(level.capturePoint)&&isdefined(level.capturePoint.outerSpawns))all=level.capturePoint.outerSpawns;
+	free=[];
+	if(isdefined(all))
+	{
+		p=getentarray("player","classname");
+		for(i=0;i<all.size;i++)
+		{
+			near=0;
+			for(k=0;k<p.size;k++)
+			{
+				if(p[k]==self||p[k].sessionstate!="playing"||!isdefined(p[k].pers["team"])||p[k].pers["team"]!=self.pers["team"])continue;
+				if(distance(p[k].origin,all[i].origin)<700)near=1;
+			}
+			if(!near)free[free.size]=all[i];
+		}
+	}
+	at=undefined;
+	if(free.size>1)at=maps\mp\gametypes\_spawnlogic::getSpawnpoint_NearTeam(free);
+	if(!isdefined(at))
+	{
+		self [[level.playersSpawn]]();
+		return;
+	}
+	self.usingObj=undefined;
+	self.lowerMessageOverride=undefined;
+	self spawn(at.origin,at.angles);
 }
 Kit()
 {
