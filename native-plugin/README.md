@@ -16,6 +16,7 @@ applied to Skullburglar's renderer:
   loading screens and one at a time during play, with a note in the corner. `<title id>.prepared` beside the pipeline
   cache has a line for each GPU, driver, render scale and renderer build that's done. `--shader_screen=off` turns it off;
   `BOTS_GFX_WARMUP_SLOW_MS=200` makes the compiling slow, for tests.
+- 0128 `BOTS_GFX_MSAA_OFF=1`: the 3D view without the game's 2x MSAA (drawn supersampled otherwise), half the pixels.
 
 Until 22 Nov the SDK folder (`C:\rexglue-src`) was shared with Bourne and Eat Lead, and the project whose
 `build_native.bat` ran last decided the renderer; 007 now builds in its own folder. 0016 and 0017 should be harmless for the other two but haven't been tested there.

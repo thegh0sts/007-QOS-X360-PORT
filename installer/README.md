@@ -15,8 +15,9 @@ Nothing from the game ships with it. Running the installer again resumes where i
 | Tab | Setting | How it's applied |
 |---|---|---|
 | Display | Fullscreen, output resolution | `--fullscreen`, `--resolution` (or `--video_mode_*` and `--window_*` windowed) |
-| Display | Render resolution | `BOTS_GFX_RENDER_SCALE` 1 / 2 / 3 (the game draws 1280×720) |
+| Display | Render resolution | `BOTS_GFX_RENDER_SCALE` 0.67 (480p) / 1 / 1.5 / 2 / 3 (the game draws 1280×720) |
 | Display | Anti-aliasing | `BOTS_GFX_FXAA` 1 / 2 (native renderer patch 0010) |
+| Display | Original edge smoothing | off: `BOTS_GFX_MSAA_OFF=1` (native renderer patch 0128) |
 | Display | Upscaling: bilinear, AMD FSR 1, AMD CAS | `--present_effect=fsr` / `cas` (the runtime presenter's FidelityFX EASU + RCAS, or CAS) |
 | Display | Frame rate 30 / 40 / 50 / 60 | `--frame_rate` (`src/fps_unlock.cpp`) |
 | Display | V-sync | `--vsync` |

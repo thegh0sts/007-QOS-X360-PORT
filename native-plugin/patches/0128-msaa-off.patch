@@ -1,0 +1,58 @@
+qos: BOTS_GFX_MSAA_OFF=1 (27 Dec), for GPUs that can't keep up (an Intel laptop's, a Steam Deck). The game draws its 3D view
+with 2x MSAA, which the renderer draws supersampled (0002): 1024x1216 pixels shaded for a 1024x608 view. Off, it's drawn at
+one pixel each; edges are left to SMAA. Only 2x surfaces: 4x ones are how the XDK clears (Blood Stone's version of this
+switch turned those off too and broke its picture). In the traces the clears start at the corner and cover the view.
+diff --git a/src/gfx/vk/draw.cpp b/src/gfx/vk/draw.cpp
+--- a/src/gfx/vk/draw.cpp
++++ b/src/gfx/vk/draw.cpp
+@@ -1706,7 +1706,10 @@
+   if (vte.vtx_w0_fmt) flags |= Translator::kSysFlag_WNotReciprocal;
+   if (polygonal) flags |= Translator::kSysFlag_PrimitivePolygonal;
+   if (du::IsPrimitiveLine(regs)) flags |= Translator::kSysFlag_PrimitiveLine;
+-  flags |= uint32_t(surface_info.msaa_samples) << Translator::kSysFlag_MsaaSamples_Shift;
++  const xe::MsaaSamples msaa_samples = surface_info.msaa_samples == xe::MsaaSamples::k2X && Msaa2xOff()
++                                           ? xe::MsaaSamples::k1X
++                                           : surface_info.msaa_samples;
++  flags |= uint32_t(msaa_samples) << Translator::kSysFlag_MsaaSamples_Shift;
+   const auto depth_info = regs.Get<reg::RB_DEPTH_INFO>();
+   if (depth_info.depth_format == xe::DepthRenderTargetFormat::kD24FS8) flags |= Translator::kSysFlag_DepthFloat24;
+   const auto color_control = regs.Get<reg::RB_COLORCONTROL>();
+diff --git a/src/gfx/vk/renderer.cpp b/src/gfx/vk/renderer.cpp
+--- a/src/gfx/vk/renderer.cpp
++++ b/src/gfx/vk/renderer.cpp
+@@ -1531,10 +1531,22 @@
+   return Own(key, slot.get());
+ }
+ 
++bool Renderer::Msaa2xOff() {
++  static const bool off = [] {
++    const char* v = std::getenv("BOTS_GFX_MSAA_OFF");
++    const bool set = v && *v == '1';
++    if (set) REXLOG_INFO("gfx native: the game's 2x MSAA off (BOTS_GFX_MSAA_OFF=1)");
++    return set;
++  }();
++  return off;
++}
++
+ void Renderer::SampleGrid(const rg::RegisterFile& regs, uint32_t& x, uint32_t& y) {
+   const auto samples = regs.Get<rg::reg::RB_SURFACE_INFO>().msaa_samples;
+   x = samples >= xe::MsaaSamples::k4X ? 2 : 1;
+-  y = samples >= xe::MsaaSamples::k2X ? 2 : 1;
++  // qos (0128): 2x surfaces at one host pixel per guest pixel. 4x ones stay supersampled: the XDK clears a surface by
++  // drawing it as a 4x one of half the pitch from its top left corner, which then covers more rows than are used.
++  y = samples >= xe::MsaaSamples::k4X || (samples == xe::MsaaSamples::k2X && !Msaa2xOff()) ? 2 : 1;
+ }
+ 
+ // If another format's surface at the same base and pitch was written more recently, takes over its contents.
+diff --git a/src/gfx/vk/renderer.h b/src/gfx/vk/renderer.h
+--- a/src/gfx/vk/renderer.h
++++ b/src/gfx/vk/renderer.h
+@@ -390,6 +390,8 @@
+   void DestroyFrameState();
+   Image* Surface(const rex::graphics::RegisterFile& regs, bool depth, uint32_t color_index);
+   // Host pixels per guest pixel of the current surface (its MSAA sample grid).
++  // qos (0128): BOTS_GFX_MSAA_OFF=1: the game's 2x MSAA (007's 3D view, 1024x608) isn't drawn, half the pixels to shade.
++  static bool Msaa2xOff();
+   static void SampleGrid(const rex::graphics::RegisterFile& regs, uint32_t& x, uint32_t& y);
+   // Render scale (RenderScale()): a guest coordinate (in samples) -> host pixels. Edges map through the same
+   // rounding everywhere, so rectangles that tile in guest pixels still tile on the host.

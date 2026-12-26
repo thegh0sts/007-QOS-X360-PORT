@@ -86,10 +86,12 @@ UW_SIZE = {"2560×1080": (2560, 1080), "3440×1440": (3440, 1440), "3840×1600":
 # Render resolution: the size the native renderer draws at (BOTS_GFX_RENDER_SCALE); the game itself draws 1280x720.
 # 1.5x (1920x1080) checked in this game on 2026-11-29: no problems (in Eat Lead, where this launcher came from, effects
 # that work from exact pixel positions broke at 1.5x; 007's don't).
-SCALES = ["1280×720 (original)", "1920×1080", "2560×1440", "3840×2160 (demanding)"]
-SCALE_LABELS = ["720p", "1080p", "1440p", "4K"]
-SCALE_FACTOR = {SCALES[0]: 1, SCALES[1]: 1.5, SCALES[2]: 2, SCALES[3]: 3}
-UW_SCALE_LABELS = ["540p", "810p", "1080p", "1620p"]  # the same factors of the 540 lines the game draws at 21:9
+# 480p (27 Dec): for slow graphics (an Intel laptop's, limited by its GPU at 720p); the present pass scales it to 720p,
+# the upscaler (or the window) from there.
+SCALES = ["853×480", "1280×720 (original)", "1920×1080", "2560×1440", "3840×2160 (demanding)"]
+SCALE_LABELS = ["480p", "720p", "1080p", "1440p", "4K"]
+SCALE_FACTOR = {SCALES[0]: 2 / 3, SCALES[1]: 1, SCALES[2]: 1.5, SCALES[3]: 2, SCALES[4]: 3}
+UW_SCALE_LABELS = ["360p", "540p", "810p", "1080p", "1620p"]  # the same factors of the 540 lines the game draws at 21:9
 # SMAA 1x (native 0121, BOTS_GFX_SMAA): smoother edges than no AA without FXAA's blur (A/B 29 Nov).
 AA = ["Off", "SMAA", "FXAA"]  # "FXAA (strong)" dropped in 0.2.5 (saved choice becomes FXAA)
 # How the picture is scaled to the window (the runtime presenter's --present_effect, Vulkan and D3D12 alike): AMD
@@ -218,7 +220,8 @@ DEFAULTS = {
     "resolution": "1080p",
     "uw_resolution": UW_RESOLUTIONS[0],  # 21:9's own, so switching back to 16:9 keeps the other choice
     # The original picture by default: render scales, FXAA and forced anisotropy aren't tested in this game yet.
-    "render_scale": SCALES[0],
+    "render_scale": SCALES[1],
+    "game_msaa": True,  # the game's own 2x MSAA on its 3D view (native 0128)
     "aa": "Off",
     "upscaling": UPSCALING[0],
     "texture_filtering": "Game's own",
@@ -1556,6 +1559,7 @@ def game_env(s):
     if s.get("aa") in FXAA_MODE:
         env["BOTS_GFX_FXAA"] = FXAA_MODE[s["aa"]]
     env["BOTS_GFX_SMAA"] = "1" if s.get("aa") == "SMAA" else "0"
+    env["BOTS_GFX_MSAA_OFF"] = "0" if s.get("game_msaa", True) else "1"
     # The renderer's status lines (native-plugin/patches/0122): every 600 frames (10 s at 60 FPS) with Detailed logs,
     # else every 3600 (a minute). They were most of a long session's log.
     env["BOTS_GFX_STATS_FRAMES"] = "600" if s.get("detailed_logs") else "3600"
@@ -2251,14 +2255,17 @@ class SettingsView(ui.Shell):
         # One setting (the renderer's scale), shown as what it comes to at each screen ratio.
         self._choice(self._ratio_group(page, False), "render_scale", "Render resolution", SCALES, SCALE_LABELS,
                      hint="What the renderer draws the game at.",
-                     more="The game draws at 720p; the render resolution is what the native renderer draws it "
-                          "at. Output resolution is the size of the picture on your screen.")
+                     more="The game's own is 720p. 480p is for slower graphics, such as built-in ones: faster, but the "
+                          "whole picture is softer, text included.")
         self._choice(self._ratio_group(page, True), "render_scale", "Render resolution", SCALES, UW_SCALE_LABELS,
                      hint="What the renderer draws the game at.",
-                     more="The game draws 540 lines at 21:9; the render resolution is what the native renderer "
-                          "draws them at.")
+                     more="The game's own at 21:9 is 540p. 360p is for slower graphics, such as built-in ones: faster, "
+                          "but the whole picture is softer, text included.")
         self._choice(page, "aa", "Anti-aliasing", AA, hint="Smooths jagged edges.",
                      more="SMAA is the sharper of the two. FXAA is lighter and a little softer.")
+        self._toggle(page, "game_msaa", "Original edge smoothing", "The game's own, as on the Xbox 360.",
+                     "Smooths the edges in the 3D view. Off is faster, most of all at high render resolutions, with "
+                     "slightly rougher edges. Anti-aliasing above can smooth them again for less.")
         if IS_WINDOWS:  # the Linux SDK is built without FidelityFX (tools/build_sdk.sh)
             self._choice(page, "upscaling", "Upscaling", UPSCALING, UPSCALING_LABELS,
                          hint="How the picture is scaled to your screen.",

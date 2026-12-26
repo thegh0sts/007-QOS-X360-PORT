@@ -16,7 +16,7 @@ detailed state of the work.
 
 ## Features
 
-- **Native renderer** with render scales up to 3× (2560×1440 or 3840×2160 from the game's 1280×720), FXAA,
+- **Native renderer** with render scales up to 3× (2560×1440 or 3840×2160 from the game's 1280×720) and 480p for slow graphics, FXAA,
   forced anisotropic filtering, and AMD FidelityFX **FSR 1** or **CAS** for the final scale to the screen.
 - **Made for 60 FPS** (the game is 30 FPS): see [Playing at 60 FPS](#playing-at-60-fps) below.
 - **Field of view** from 65 (the original) to 110.

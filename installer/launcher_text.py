@@ -2381,11 +2381,25 @@ TEXT = {
         'Cache des shaders vidé : il sera reconstruit au prochain démarrage.',
         'Caché de shaders vaciada: se vuelve a crear en el próximo inicio.',
         'Cache degli shader svuotata: verrà ricreata al prossimo avvio.'),
-    'The game draws at 720p; the render resolution is what the native renderer draws it at. Output resolution is the size of the picture on your screen.': (
-        'Das Spiel zeichnet in 720p; die Renderauflösung ist die, in der der native Renderer es zeichnet. Die Ausgabeauflösung ist die Größe des Bildes auf deinem Bildschirm.',
-        "Le jeu dessine en 720p ; la résolution de rendu est celle utilisée par le moteur de rendu natif. La résolution de sortie est la taille de l'image à l'écran.",
-        'El juego dibuja a 720p; la resolución de renderizado es la que usa el renderizador nativo. La resolución de salida es el tamaño de la imagen en tu pantalla.',
-        "Il gioco disegna a 720p; la risoluzione di rendering è quella usata dal renderer nativo. La risoluzione di uscita è la dimensione dell'immagine sullo schermo."),
+    'Original edge smoothing': (
+        'Originale Kantenglättung', "Lissage d'origine", 'Suavizado original', 'Smussatura originale'),
+    "The game's own, as on the Xbox 360.": (
+        'Die des Spiels, wie auf der Xbox 360.', 'Celui du jeu, comme sur Xbox 360.', 'El del juego, como en Xbox 360.', 'Quella del gioco, come su Xbox 360.'),
+    'Smooths the edges in the 3D view. Off is faster, most of all at high render resolutions, with slightly rougher edges. Anti-aliasing above can smooth them again for less.': (
+        'Glättet die Kanten im 3D-Bild. Aus ist schneller, vor allem bei hohen Renderauflösungen, mit etwas raueren Kanten. Die Kantenglättung darüber kann sie günstiger wieder glätten.',
+        "Lisse les contours de la vue 3D. Désactivé, c'est plus rapide, surtout aux résolutions de rendu élevées, avec des contours un peu moins lisses. L'anticrénelage ci-dessus peut les lisser à moindre coût.",
+        'Suaviza los bordes de la vista 3D. Desactivado es más rápido, sobre todo con resoluciones de renderizado altas, con bordes algo más marcados. El antialiasing de arriba puede suavizarlos con menos coste.',
+        "Smussa i bordi della vista 3D. Disattivata è più veloce, soprattutto alle risoluzioni di rendering alte, con bordi un po' più netti. L'antialiasing qui sopra può smussarli di nuovo a un costo minore."),
+    "The game's own is 720p. 480p is for slower graphics, such as built-in ones: faster, but the whole picture is softer, text included.": (
+        'Das Spiel selbst nutzt 720p. 480p ist für schwächere Grafikchips, etwa integrierte: schneller, aber das ganze Bild ist weicher, auch der Text.',
+        "Le jeu lui-même est en 720p. Le 480p est destiné aux puces graphiques plus lentes, intégrées par exemple : plus rapide, mais toute l'image est plus douce, texte compris.",
+        'El juego usa 720p. 480p es para gráficos más lentos, como los integrados: más rápido, pero toda la imagen es más suave, incluido el texto.',
+        "Il gioco usa 720p. 480p è per grafiche più lente, come quelle integrate: più veloce, ma tutta l'immagine è più morbida, testo compreso."),
+    "The game's own at 21:9 is 540p. 360p is for slower graphics, such as built-in ones: faster, but the whole picture is softer, text included.": (
+        'Das Spiel selbst nutzt bei 21:9 540p. 360p ist für schwächere Grafikchips, etwa integrierte: schneller, aber das ganze Bild ist weicher, auch der Text.',
+        "En 21:9, le jeu lui-même est en 540p. Le 360p est destiné aux puces graphiques plus lentes, intégrées par exemple : plus rapide, mais toute l'image est plus douce, texte compris.",
+        'En 21:9, el juego usa 540p. 360p es para gráficos más lentos, como los integrados: más rápido, pero toda la imagen es más suave, incluido el texto.',
+        "In 21:9 il gioco usa 540p. 360p è per grafiche più lente, come quelle integrate: più veloce, ma tutta l'immagine è più morbida, testo compreso."),
     "The game's voices, subtitles and text. The achievement names follow it too.": (
         'Stimmen, Untertitel und Texte des Spiels. Die Erfolgsnamen folgen ihr auch.',
         'Les voix, sous-titres et textes du jeu. Les noms des succès suivent aussi.',
@@ -3518,7 +3532,6 @@ TEXT = {
     'Screen ratio': ('Seitenverhältnis', "Format d'image", 'Relación de aspecto', 'Proporzioni dello schermo'),
     '21:9 is for ultrawide screens and shows more at the sides. The HUD, menu text and videos stay in the middle. Experimental: tell us if something looks wrong.': ('21:9 ist für Ultrawide-Bildschirme und zeigt an den Seiten mehr. HUD, Menütexte und Videos bleiben in der Mitte. Experimentell: Sag uns, wenn etwas falsch aussieht.', '21:9 est destiné aux écrans ultralarges et montre plus de choses sur les côtés. Le HUD, les textes des menus et les vidéos restent au centre. Expérimental : dites-nous si quelque chose semble anormal.', '21:9 es para pantallas ultrapanorámicas y muestra más a los lados. El HUD, los textos de los menús y los vídeos se quedan en el centro. Experimental: dinos si algo se ve mal.', "21:9 è per gli schermi ultrawide e mostra di più ai lati. L'HUD, i testi dei menu e i video restano al centro. Sperimentale: dicci se qualcosa non va."),
     "What the renderer draws the game's 540 lines at.": ('Die Auflösung, in der der Renderer die 540 Zeilen des Spiels zeichnet.', 'La définition à laquelle le moteur de rendu dessine les 540 lignes du jeu.', 'La resolución a la que el renderizador dibuja las 540 líneas del juego.', 'La risoluzione a cui il renderer disegna le 540 linee del gioco.'),
-    'The game draws 540 lines at 21:9; the render resolution is what the native renderer draws them at.': ('Bei 21:9 zeichnet das Spiel 540 Zeilen; die Renderauflösung ist die, in der der native Renderer sie zeichnet.', 'En 21:9, le jeu dessine 540 lignes ; la définition de rendu est celle à laquelle le moteur natif les dessine.', 'En 21:9 el juego dibuja 540 líneas; la resolución de renderizado es a la que las dibuja el renderizador nativo.', 'In 21:9 il gioco disegna 540 linee; la risoluzione di rendering è quella a cui le disegna il renderer nativo.'),
     # The launcher's new layout (0.5.0; user, 24 Dec).
     'Local network': ('Lokales Netzwerk', 'Réseau local', 'Red local', 'Rete locale'),
     'Host addresses': ('Host-Adressen', "Adresses d'hôtes", 'Direcciones de host', 'Indirizzi degli host'),
