@@ -35,6 +35,15 @@
 // The input is marked passed too, so it doesn't hang on the picture. An ordinary takedown is a step without a button, one
 // with (countdown 1) and the end. The wait is real time: a first version waited in cg.time and never pressed (log 374).
 //
+// Auto lockpick (user, 26 Dec): every lock is opened by a script (_unlock_mechanisms.gsc, elecLockpickActivated) that calls
+// openlockhack (sub_82260678, which opens the menu sp_ig_lockpick through sub_822D0868) and waits for the dvar
+// ui_lockpick_result, which the menu sets to "success" or something else. PickLock answers "success" without opening the
+// menu, so the script goes on as after a picked lock (the light, the door, its notifies). The game's own shortcut, the dvar
+// bypass_lockhacks, isn't used: it skips the notify ACH_LOCK_PASS, which the Science Center's second level waits for, and
+// White's safe doesn't ask it.
+//
+// Auto balance (user, 26 Dec): in balance_fix.cpp, the balance is put back to 0 before each update.
+//
 // Achievements: the game's own award function (sub_82305E30, which already skips everything while mis_cheat is set,
 // the game's level-unlock cheat) returns at once while any cheat is on, so achievements can't be earned with them.
 
@@ -56,6 +65,8 @@ REXCVAR_DEFINE_BOOL(cheat_infinite_ammo, false, "Cheats", "Infinite ammo (player
 REXCVAR_DEFINE_BOOL(cheat_notarget, false, "Cheats", "Enemies ignore Bond (notarget)");
 REXCVAR_DEFINE_BOOL(cheat_auto_takedowns, false, "Cheats",
                     "The button prompts of takedowns and boss fights are pressed by themselves");
+REXCVAR_DEFINE_BOOL(cheat_auto_lockpick, false, "Cheats", "Locks open without the lockpick screen");
+REXCVAR_DEFINE_BOOL(cheat_auto_balance, false, "Cheats", "Bond keeps his balance on balance beams by himself");
 REXCVAR_DEFINE_BOOL(cheat_noclip, false, "Cheats", "No-clip hotkey: F5 or both sticks clicked turn it on and off");
 REXCVAR_DEFINE_BOOL(cheat_slow_motion, false, "Cheats", "Slow motion hotkey: F6 or D-pad right turn it on and off");
 REXCVAR_DEFINE_DOUBLE(cheat_slow_motion_speed, 0.5, "Cheats", "Game speed while slow motion is on (0.1-1)");
@@ -63,6 +74,7 @@ REXCVAR_DEFINE_DOUBLE(cheat_slow_motion_speed, 0.5, "Cheats", "Game speed while 
 REX_EXTERN(__imp__sub_82305E30);  // the game's achievement award (r3 achievement)
 REX_EXTERN(__imp__sub_8217D5F0);  // CG_UpdateInteractions (r3 cg)
 REX_EXTERN(__imp__sub_82387398);  // a takedown's step: run (r3 where the next one goes, r4 step, f1 time)
+REX_EXTERN(sub_822E4D58);  // Dvar_SetStringByName (r3 name, r4 value)
 REX_EXTERN(sub_822EBA78);  // va(format, ...)
 REX_EXTERN(sub_822C1F50);  // SV_GameSendServerCommand(client, text) (letterbox.cpp's hook)
 
@@ -135,7 +147,8 @@ void HoldFlag(uint8_t* player, bool in_level, uint32_t bit, bool on, bool& ours,
 
 bool Active() {
   return REXCVAR_GET(cheat_no_death) || REXCVAR_GET(cheat_god_mode) || REXCVAR_GET(cheat_infinite_ammo) ||
-         REXCVAR_GET(cheat_notarget) || REXCVAR_GET(cheat_auto_takedowns) || REXCVAR_GET(cheat_noclip) || REXCVAR_GET(cheat_slow_motion);
+         REXCVAR_GET(cheat_notarget) || REXCVAR_GET(cheat_auto_takedowns) || REXCVAR_GET(cheat_auto_lockpick) ||
+         REXCVAR_GET(cheat_auto_balance) || REXCVAR_GET(cheat_noclip) || REXCVAR_GET(cheat_slow_motion);
 }
 
 namespace {
@@ -225,6 +238,21 @@ void StepEnded(uint8_t* base, uint32_t step, uint32_t before) {
   if ((now & 0x1E) != (before & 0x1E))
     REXLOG_INFO("cheats: takedown step came to {:#x} after {} ms", now & 0x1E, NowMs() - g_step_since);
 }
+
+// touchpad.cpp: the lockpick menu is about to open. True: it needn't, the lock counts as picked (see the top).
+bool PickLock(PPCContext& ctx, uint8_t* base) {
+  if (!REXCVAR_GET(cheat_auto_lockpick)) return false;
+  const PPCContext saved = ctx;
+  ctx.r3.u64 = 0x820473EC;  // "ui_lockpick_result"
+  ctx.r4.u64 = 0x8203CCB4;  // "success"
+  sub_822E4D58(ctx, base);
+  ctx = saved;
+  REXLOG_INFO("cheats: lock picked");
+  return true;
+}
+
+// balance_fix.cpp
+bool KeepBalance() { return REXCVAR_GET(cheat_auto_balance); }
 
 // From XInputGetState for user 0 (all pads share user 0), after the game's state is filled in: the hotkey buttons
 // toggle their cheat and are taken away from the game while they're used.

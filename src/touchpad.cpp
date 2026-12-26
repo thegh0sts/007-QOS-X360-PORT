@@ -91,12 +91,19 @@ bool PauseMenu(const uint8_t* base) {
 
 }  // namespace qos::touchpad
 
+namespace qos::cheats {
+bool PickLock(PPCContext& ctx, uint8_t* base);  // cheats.cpp: --cheat_auto_lockpick
+}
+
 extern "C" REX_FUNC(sub_822D0868) {
   const uint32_t name = ctx.r4.u32;
   int menu = kOther;
   if (name) {
     const char* text = reinterpret_cast<const char*>(base + name);
-    if (strncmp(text, "sp_ig_lockpick", 15) == 0) menu = kLockpick;
+    if (strncmp(text, "sp_ig_lockpick", 15) == 0) {
+      if (qos::cheats::PickLock(ctx, base)) return;
+      menu = kLockpick;
+    }
     if (strncmp(text, "sp_ig_obmap", 12) == 0) menu = kMap;
     if (strncmp(text, "sp_ig_obcamera", 15) == 0 || strncmp(text, "sp_ig_obdata", 13) == 0) menu = kPhone;
     REXLOG_DEBUG("touchpad: menu \"{}\" opened", std::string(text, strnlen(text, 64)));

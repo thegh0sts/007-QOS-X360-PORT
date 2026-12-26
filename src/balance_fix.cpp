@@ -32,6 +32,10 @@ REXCVAR_DEFINE_BOOL(balance_fix, true, "Game",
 
 REX_EXTERN(__imp__sub_8215F070);  // balance traversal update (r3 pmove, r4 pml)
 
+namespace qos::cheats {
+bool KeepBalance();  // cheats.cpp: --cheat_auto_balance
+}
+
 namespace {
 
 constexpr uint32_t kDecelPointer = 0x826596B8;  // bal_wobble_decel
@@ -53,9 +57,25 @@ void StoreFloat(uint8_t* p, float f) {
   StoreBE32(p, v);
 }
 
+// The cheat: back to the middle before each update, so only that one update's drift is ever there (well inside the
+// first zone). As the game does, only for a traversal of the balance kind (its entry's +0x74 is 1).
+void Steady(uint8_t* base, uint32_t pmove) {
+  constexpr uint32_t kTraversals = 0x825E6834;  // entries by type
+  const uint32_t ps = LoadBE32(base + pmove);
+  if (!ps) return;
+  uint8_t* traversal = base + ps + 0x8D4;
+  const uint32_t entry = LoadBE32(base + kTraversals + LoadBE32(traversal) * 4);
+  if (!entry || LoadBE32(base + entry + 0x74) != 1) return;
+  static bool logged = false;
+  if (!logged) REXLOG_INFO("cheats: balance kept");
+  logged = true;
+  StoreFloat(traversal + 0x3C, 0.0f);
+}
+
 }  // namespace
 
 extern "C" REX_FUNC(sub_8215F070) {
+  if (qos::cheats::KeepBalance()) Steady(base, ctx.r3.u32);
   const uint32_t decel = LoadBE32(base + kDecelPointer), accel = LoadBE32(base + kAccelPointer);
   const int32_t msec = int32_t(LoadBE32(base + ctx.r4.u32 + kPmlMsec));
   if (!REXCVAR_GET(balance_fix) || !decel || !accel || msec <= 0) {

@@ -303,6 +303,8 @@ DEFAULTS = {
     "cheat_infinite_ammo": False,
     "cheat_notarget": False,
     "cheat_auto_takedowns": False,
+    "cheat_auto_lockpick": False,
+    "cheat_auto_balance": False,
     # Hotkey cheats (src/cheats.cpp): the switch makes the hotkey work, the hotkey turns it on and off in game.
     "cheat_noclip": False,
     "slow_motion": "Off",
@@ -1004,7 +1006,7 @@ def game_args(s, screen=None):
     the two programs pass them on to each other (src/title_switch.h copies the command line)."""
     args = ["--gpu_plugin", "native"]
     for cheat in ("cheat_no_death", "cheat_god_mode", "cheat_infinite_ammo", "cheat_notarget",
-                  "cheat_auto_takedowns", "cheat_noclip"):
+                  "cheat_auto_takedowns", "cheat_auto_lockpick", "cheat_auto_balance", "cheat_noclip"):
         if s.get(cheat):
             args.append(f"--{cheat}=true")
     speed = SLOW_MOTION_SPEED.get(s.get("slow_motion"))
@@ -2419,6 +2421,10 @@ class SettingsView(ui.Shell):
         self._toggle(page, "cheat_auto_takedowns", "Auto takedowns", "Takedown buttons are pressed for you.",
                      "You start a takedown as usual, and the buttons it then asks for are pressed for you. Boss fights "
                      "work the same way.")
+        self._toggle(page, "cheat_auto_lockpick", "Auto lockpick", "Locks open without the lockpick screen.",
+                     "Use a keypad or a lock as usual, and it opens by itself after a moment.")
+        self._toggle(page, "cheat_auto_balance", "Auto balance", "Bond doesn't sway on balance beams.",
+                     "You only walk forward. You can still be shot at.")
         self._section(page, "Hotkeys")
         self._toggle(page, "cheat_noclip", "No-clip", "F5, or both sticks together.",
                      "Fly anywhere, through walls and floors. On makes the hotkey work in the game; the hotkey turns it "

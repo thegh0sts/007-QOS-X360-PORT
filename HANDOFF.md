@@ -1904,6 +1904,17 @@ copy of the own47 build, weren't rebuilt).
 
 ## Resume here
 
+- **Cheats "Auto lockpick" and "Auto balance" (26-27 Dec, user):** `--cheat_auto_lockpick`, `--cheat_auto_balance`, launcher
+  Cheats tab (five languages), single player. The lockpick menu isn't opened: PickLock (src/cheats.cpp, called from
+  touchpad.cpp's sub_822D0868) sets ui_lockpick_result to "success", so the game's script goes on as after a picked lock.
+  The game's own bypass_lockhacks isn't used: it skips the notify ACH_LOCK_PASS that Science Center Interior waits for, and
+  the safe in White's Estate doesn't ask it. Balance: put back to 0 before each update (balance_fix.cpp).
+  Works (user, log 377: Science Center Interior, a lock and the beam after it). Not tried: the safe, the Italian disc.
+- **Slow on Intel built-in graphics (GitHub issue 13, 27 Dec, open):** Core Ultra 9 185H, 0.6.0. His overlay: 1080p with raised
+  settings 24 FPS, GPU 30.3 ms, CPU 10%; 720p 15 FPS, GPU 63.9 ms, CPU 31% (backwards). Asked for a game.log with Detailed
+  logs and the Detailed counter on: its "GPU ms per frame" line splits draw / resolve / upload / transfer. Ideas: the renderer
+  draws at 2/3 of 720p on Intel when BOTS_GFX_RENDER_SCALE isn't set, but the launcher always sets it (a 480p choice?); the
+  per-frame uploads and the passes they split; or the laptop's shared power. BOTS_GFX_ZERO_COPY=1 glitched in this game.
 - **Cheat "Auto takedowns" (26 Dec, user):** `--cheat_auto_takedowns`, launcher Cheats tab (five languages), single player. The
   player starts a takedown, its button is pressed for him 120 ms after it's asked for. src/cheats.cpp (top) has how takedowns
   run: steps (sub_823866D0 begins, sub_82387398 runs; +0x4C the input, +0x44 what it came to) and the prompt
