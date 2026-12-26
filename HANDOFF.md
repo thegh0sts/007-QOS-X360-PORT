@@ -1904,6 +1904,22 @@ copy of the own47 build, weren't rebuilt).
 
 ## Resume here
 
+- **Test release 0.6.2-test1 prepared (27 Dec, user):** a GitHub pre-release, never `--latest`, so the launcher doesn't offer it.
+  Named after the release before it: version_key counts "-test1" as newer than the plain number, so 0.6.3-test1 would never
+  be offered 0.6.3. SDK bundle **qos35** (native 0128). The 480p and edge smoothing options below. 0.6.3 next, with a new
+  number in the same places; its bundle can stay qos35 if the renderer doesn't change.
+- **"Original edge smoothing" switch (27 Dec, user, not released yet; needs a new SDK bundle, qos35):** native 0128,
+  BOTS_GFX_MSAA_OFF=1; launcher Display > Picture, on by default. The game draws its 3D view (1024x608) with 2x MSAA, which 0002
+  draws supersampled (1024x1216); off, one pixel each. Only 2x surfaces: 4x ones are how the XDK clears, always from the
+  corner in the traces (Blood Stone's 0203 turned those off too and broke its picture). Checked by the user in White's Estate,
+  phone and pause menu: looks the same. GPU ms on an RTX 4080 SUPER, same spot (logs 383-386): 720p 3.0 -> 2.9, 4K 10.6 ->
+  7.3. Not measured on built-in graphics; a cutscene hasn't been looked at.
+- **480p render resolution (27 Dec, user, not released yet):** launcher Display > Render resolution has 480p (360p at 21:9) in
+  front of 720p: BOTS_GFX_RENDER_SCALE 0.666667, which the renderer had already (no new SDK). The whole frame is drawn smaller,
+  HUD and text too; the present pass scales it to 720p, the upscaler or the window from there (no FSR on Linux). For the
+  Intel laptop of issue 13 and the Steam Deck, limited by its GPU at 720p. Looks OK (user, log 382: Siena, 853x480 with
+  FSR 1, no errors); what it gains on a slow GPU isn't measured yet. The first start at a new render scale compiles every
+  pipeline again: 88 s on a fast PC (RTX 4080 SUPER, 10 threads), so a new install takes that long too.
 - **Release 0.6.2 prepared (27 Dec, user):** QOS_RELEASE, launcher VERSION and GAME_VERSION 0.6.2 (installs rebuild), SDK bundle
   **qos34** (native 0127; the SDK's own patches unchanged, own51e): upload it to the "sdk" release before the tag. Notes
   docs/releases/0.6.2.md. Tag v0.6.2 on the release commit by its ID.
@@ -1920,7 +1936,9 @@ copy of the own47 build, weren't rebuilt).
   at a steady 30 FPS with 2,250 pipelines compiled meanwhile, no draws waiting. Not tried: multiplayer, Linux, a slow PC.
   Why: the two screenshots of issue 13 below (720p while compiling: 15 FPS, GPU 63.9 ms, CPU 31%; 1080p with nothing
   compiling: 24 FPS, 30.3 ms, 10%). It should take out that slowdown; 24 FPS at 1080p has other causes (GPU only 71% busy).
-  Next: ask the player for the same two screenshots at 720p. For the other ports: Bourne has a shader list (5,418) and needs
+  **Proven on that laptop (27 Dec, his next 0.6.0 log):** he waited at the menu until everything was compiled (266 s, with menu
+  frames of up to 1.4 s), then White's Estate at 720p with ~5,000 draws: ~21 ms a frame (45-50 FPS), GPU ~18-19 ms, renderer
+  CPU ~11.5 ms, on battery saver at the start. While compiling, same level and draws: 41-50 ms, 38-46 ms, 22-27 ms. For the other ports: Bourne has a shader list (5,418) and needs
   the patch refitted; Wanted takes it almost as is but has no shader list yet.
 - **Release 0.6.1 prepared (27 Dec, user: "release the new cheats as 0.6.1"):** QOS_RELEASE, launcher VERSION and GAME_VERSION
   0.6.1 (installs rebuild), the same SDK bundle qos33, notes docs/releases/0.6.1.md: the three cheats below. A 480p render
