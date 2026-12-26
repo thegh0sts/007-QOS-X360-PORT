@@ -1904,6 +1904,24 @@ copy of the own47 build, weren't rebuilt).
 
 ## Resume here
 
+- **Release 0.6.2 prepared (27 Dec, user):** QOS_RELEASE, launcher VERSION and GAME_VERSION 0.6.2 (installs rebuild), SDK bundle
+  **qos34** (native 0127; the SDK's own patches unchanged, own51e): upload it to the "sdk" release before the tag. Notes
+  docs/releases/0.6.2.md. Tag v0.6.2 on the release commit by its ID.
+- **"Preparing shaders" screen (27 Dec, user; mocked up first, layout A):** native 0127, native-plugin/shader_screen.h (texts in
+  five languages, drawn with overlay_panels.h), src/shader_language.h (`--shader_screen`: auto = the game's language, or
+  off; set at every start by both programs). At the first frame, if `<title id>.prepared` (beside the pipeline cache) has no
+  line for this GPU, driver, render scale, refs file and renderer build, and more than ~2 s of work is left after one second,
+  the game is held behind it (IssueSwap doesn't return); Skip is Enter or A. After Skip, or when it's still going 20 s after
+  a start without the screen: full speed while a frame has under 300 draws (menus, videos and loading have under 50, play
+  over 1,000), else one job at a time on a low-priority worker, with a note bottom right. The pipeline cache is saved once a
+  minute while held. Doesn't notice compiled shaders deleted behind its back (they're compiled in the background again;
+  user: leave it). Test: BOTS_GFX_WARMUP_SLOW_MS=100 slows the compiling; logs "shader screen", "game held", "shaders ready".
+  Tested (user, logs 378-381): full wait 75 s, Skip, no screen on the next start, and White's Estate played for 5.5 minutes
+  at a steady 30 FPS with 2,250 pipelines compiled meanwhile, no draws waiting. Not tried: multiplayer, Linux, a slow PC.
+  Why: the two screenshots of issue 13 below (720p while compiling: 15 FPS, GPU 63.9 ms, CPU 31%; 1080p with nothing
+  compiling: 24 FPS, 30.3 ms, 10%). It should take out that slowdown; 24 FPS at 1080p has other causes (GPU only 71% busy).
+  Next: ask the player for the same two screenshots at 720p. For the other ports: Bourne has a shader list (5,418) and needs
+  the patch refitted; Wanted takes it almost as is but has no shader list yet.
 - **Release 0.6.1 prepared (27 Dec, user: "release the new cheats as 0.6.1"):** QOS_RELEASE, launcher VERSION and GAME_VERSION
   0.6.1 (installs rebuild), the same SDK bundle qos33, notes docs/releases/0.6.1.md: the three cheats below. A 480p render
   resolution for built-in graphics is kept for a later update (user). Tag v0.6.1 on the release commit by its ID.
