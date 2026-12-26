@@ -16,6 +16,7 @@
 
 #include "audio_options.h"
 #include "crash_win.h"
+#include "shader_language.h"
 
 // The achievement popup was off by default while runs crashed with heap corruption (0xC0000374)
 // around achievements. The cause was the SDK's input system rebuilding its device list from two
@@ -108,6 +109,7 @@ class QosApp : public rex::ReXApp {
       config.graphics = rex::system::LoadGpuPlugin("xenos", "vulkan");
     }
     native_renderer_ = config.gpu_plugin == "native";
+    qos::SetShaderScreenLanguage();  // src/shader_language.h
     // The native renderer needs nested draws for this game's menus and text (native patch 0001); set here, so a
     // start without the launcher (Play.bat, a build started by hand) has it too. A value already set is kept.
     if (native_renderer_ && !std::getenv("BOTS_GFX_NESTED_DRAWS")) {

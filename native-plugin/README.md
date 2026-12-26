@@ -11,6 +11,11 @@ applied to Skullburglar's renderer:
 - 0126 the FPS overlay and the achievement pop-up with a real font: `overlay_panels.h` here draws them on the CPU
   (font: `overlay_font.h`, Inter, SIL Open Font License, made by `tools/make_overlay_font.py`) and the present pass lays
   them over the frame. `--overlay_opacity`, `--popup_position`.
+- 0127 "Preparing shaders": on a PC whose driver hasn't compiled the pipelines yet, the game waits behind a progress
+  screen (`shader_screen.h`) at its first frame, with Skip; after Skip the rest is compiled at full speed in menus and
+  loading screens and one at a time during play, with a note in the corner. `<title id>.prepared` beside the pipeline
+  cache has a line for each GPU, driver, render scale and renderer build that's done. `--shader_screen=off` turns it off;
+  `BOTS_GFX_WARMUP_SLOW_MS=200` makes the compiling slow, for tests.
 
 Until 22 Nov the SDK folder (`C:\rexglue-src`) was shared with Bourne and Eat Lead, and the project whose
 `build_native.bat` ran last decided the renderer; 007 now builds in its own folder. 0016 and 0017 should be harmless for the other two but haven't been tested there.

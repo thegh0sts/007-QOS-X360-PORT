@@ -1,0 +1,627 @@
+qos: "Preparing shaders" (user, 27 Dec). The driver's first compile of the ~4,460 pipelines ran in the background on up
+to 10 threads while the game was played: over three minutes at 20 fps on an Intel laptop's built-in graphics. Now, on a
+PC that hasn't compiled them yet (<title id>.prepared), the game is held at its first frame behind a progress screen
+(shader_screen.h, native-plugin/; Renderer::SetCover and a third panel) with Skip (Enter, A). What's left after Skip runs
+at full speed while the game draws little (menus, videos, loading) and one job at a time on a low-priority worker during
+play (Workers::SetGentle), with a note in the corner; a draw that needs a held-back job makes it live work (Promote).
+Only for a game with --shader_screen. BOTS_GFX_WARMUP_SLOW_MS: a slow driver, for tests.
+diff --git a/src/gfx/native.cpp b/src/gfx/native.cpp
+--- a/src/gfx/native.cpp
++++ b/src/gfx/native.cpp
+@@ -35,6 +35,8 @@
+ #include <rex/graphics/command_processor.h>
+ #include <rex/graphics/graphics_system.h>
+ #include <rex/graphics/registers.h>
++#include <rex/input/input_system.h>
++#include <rex/input/pad_style.h>
+ #include <rex/kernel/xboxkrnl/video.h>
+ #include <rex/logging.h>
+ #include <rex/memory/utils.h>
+@@ -47,7 +49,10 @@
+ #include <rex/system/xex_module.h>
+ #include <rex/system/xmemory.h>
+ #include <rex/ui/vulkan/presenter.h>
++#include <rex/ui/ui_event.h>
+ #include <rex/ui/window.h>
++#include <rex/ui/window_listener.h>
++#include <rex/ui/windowed_app_context.h>
+ 
+ #include "../instr_state.h"
+ #include <rex/ui/vulkan/provider.h>
+@@ -67,6 +72,8 @@
+ #include <stb_image.h>
+ // The FPS overlay and the pop-ups (0126): in our plugin's own folder, with stb_truetype from the SDK's ImGui.
+ #include <overlay_panels.h>
++// "Preparing shaders" (0127).
++#include <shader_screen.h>
+ #include "vk/memory_sync.h"
+ #include "vk/renderer.h"
+ 
+@@ -131,27 +138,8 @@
+     StopHostReports();
+   }
+ 
+-  void IssueSwap(uint32_t frontbuffer_ptr, uint32_t frontbuffer_width, uint32_t frontbuffer_height) override {
+-    if (!renderer_) return;
+-    CpTimer swap_timer(cp_profile_, cp_.swap_ns);
+-    TrackFrame();
+-    if (capture_) capture_->OnEndFrame();
+-    renderer_->EndFrame();
+-    PublishWarmup();
+-    HoldForWarmup();
+-    if (InstrState* is = FindInstrState()) PublishInstr(*is, frontbuffer_width, frontbuffer_height);
+-    ++frames_;
+-    UpdateOutputSize(frontbuffer_width, frontbuffer_height);
+-    UpdateFpsOverlay();
+-    UpdateToast();
+-    UpdateHint();
+-    // eatlead: the buttons the game's button textures show (prompt_atlas.h); 0 if the game doesn't have the setting.
+-    renderer_->set_pad_prompt_mode(uint32_t(std::max(0, rex::cvar::Query<int32_t>("pad_prompts_active"))));
+-    // tbc: --brightness (the game's setting, through the shared cvar registry; 0 if the game doesn't have it).
+-    static const float brightness = float(rex::cvar::Query<double>("brightness"));
+-    if (brightness > 0.0f) renderer_->set_brightness(brightness);
+-    if (bots::HybridState* hs = bots::FindHybridState(); hs && hs->fps_counter.load(std::memory_order_relaxed))
+-      hs->swaps.fetch_add(1, std::memory_order_relaxed);  // the in-game FPS counter (fps_counter.h)
++  // The front buffer with the overlays, to the presenter. game_frame: false for the shader screen's own frames.
++  void PresentOutput(uint32_t frontbuffer_ptr, uint32_t frontbuffer_width, uint32_t frontbuffer_height, bool game_frame) {
+     // BOTS_GFX_NO_PRESENT=1 (benchmarking): render everything but never hand the frame to the presenter. Under a
+     // GPU-less X server (Xvfb) the Vulkan surface falls back to xcb_put_image and presenting costs more than the
+     // whole frame's rendering, which hides the renderer's own throughput.
+@@ -174,7 +162,7 @@
+       uint32_t aspect_h = std::max(1u, uint32_t(video_mode.display_height));
+       if (uint64_t(width) * aspect_h > uint64_t(aspect_w) * height) aspect_w = width, aspect_h = height;
+       const auto* ramp = reinterpret_cast<const uint32_t*>(gamma_ramp_256_entry_table());
+-      if (capture_) capture_->OnPresent(frontbuffer_ptr & 0x1FFFFFFF, out_width, out_height, ramp);
++      if (capture_ && game_frame) capture_->OnPresent(frontbuffer_ptr & 0x1FFFFFFF, out_width, out_height, ramp);
+       presenter->RefreshGuestOutput(
+           out_width, out_height, aspect_w, aspect_h,
+           [&](rex::ui::Presenter::GuestOutputRefreshContext& context) -> bool {
+@@ -189,6 +177,31 @@
+     // hidden or minimised, display asleep) - submit here, or the next frames pile into one command buffer and the
+     // GPU work arrives in bursts.
+     if (renderer_->stats().presents == presents) renderer_->Flush();
++  }
++
++  void IssueSwap(uint32_t frontbuffer_ptr, uint32_t frontbuffer_width, uint32_t frontbuffer_height) override {
++    if (!renderer_) return;
++    CpTimer swap_timer(cp_profile_, cp_.swap_ns);
++    TrackFrame();
++    if (capture_) capture_->OnEndFrame();
++    renderer_->EndFrame();
++    PublishWarmup();
++    HoldForWarmup();
++    if (InstrState* is = FindInstrState()) PublishInstr(*is, frontbuffer_width, frontbuffer_height);
++    ++frames_;
++    UpdateOutputSize(frontbuffer_width, frontbuffer_height);
++    UpdateFpsOverlay();
++    UpdateToast();
++    UpdateHint();
++    // eatlead: the buttons the game's button textures show (prompt_atlas.h); 0 if the game doesn't have the setting.
++    renderer_->set_pad_prompt_mode(uint32_t(std::max(0, rex::cvar::Query<int32_t>("pad_prompts_active"))));
++    // tbc: --brightness (the game's setting, through the shared cvar registry; 0 if the game doesn't have it).
++    static const float brightness = float(rex::cvar::Query<double>("brightness"));
++    if (brightness > 0.0f) renderer_->set_brightness(brightness);
++    if (bots::HybridState* hs = bots::FindHybridState(); hs && hs->fps_counter.load(std::memory_order_relaxed))
++      hs->swaps.fetch_add(1, std::memory_order_relaxed);  // the in-game FPS counter (fps_counter.h)
++    PrepareShaders(frontbuffer_ptr, frontbuffer_width, frontbuffer_height);
++    PresentOutput(frontbuffer_ptr, frontbuffer_width, frontbuffer_height, true);
+     // tbc: frame capture (frame_capture.h): the frame's reference image, and starting a capture when one is due.
+     if (capture_) capture_->OnSwapDone(*register_file_, title_id_, renderer_->output_scale());
+     // The renderer's status lines (draws, frame times, memory, GPU time, hot pages, memory sync...) every
+@@ -905,6 +918,9 @@
+     int x = 0, y = 0;
+     qos::overlay::PlacePopup(position, qos::overlay::Painter::ScaleFor(out_height_), int(out_width_), int(out_height_),
+                              toast_picture_.width, toast_picture_.height, overlay_shown_ ? overlay_bottom_ : 0, x, y);
++    // Above the shader note (0127) where both are in the bottom right corner.
++    if (note_height_ && !(position >= 1 && position <= 5))
++      y -= note_height_ + int(std::lround(16.0f * qos::overlay::Painter::ScaleFor(out_height_)));
+     float alpha = age < 0.3f ? age / 0.3f : (age > 4.0f ? (4.5f - age) / 0.5f : 1.0f);
+     alpha = std::clamp(alpha, 0.001f, 1.0f);
+     renderer_->SetPanel(1, alpha, x, y, uint32_t(toast_picture_.width), uint32_t(toast_picture_.height),
+@@ -1266,6 +1282,203 @@
+                 std::max(renderer_->warmup_done(), from) - from, renderer_->warmup_done(), renderer_->warmup_total());
+   }
+ 
++  // ---- qos (0127): "Preparing shaders" (shader_screen.h).
++  // At the game's first frame, if this PC's driver hasn't compiled the pipelines yet (no line for it in <title
++  // id>.prepared, beside the pipeline cache) and it takes more than a moment, the game is held behind a screen with the
++  // progress until it's done or skipped (Enter, A). Skipped, or slow without having been held: the rest is done at full
++  // speed in menus and loading screens and one at a time during play, with a note in the corner. Only for a game that
++  // sets --shader_screen (a language).
++  enum class ShaderScreen { kFirstFrame, kBackground, kFinished };
++
++  // Enter for Skip whatever the input settings are (a pad-only setup reads no keys). Added to the window once and kept.
++  struct EnterKey final : rex::ui::WindowInputListener {
++    std::atomic<bool> pressed{false};
++    void OnKeyDown(rex::ui::KeyEvent& e) override {
++      if (e.virtual_key() == rex::ui::VirtualKey::kReturn && !e.prev_state()) pressed.store(true);
++    }
++  };
++  static EnterKey& Enter() {
++    static EnterKey* key = new EnterKey;  // the window may outlive this
++    return *key;
++  }
++
++  std::filesystem::path PreparedPath() const {
++    return std::filesystem::path(pipeline_cache_path_).replace_extension().replace_extension(".prepared");
++  }
++  std::vector<std::string> PreparedKeys() const {
++    std::vector<std::string> keys;
++    std::ifstream file(PreparedPath());
++    for (std::string line; std::getline(file, line);) {
++      if (!line.empty()) keys.push_back(line);
++    }
++    return keys;
++  }
++  void ShadersFinished() {
++    shader_state_ = ShaderScreen::kFinished;
++    renderer_->SetWarmupPace(vk::Renderer::WarmupPace::kNormal);
++    if (note_height_) renderer_->SetPanel(2, 0.0f, 0, 0, 0, 0, nullptr);
++    note_height_ = 0;
++    renderer_->SavePipelineCache();
++    const std::string key = renderer_->WarmupKey();
++    std::vector<std::string> keys = PreparedKeys();
++    if (std::find(keys.begin(), keys.end(), key) != keys.end()) return;
++    keys.push_back(key);
++    if (keys.size() > 8) keys.erase(keys.begin(), keys.end() - 8);
++    std::ofstream file(PreparedPath(), std::ios::trunc);
++    for (const std::string& line : keys) file << line << '\n';
++    REXLOG_INFO("gfx native: shaders ready on this PC ({})", key);
++  }
++
++  void PrepareShaders(uint32_t frontbuffer_ptr, uint32_t frontbuffer_width, uint32_t frontbuffer_height) {
++    if (shader_state_ == ShaderScreen::kFinished) return;
++    const auto now = std::chrono::steady_clock::now();
++    if (shader_state_ == ShaderScreen::kFirstFrame) {
++      shader_language_ = rex::cvar::Query<std::string>("shader_screen");
++      if (shader_language_.empty() || shader_language_ == "off" || !renderer_->port_warmup_total() ||
++          pipeline_cache_path_.empty()) {
++        shader_state_ = ShaderScreen::kFinished;
++        return;
++      }
++      shader_state_ = ShaderScreen::kBackground;
++      shader_start_ = now;
++      last_draws_ = renderer_->stats().draws;
++      const std::vector<std::string> keys = PreparedKeys();
++      const bool prepared = std::find(keys.begin(), keys.end(), renderer_->WarmupKey()) != keys.end();
++      REXLOG_INFO("gfx native: shader screen ({}): {}", shader_language_,
++                  prepared ? "not needed, the shaders are ready on this PC" : "not prepared on this PC yet");
++      if (!prepared) HoldForShaders(frontbuffer_ptr, frontbuffer_width, frontbuffer_height);
++    }
++    const size_t done = renderer_->port_warmup_done(), total = renderer_->port_warmup_total();
++    if (done >= total) {
++      ShadersFinished();
++      return;
++    }
++    // Still going: skipped, or a driver that forgot them. Known to be ready, it's a few seconds at full speed.
++    if (!shader_skipped_ && now - shader_start_ < std::chrono::seconds(20)) return;
++    const uint64_t draws = renderer_->stats().draws;
++    // Menus, videos and loading screens draw a few dozen things a frame, a level thousands.
++    quiet_frames_ = draws - last_draws_ < 300 ? std::min(quiet_frames_ + 1, 1000) : 0;
++    last_draws_ = draws;
++    const bool play = quiet_frames_ < 30;
++    if (play != shader_play_ || !note_height_) {
++      REXLOG_INFO("gfx native: shaders {}/{}, now {}", done, total, play ? "one at a time (play)" : "at full speed (menu or loading)");
++    }
++    shader_play_ = play;
++    renderer_->SetWarmupPace(play ? vk::Renderer::WarmupPace::kGentle : vk::Renderer::WarmupPace::kNormal);
++    const int percent = int(done * 100 / total);
++    if (note_height_ && percent == note_percent_ && note_out_height_ == out_height_) return;
++    note_percent_ = percent, note_out_height_ = out_height_;
++    const float scale = qos::overlay::Painter::ScaleFor(out_height_);
++    const qos::overlay::Picture note =
++        qos::shader_screen::DrawNote(painter_, scale, qos::shader_screen::TextsFor(shader_language_), {done, total});
++    int x = 0, y = 0;
++    qos::overlay::PlacePopup(6, scale, int(out_width_), int(out_height_), note.width, note.height, 0, x, y);
++    renderer_->SetPanel(2, 1.0f, x, y, uint32_t(note.width), uint32_t(note.height), note.pixels.data());
++    note_height_ = note.height;
++  }
++
++  static qos::shader_screen::Button SkipButton() {
++    static const std::string prompts = rex::cvar::Query<std::string>("pad_prompts");
++    const auto style = rex::input::ConnectedPadStyle();
++    if (style == rex::input::PadStyle::kNone || rex::input::KeyboardMouseActive()) return qos::shader_screen::Button::kEnter;
++    const bool ps = prompts == "playstation" || (prompts != "xbox" && style == rex::input::PadStyle::kPlayStation);
++    return ps ? qos::shader_screen::Button::kPlayStation : qos::shader_screen::Button::kXbox;
++  }
++
++  void HoldForShaders(uint32_t frontbuffer_ptr, uint32_t frontbuffer_width, uint32_t frontbuffer_height) {
++    using Clock = std::chrono::steady_clock;
++    const auto seconds = [](Clock::duration d) { return std::chrono::duration<double>(d).count(); };
++    const auto start = Clock::now();
++    const size_t from = renderer_->port_warmup_done(), total = renderer_->port_warmup_total();
++    rex::Runtime* runtime = kernel_state_ ? kernel_state_->emulator() : nullptr;
++    auto* input = runtime ? static_cast<rex::input::InputSystem*>(runtime->input_system()) : nullptr;
++    const auto& texts = qos::shader_screen::TextsFor(shader_language_);
++    renderer_->SetWarmupPace(vk::Renderer::WarmupPace::kFast);
++    std::deque<std::pair<Clock::time_point, size_t>> samples{{start, from}};  // the last ten seconds, for the time left
++    bool shown = false, released = false;
++    auto next_draw = start, next_poll = start, next_save = start + std::chrono::seconds(60), report = start + std::chrono::seconds(5);
++    const auto draw = [&](double left) {
++      const qos::overlay::Picture picture =
++          qos::shader_screen::DrawScreen(painter_, out_width_, out_height_, texts,
++                                         {renderer_->port_warmup_done(), total, left, SkipButton()});
++      renderer_->SetCover(true);
++      renderer_->SetPanel(2, 1.0f, (int(out_width_) - picture.width) / 2, (int(out_height_) - picture.height) / 2,
++                          uint32_t(picture.width), uint32_t(picture.height), picture.pixels.data());
++      PresentOutput(frontbuffer_ptr, frontbuffer_width, frontbuffer_height, false);
++    };
++    while (worker_running_ && renderer_->port_warmup_done() < total) {
++      std::this_thread::sleep_for(std::chrono::milliseconds(1));
++      renderer_->PumpWarmup();
++      PublishWarmup();
++      const auto now = Clock::now();
++      const size_t done = renderer_->port_warmup_done();
++      if (now - samples.back().first >= std::chrono::milliseconds(100)) {
++        samples.emplace_back(now, done);
++        while (samples.size() > 2 && now - samples[1].first >= std::chrono::seconds(10)) samples.pop_front();
++      }
++      const double span = seconds(now - samples.front().first);
++      const size_t gained = done - samples.front().second;
++      const double left = gained ? span * double(total - done) / double(gained) : 3600.0;
++      if (!shown) {
++        // Fast enough not to need a screen (the driver had them already): wait it out.
++        if (seconds(now - start) < 1.0 || (left < 2.0 && seconds(now - start) < 4.0)) continue;
++        shown = true;
++        if (input) input->AddUIInputBlocker();
++        if (runtime && runtime->display_window() && runtime->app_context()) {
++          runtime->app_context()->CallInUIThread([window = runtime->display_window()] { window->AddInputListener(&Enter(), 0); });
++        }
++        Enter().pressed.store(false);
++        REXLOG_INFO("gfx native: shader screen shown at {}/{}, about {:.0f} s left", done, total, left);
++      }
++      if (now >= next_poll) {
++        next_poll = now + std::chrono::milliseconds(15);
++        bool held = false;
++        for (uint32_t user = 0; input && user < 4; ++user) {
++          rex::input::X_INPUT_STATE state{};
++          if (input->GetStateForUI(user, &state) == 0) held |= (uint16_t(state.gamepad.buttons) & 0x1000) != 0;  // A
++        }
++        // An A still down from starting the game doesn't count.
++        if ((held && released) || Enter().pressed.load()) {
++          shader_skipped_ = true;
++          break;
++        }
++        released |= !held;
++      }
++      if (now >= next_draw) {
++        next_draw = now + std::chrono::milliseconds(100);
++        draw(seconds(now - start) < 3.0 ? -1.0 : left);
++      }
++      if (now >= next_save) {  // a run closed here goes on from there the next time (up to ~400 MB a save)
++        next_save = now + std::chrono::seconds(60);
++        renderer_->SavePipelineCache();
++      }
++      if (now >= report) {
++        report += std::chrono::seconds(15);
++        REXLOG_INFO("gfx native: preparing shaders: {}/{}, about {:.0f} s left", done, total, left);
++      }
++    }
++    if (shown) {
++      if (!shader_skipped_ && worker_running_) {
++        draw(0.0);
++        std::this_thread::sleep_for(std::chrono::milliseconds(300));
++      }
++      if (input) input->RemoveUIInputBlocker();
++      renderer_->SetCover(false);
++      renderer_->SetPanel(2, 0.0f, 0, 0, 0, 0, nullptr);
++    }
++    renderer_->SetWarmupPace(vk::Renderer::WarmupPace::kNormal);
++    frame_marked_ = false, frame_avg_ms_ = 0, fps_frames_ = 0;  // not a slow frame
++    REXLOG_INFO("gfx native: game held {:.1f} s for its shaders: {}/{} done{}{}", seconds(Clock::now() - start),
++                renderer_->port_warmup_done(), total, shown ? "" : ", no screen", shader_skipped_ ? ", skipped" : "");
++  }
++  ShaderScreen shader_state_ = ShaderScreen::kFirstFrame;
++  std::string shader_language_;
++  std::chrono::steady_clock::time_point shader_start_{};
++  bool shader_skipped_ = false, shader_play_ = false;
++  uint64_t last_draws_ = 0;
++  int quiet_frames_ = 0, note_height_ = 0, note_percent_ = 0;
++  uint32_t note_out_height_ = 0;
++
+   void WriteRegister(uint32_t index, uint32_t value) override {
+     if (index == bots::kHybridMarkerRegister) {  // hybrid spike: the game's scene was skipped here (hybrid_state.h)
+       if (value == bots::kHybridCaptureBegin) {
+diff --git a/src/gfx/vk/draw.cpp b/src/gfx/vk/draw.cpp
+--- a/src/gfx/vk/draw.cpp
++++ b/src/gfx/vk/draw.cpp
+@@ -714,6 +714,7 @@
+     state = slot.state.load(std::memory_order_acquire);
+   }
+   if (state == Async::kPending) {
++    if (!background) shaders_->workers()->Promote();  // qos (0127): it may be the warm-up's, held back during play
+     pending = true;
+     return VK_NULL_HANDLE;
+   }
+diff --git a/src/gfx/vk/manifest.cpp b/src/gfx/vk/manifest.cpp
+--- a/src/gfx/vk/manifest.cpp
++++ b/src/gfx/vk/manifest.cpp
+@@ -178,6 +178,7 @@
+     std::fclose(f);
+   }
+   if (data.size() < 8 + header_size || std::memcmp(data.data(), kRefsMagic, 8) != 0) return;
++  refs_hash_ ^= XXH3_64bits(data.data(), data.size());
+   if (std::memcmp(data.data() + 8, header, header_size) != 0) {
+     REXLOG_INFO("gfx native: shader refs {} are for another device class; not used", bots::PathUtf8(file));
+     return;
+@@ -343,6 +344,14 @@
+   std::fflush(manifest_);  // runs are often killed rather than shut down
+ }
+ 
++// qos (0127): what the driver's compiled pipelines depend on: the GPU and its driver, this build of the renderer, the
++// render scale, and which program's pipelines they are (the refs file: single player and multiplayer share a folder).
++std::string Renderer::WarmupKey() const {
++  const auto& p = device_->properties();
++  return fmt::format("{:04X}:{:04X} driver {:08X} scale {:.3f} refs {:016X} built {} {}", p.vendorID, p.deviceID,
++                     p.driverVersion, scale_, refs_hash_, __DATE__, __TIME__);
++}
++
+ // From EndFrame (the GPU thread): starts warm-up pipelines while the background queue is short, and builds the ones
+ // whose translations have finished. Translations and pipelines both run on the workers behind live work.
+ void Renderer::PumpWarmup() {
+@@ -350,7 +359,8 @@
+   if (warm_done_ >= warm_.size() || !shaders_) return;
+   Workers* workers = shaders_->workers();
+   if (!workers) return;
+-  const size_t cap = 2 * workers->count();
++  workers->SetGentle(warm_pace_ == WarmupPace::kGentle);
++  const size_t cap = warm_pace_ == WarmupPace::kGentle ? 1 : (warm_pace_ == WarmupPace::kFast ? 8 : 2) * workers->count();
+   auto shader_of = [&](uint64_t hash) -> ShaderCache::Shader* {
+     auto it = manifest_shaders_.find(hash);
+     if (it == manifest_shaders_.end()) return nullptr;
+diff --git a/src/gfx/vk/present.cpp b/src/gfx/vk/present.cpp
+--- a/src/gfx/vk/present.cpp
++++ b/src/gfx/vk/present.cpp
+@@ -29,9 +29,9 @@
+ layout(set = 0, binding = 1) uniform Gamma {
+   uvec4 ramp[64];
+   vec4 render_scale;
+-  vec4 post;             // x: brightness (0 or 1: none)
+-  uvec4 panel[2];        // qos 0126: x: opacity (float bits, 0 = none), y: width, z: height, w: first texel
+-  ivec4 panel_at[2];     // xy: top left, in output pixels
++  vec4 post;             // x: brightness (0 or 1: none), y: cover the frame (qos 0127)
++  uvec4 panel[3];        // qos 0126: x: opacity (float bits, 0 = none), y: width, z: height, w: first texel
++  ivec4 panel_at[3];     // xy: top left, in output pixels
+   uvec4 hint;            // x: opacity (float bits, 0 = none), y: width, z: height (image pixels = 1080p pixels)
+   vec4 hint_at;          // xy: top-left in pixels of a 1920x1080 picture
+ };
+@@ -152,6 +152,8 @@
+   if (uintBitsToFloat(hint.x) > 0.0) result = Hint(gl_FragCoord.xy, result);
+   if (uintBitsToFloat(panel[0].x) > 0.0) result = Panel(0, ivec2(gl_FragCoord.xy), result);
+   if (uintBitsToFloat(panel[1].x) > 0.0) result = Panel(1, ivec2(gl_FragCoord.xy), result);
++  if (post.y > 0.0) result = vec4(vec3(28.0, 25.0, 21.0) / 255.0, 1.0);  // qos::shader_screen::kBack
++  if (uintBitsToFloat(panel[2].x) > 0.0) result = Panel(2, ivec2(gl_FragCoord.xy), result);
+ }
+ )";
+ 
+@@ -255,7 +257,7 @@
+ 
+ constexpr VkFormat kGuestOutputFormat = VK_FORMAT_A2B10G10R10_UNORM_PACK32;
+ // + render_scale, the post parameters and the panels' places
+-constexpr VkDeviceSize kPanelBytes = 16 + 2 * 16 + 2 * 16;
++constexpr VkDeviceSize kPanelBytes = 16 + 3 * 16 + 3 * 16;
+ constexpr VkDeviceSize kHintBytes = 16 + 16;  // qos 0123: the image itself is in binding 2
+ constexpr VkDeviceSize kRampBytes = 256 * 4 + 16 + kPanelBytes + kHintBytes;
+ // qos (0096): one uniform buffer holds all of this; 65536 bytes is the most every desktop GPU allows (NVIDIA's
+@@ -585,8 +587,8 @@
+   // qos 0123, 0126: the hint image and then the panels, in one storage buffer (at least one texel, so the binding is
+   // never empty).
+   const uint32_t hint_texels = hint_alpha_ > 0.0f ? hint_width_ * hint_height_ : 4;
+-  uint32_t image_texels = hint_texels, panel_at[2] = {};
+-  for (int i = 0; i < 2; ++i) {
++  uint32_t image_texels = hint_texels, panel_at[kPanels] = {};
++  for (uint32_t i = 0; i < kPanels; ++i) {
+     panel_at[i] = image_texels;
+     if (panels_[i].alpha > 0.0f) image_texels += panels_[i].width * panels_[i].height;
+   }
+@@ -622,14 +624,14 @@
+   const float params[4] = {ratio, shown != &source ? 0.0f : fxaa, ratio < 1.0f && !bilinear ? 1.0f : 0.0f, 0.0f};
+   std::memcpy(ramp + 256 * 4, params, sizeof(params));
+   uint8_t* post = ramp + 256 * 4 + 16;
+-  const float post_values[4] = {brightness_, 0.0f, 0.0f, 0.0f};
++  const float post_values[4] = {brightness_, cover_ ? 1.0f : 0.0f, 0.0f, 0.0f};
+   std::memcpy(post, post_values, 16);
+-  for (int i = 0; i < 2; ++i) {
++  for (uint32_t i = 0; i < kPanels; ++i) {
+     const Panel& panel = panels_[i];
+     const uint32_t header[4] = {std::bit_cast<uint32_t>(panel.alpha), panel.width, panel.height, panel_at[i]};
+     const int32_t at[4] = {panel.x, panel.y, 0, 0};
+     std::memcpy(post + 16 + i * 16, header, 16);
+-    std::memcpy(post + 48 + i * 16, at, 16);
++    std::memcpy(post + 16 + kPanels * 16 + i * 16, at, 16);
+     if (panel.alpha > 0.0f) std::memcpy(hint_pixels + size_t(panel_at[i]) * 4, panel.pixels.data(), panel.pixels.size() * 4);
+   }
+   uint8_t* hint = post + kPanelBytes;
+diff --git a/src/gfx/vk/renderer.h b/src/gfx/vk/renderer.h
+--- a/src/gfx/vk/renderer.h
++++ b/src/gfx/vk/renderer.h
+@@ -148,6 +148,10 @@
+   // Feeds the warm-up queue and builds the pipelines whose translations finished (manifest.cpp). EndFrame does this
+   // every frame; a guest held for the warm-up calls it directly.
+   void PumpWarmup();
++  // qos (0127): how hard the warm-up works. kFast: the game is held for it. kGentle: during play, one job at a time.
++  enum class WarmupPace { kNormal, kFast, kGentle };
++  void SetWarmupPace(WarmupPace pace) { warm_pace_ = pace; }
++  std::string WarmupKey() const;
+   // Occlusion queries (occlusion.cpp). The guest brackets a query's draws with EVENT_WRITE_ZPD; at the end D3D
+   // leaves 0xFFFFFEED markers in the sample-count struct at `address` and waits for the GPU to replace them. Each
+   // draw in between is counted by a Vulkan occlusion query, and a resolver thread writes the sum into the guest
+@@ -396,7 +400,9 @@
+     uint32_t width = 0, height = 0;
+     std::vector<uint32_t> pixels;
+   };
+-  Panel panels_[2];
++  static constexpr uint32_t kPanels = 3;
++  Panel panels_[kPanels];
++  bool cover_ = false;
+   float brightness_ = 1.0f;
+   // SetHint (eatlead): the menu hint image, up to 512x96 texels (qos 0123: in a storage buffer of its own, so the
+   // prompts can carry the game's own wording in every language; 0096 had 13600 texels, 256 wide, in the uniform buffer)
+@@ -446,6 +452,8 @@
+   float output_scale() const { return std::max(scale_, 1.0f); }
+   // qos (0126): a picture (RGBA8, colour multiplied by opacity) the present pass lays over the frame, pixel for pixel, at
+   // (x, y) of the output: 0 the FPS overlay, 1 the achievement pop-up. alpha 0: none; no pixels: the last ones again.
++  // qos (0127): the whole frame filled with the shader screen's colour, under panel 2 (which is drawn last).
++  void SetCover(bool cover) { cover_ = cover; }
+   void SetPanel(uint32_t index, float alpha, int32_t x, int32_t y, uint32_t width, uint32_t height, const uint32_t* pixels);
+   // Device-local memory in use (VK_EXT_memory_budget's figure where the driver has it, else this process's
+   // allocations), MB. available: how much this process could have in all, what it has included.
+@@ -1077,6 +1085,8 @@
+   std::unordered_map<uint64_t, ManifestShader> manifest_shaders_;  // by ShaderCache hash, read or written
+   std::unordered_map<std::string, bool> manifest_records_;         // all known records -> in this machine's file
+   std::vector<WarmPipeline> warm_;
++  WarmupPace warm_pace_ = WarmupPace::kNormal;
++  uint64_t refs_hash_ = 0;
+   size_t warm_next_ = 0, warm_done_ = 0;
+   WarmupResult warm_result_;
+   std::chrono::steady_clock::time_point warm_start_;
+diff --git a/src/gfx/vk/shaders.cpp b/src/gfx/vk/shaders.cpp
+--- a/src/gfx/vk/shaders.cpp
++++ b/src/gfx/vk/shaders.cpp
+@@ -88,6 +88,7 @@
+ }
+ 
+ Workers::Workers(const rex::ui::vulkan::VulkanDevice* device, uint32_t count, uint32_t background) {
++  has_background_workers_ = background != 0;
+   for (uint32_t i = 0; i < count + background; ++i)
+     threads_.emplace_back([this, device, only = i >= count] { Run(device, only); });
+ }
+@@ -129,36 +130,64 @@
+   return background_.size();
+ }
+ 
+-bool Workers::Take(Job& job) {
+-  std::deque<Job>& from = !first_.empty() ? first_ : !queue_.empty() ? queue_ : background_;
+-  if (from.empty()) return false;
+-  job = std::move(from.front());
+-  from.pop_front();
++bool Workers::Take(Job& job, Who who, bool& background) {
++  const bool rest = who == Who::kWaiter || !gentle_ ||
++                    (background_running_ == 0 && (who == Who::kBackground || !has_background_workers_));
++  std::deque<Job>* from = !first_.empty()                                ? &first_
++                          : !queue_.empty() && who != Who::kBackground   ? &queue_
++                          : !background_.empty() && rest                 ? &background_
++                                                                         : nullptr;
++  if (!from) return false;
++  background = from == &background_;
++  job = std::move(from->front());
++  from->pop_front();
+   return true;
+ }
+ 
++void Workers::SetGentle(bool gentle) {
++  {
++    std::lock_guard lock(mutex_);
++    if (gentle_ == gentle) return;
++    gentle_ = gentle;
++  }
++  work_.notify_all();
++}
++
++void Workers::Promote() {
++  {
++    std::lock_guard lock(mutex_);
++    if (!gentle_ || background_.empty()) return;
++    for (Job& job : background_) queue_.push_back(std::move(job));
++    background_.clear();
++  }
++  work_.notify_all();
++}
++
+ void Workers::Run(const rex::ui::vulkan::VulkanDevice* device, bool background_only) {
+   if (background_only) LowerThreadPriority();
+   rg::SpirvShaderTranslator translator(BOTS_TRANSLATOR_ARGS(device));
+   std::unique_lock lock(mutex_);
++  // qos (0127), tests: BOTS_GFX_WARMUP_SLOW_MS makes each background job take that much longer (a slow driver).
++  static const int slow_ms = [] {
++    const char* v = std::getenv("BOTS_GFX_WARMUP_SLOW_MS");
++    return v ? std::clamp(std::atoi(v), 0, 10000) : 0;
++  }();
+   for (;;) {
+-    work_.wait(lock, [this, background_only] {
+-      return stop_ || !first_.empty() || (!background_only && !queue_.empty()) || !background_.empty();
++    Job job;
++    bool background = false;
++    work_.wait(lock, [&] {
++      return stop_ || Take(job, background_only ? Who::kBackground : Who::kLive, background);
+     });
+     if (stop_) return;
+-    Job job;
+-    if (background_only) {
+-      std::deque<Job>& from = !first_.empty() ? first_ : background_;
+-      job = std::move(from.front());
+-      from.pop_front();
+-    } else {
+-      Take(job);
+-    }
+     ++running_;
++    if (background) ++background_running_;
+     lock.unlock();
+     job(translator);
++    if (background && slow_ms) std::this_thread::sleep_for(std::chrono::milliseconds(slow_ms));
+     lock.lock();
+     --running_;
++    if (background) --background_running_;
++    if (gentle_ && !background_.empty()) work_.notify_all();  // the next one may start
+     done_.notify_all();
+   }
+ }
+@@ -172,7 +201,8 @@
+   std::unique_lock lock(mutex_);
+   // What's awaited may itself be a queued background job, so those run here too (the warm-up keeps that queue short).
+   while (state.load(std::memory_order_acquire) == Async::kPending) {
+-    if (Job job; Take(job)) {
++    bool background = false;
++    if (Job job; Take(job, Who::kWaiter, background)) {
+       lock.unlock();
+       job(translator);
+       lock.lock();
+@@ -230,7 +260,10 @@
+   if (now == Async::kNone) {
+     auto busy = translating_.find(&shader);
+     if (busy != translating_.end() && busy->second->load(std::memory_order_acquire) == Async::kPending) {
+-      if (!sync) return Async::kPending;  // asked again by a later draw
++      if (!sync) {  // asked again by a later draw
++        if (!background) workers_->Promote();
++        return Async::kPending;
++      }
+       Wait(*busy->second);
+     }
+     if (!workers_ || sync) {
+@@ -251,6 +284,7 @@
+     Wait(*state);
+     now = state->load(std::memory_order_acquire);
+   }
++  if (now == Async::kPending && !background && workers_) workers_->Promote();
+   return now;
+ }
+ 
+diff --git a/src/gfx/vk/shaders.h b/src/gfx/vk/shaders.h
+--- a/src/gfx/vk/shaders.h
++++ b/src/gfx/vk/shaders.h
+@@ -48,6 +48,11 @@
+   // Blocks until `state` is no longer kPending, running queued jobs on this thread (with `translator`) meanwhile, so
+   // a waiting GPU thread is never stuck behind a long queue.
+   void Wait(const std::atomic<Async>& state, rex::graphics::SpirvShaderTranslator& translator);
++  // qos (0127): gentle: one background job at a time, on a low-priority worker, so a warm-up that's still going leaves
++  // the CPU (and a built-in GPU's power) to the game.
++  void SetGentle(bool gentle);
++  // While gentle, a draw needs something that may be waiting as a background job: what's queued becomes live work.
++  void Promote();
+   size_t queued() const;
+   size_t background_queued() const;
+   // "first/live/background queued, running": for logs (a draw skipped for long: queued behind work, or a slow job?).
+@@ -58,7 +63,12 @@
+   mutable std::mutex mutex_;
+   std::condition_variable work_, done_;
+   std::deque<Job> first_, queue_, background_;
+-  bool Take(Job& job);  // under mutex_: the next job, live work first
++  // under mutex_: the next job, live work first. who: a worker that takes live work, a background-only one, or a thread
++  // waiting for a job (which takes anything).
++  enum class Who { kLive, kBackground, kWaiter };
++  bool Take(Job& job, Who who, bool& background);
++  bool gentle_ = false, has_background_workers_ = false;
++  uint32_t background_running_ = 0;
+   bool stop_ = false;
+   uint32_t running_ = 0;  // jobs in progress on the worker threads (under mutex_)
+   std::vector<std::thread> threads_;

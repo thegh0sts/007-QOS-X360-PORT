@@ -16,6 +16,7 @@
 
 #include "audio_options.h"
 #include "crash_win.h"
+#include "shader_language.h"
 
 // Read by the native renderer by name (as in single player's qos_app.h), and passed by the launcher.
 REXCVAR_DEFINE_BOOL(show_fps, false, "UI", "Show a small frame rate counter in the corner (native renderer)");
@@ -83,6 +84,7 @@ class QosMpApp : public rex::ReXApp {
     if (config.gpu_plugin.empty()) config.gpu_plugin = "native";  // the SDK has no Xenos plugin (sdk-patches/0035)
     if (config.gpu_plugin == "xenos-vulkan") config.graphics = rex::system::LoadGpuPlugin("xenos", "vulkan");
     native_renderer_ = config.gpu_plugin == "native";
+    qos::SetShaderScreenLanguage();  // src/shader_language.h
     if (native_renderer_ && !std::getenv("BOTS_GFX_NESTED_DRAWS")) {
 #ifdef _WIN32
       _putenv_s("BOTS_GFX_NESTED_DRAWS", "1");

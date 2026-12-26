@@ -23,8 +23,8 @@ detailed state of the work.
 - **Keyboard and mouse**, laid out as the PC version's manual: mouse look through the game's own PC mouse code,
   WASD takedowns, key pictures in the menus, HUD, tutorials and takedowns, in single player and multiplayer.
 - **PlayStation button prompts** when a DualShock or DualSense is connected: menus, HUD, tutorials and takedowns.
-- **Shaders built at first start** from the game's own files (a few seconds), so levels don't pop in on their first
-  visit.
+- **Shaders built at first start** from the game's own files, behind a "Preparing shaders" screen when it takes more
+  than a moment, so levels don't pop in on their first visit.
 - **"B QUIT (HOLD)"** on the title screen, an FPS counter, brightness, extra stick dead zone, vibration on/off,
   achievements with pop-ups, save backups.
 - **Launcher and installer** (`installer/`): pick your disc image (or a folder you already extracted it into) and it

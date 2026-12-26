@@ -75,6 +75,16 @@ class Painter {
     }
   }
 
+  // A box with round corners anywhere on the picture.
+  void Rect(float x, float y, float width, float height, float radius, Rgb color, float opacity = 1.0f) {
+    const float x0 = x * scale_, y0 = y * scale_, x1 = (x + width) * scale_, y1 = (y + height) * scale_;
+    const float r = std::min({radius * scale_, (x1 - x0) / 2.0f, (y1 - y0) / 2.0f});
+    if (x1 <= x0 || y1 <= y0) return;
+    for (int j = int(std::floor(y0)); j < int(std::ceil(y1)); ++j)
+      for (int i = int(std::floor(x0)); i < int(std::ceil(x1)); ++i)
+        if (const float c = RoundCover(i + 0.5f, j + 0.5f, x0, y0, x1, y1, r); c > 0.0f) Blend(i, j, color, c * opacity);
+  }
+
   // Text on a baseline; returns its width. right: x is its right end.
   float Text(float x, float baseline, const std::string& text, Weight weight, float size, Rgb color, bool right = false) {
     const float width = Width(text, weight, size);
@@ -105,6 +115,22 @@ class Painter {
       if (Width(cut + "\xE2\x80\xA6", weight, size) <= width) break;
     }
     return cut + "\xE2\x80\xA6";
+  }
+
+  // Broken between words into lines no wider than this.
+  std::vector<std::string> Wrap(const std::string& text, Weight weight, float size, float width) {
+    std::vector<std::string> lines;
+    for (size_t at = 0; at < text.size();) {
+      const size_t end = std::min(text.find(' ', at), text.size());
+      const std::string word = text.substr(at, end - at);
+      if (lines.empty() || Width(lines.back() + " " + word, weight, size) > width) {
+        lines.push_back(word);
+      } else {
+        lines.back() += " " + word;
+      }
+      at = end + 1;
+    }
+    return lines;
   }
 
   // A line through the points (x, y pairs), each part in its own colour.
