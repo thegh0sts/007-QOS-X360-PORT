@@ -1904,6 +1904,9 @@ copy of the own47 build, weren't rebuilt).
 
 ## Resume here
 
+- **Release 0.6.1 prepared (27 Dec, user: "release the new cheats as 0.6.1"):** QOS_RELEASE, launcher VERSION and GAME_VERSION
+  0.6.1 (installs rebuild), the same SDK bundle qos33, notes docs/releases/0.6.1.md: the three cheats below. A 480p render
+  resolution for built-in graphics is kept for a later update (user). Tag v0.6.1 on the release commit by its ID.
 - **Cheats "Auto lockpick" and "Auto balance" (26-27 Dec, user):** `--cheat_auto_lockpick`, `--cheat_auto_balance`, launcher
   Cheats tab (five languages), single player. The lockpick menu isn't opened: PickLock (src/cheats.cpp, called from
   touchpad.cpp's sub_822D0868) sets ui_lockpick_result to "success", so the game's script goes on as after a picked lock.
