@@ -202,6 +202,10 @@ extern "C" REX_FUNC(sub_820F2188) {
   if (!logged) {
     logged = true;
     REXLOG_INFO("frame rate: D3D presentation interval {} (1 = every vblank, 2 = every second one)", interval);
+    // On, the runtime's vblank is a 60 Hz timer of its own and a late frame waits for its next tick (17 ms -> 33).
+    REXLOG_INFO("frame rate: the runtime's vblank timer {}", rex::cvar::Query<bool>("vsync")
+                                                                 ? "at 60 Hz (--vsync=true): late frames wait for its next tick"
+                                                                 : "off (--vsync=false): late frames show at once");
   }
   if (FrameRate() > 60 && interval != kPresentImmediate) {  // no vblank wait at the swap
     static bool logged_immediate = false;

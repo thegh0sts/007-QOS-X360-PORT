@@ -234,7 +234,7 @@ DEFAULTS = {
     "brightness": 100,
     "fps": "60",
     "mp_fps": "60",
-    "vsync": False,  # off: smoother at 60 FPS in heavy scenes (user, 24 Nov)
+    "vsync": False,  # off: the least delay
     "fov": 65,
     "mp_fov": 65,
     "fps_counter": "Off",
@@ -1140,11 +1140,16 @@ def game_cvars(s, screen=None) -> dict:
     else:
         c["video_mode_width"], c["video_mode_height"] = 1280, 720  # the runtime's defaults
     c["window_width"], c["window_height"] = (0, 0) if full else window_size(s, screen)
-    # Frame rate (src/fps_unlock.cpp: com_maxfps), V-sync (the runtime's: off lets a frame that misses the refresh
-    # show at once instead of waiting for the next one) and the field of view (src/fov.cpp: cg_fov).
+    # Frame rate (src/fps_unlock.cpp: com_maxfps) and the field of view (src/fov.cpp: cg_fov).
     c["frame_rate"] = FPS_RATE[s["fps"]]
     c["mp_frame_rate"] = FPS_RATE.get(s.get("mp_fps"), 60)  # multiplayer's own (mp/src/frame_rate_fov.cpp)
-    c["vsync"] = bool(s.get("vsync", True))
+    # V-sync is how the picture reaches the screen: on leaves out the present modes that tear (mailbox, or FIFO where
+    # the driver has no mailbox). The runtime's own --vsync isn't it: that is a 60 Hz timer the game waits for, not
+    # the screen's refresh. It never stopped tearing, and made a frame that took 17 ms wait until 33, so it stays off.
+    vsync = bool(s.get("vsync", False))
+    c["vsync"] = False
+    c["vulkan_allow_present_mode_immediate"] = not vsync
+    c["vulkan_allow_present_mode_fifo_relaxed"] = not vsync
     c["fov"] = float(int(s.get("fov", 65)))
     c["mp_fov"] = float(int(s.get("mp_fov", 65)))  # multiplayer's own (mp/src/frame_rate_fov.cpp)
     counter = s.get("fps_counter", "Off")
@@ -1328,6 +1333,7 @@ _DISPLAY_CVARS = ("fullscreen", "resolution", "video_mode_width", "video_mode_he
                   "fullscreen_exclusive", "screen_ratio")
 _AIM_CVARS = ("aim_target_follow", "aim_target_stick", "aim_target_snap", "aim_kbm_target_snap")
 _INPUT_CVARS = ("pad_prompts", "mnk_mode", "mnk_mouse", "input_backend", "mouse_sensitivity", "mouse_invert") + _AIM_CVARS
+_VSYNC_CVARS = ("vsync", "vulkan_allow_present_mode_immediate", "vulkan_allow_present_mode_fifo_relaxed")
 _BOT_CVARS = ("mp_bots", "mp_bots_fill", "mp_bots_with", "mp_bots_against")
 LAUNCHER_CVARS = {
     "monitor": ("monitor",),
@@ -1345,7 +1351,7 @@ LAUNCHER_CVARS = {
     "bots_against": _BOT_CVARS,
     "mp_bots_skill_with": ("mp_bots_skill_with",),
     "mp_bots_skill": ("mp_bots_skill",),
-    "vsync": ("vsync",),
+    "vsync": _VSYNC_CVARS,
     "fov": ("fov",),
     "fps_counter": ("show_fps", "show_fps_detail"),
     "overlay_opacity": ("overlay_opacity",),
@@ -1402,6 +1408,7 @@ CVAR_GROUPS = [
     ("left_stick_deadzone_percentage", "right_stick_deadzone_percentage"),
     _DISPLAY_CVARS,
     _INPUT_CVARS,
+    _VSYNC_CVARS,
     _BOT_CVARS,
 ]
 
@@ -2249,8 +2256,7 @@ class SettingsView(ui.Shell):
                      hint="The size of the picture on your screen.")
         self._choice(self._ratio_group(page, True), "uw_resolution", "Output resolution", UW_RESOLUTIONS,
                      hint="The size of the picture on your screen.")
-        self._toggle(page, "vsync", "V-sync", "Stops tearing.", "Off can smooth heavy scenes at 60 FPS, with some "
-                                                                "tearing.")
+        self._toggle(page, "vsync", "V-sync", "Stops tearing.", "On can add a little delay to the controls.")
         self._section(page, "Picture")
         # One setting (the renderer's scale), shown as what it comes to at each screen ratio.
         self._choice(self._ratio_group(page, False), "render_scale", "Render resolution", SCALES, SCALE_LABELS,

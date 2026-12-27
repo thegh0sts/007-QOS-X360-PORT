@@ -2361,11 +2361,11 @@ TEXT = {
         'Localiser qos.exe',
         'Buscar qos.exe',
         'Trova qos.exe'),
-    'Off can smooth heavy scenes at 60 FPS, with some tearing.': (
-        'Aus kann schwere Szenen bei 60 FPS flüssiger machen, mit etwas Tearing.',
-        "Désactivé peut fluidifier les scènes chargées à 60 FPS, avec un peu de déchirement d'image.",
-        'Desactivado puede suavizar escenas exigentes a 60 FPS, con algo de tearing.',
-        "Disattivato può rendere più fluide le scene pesanti a 60 FPS, con un po' di tearing."),
+    'On can add a little delay to the controls.': (
+        'An kann die Steuerung etwas verzögern.',
+        "Activé, peut ajouter un léger délai aux commandes.",
+        'Activado puede añadir un pequeño retraso a los controles.',
+        'Attivato può aggiungere un leggero ritardo ai comandi.'),
     "On top of the game's own; raise it if the camera or Bond drifts on his own. 0: the game's alone.": (
         'Zusätzlich zu der des Spiels; erhöhen, wenn Kamera oder Bond von selbst driften. 0: nur die des Spiels.',
         'En plus de celle du jeu ; augmentez-la si la caméra ou Bond dérive tout seul. 0 : celle du jeu seule.',

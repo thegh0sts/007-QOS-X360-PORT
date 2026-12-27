@@ -20,7 +20,7 @@ Nothing from the game ships with it. Running the installer again resumes where i
 | Display | Original edge smoothing | off: `BOTS_GFX_MSAA_OFF=1` (native renderer patch 0128) |
 | Display | Upscaling: bilinear, AMD FSR 1, AMD CAS | `--present_effect=fsr` / `cas` (the runtime presenter's FidelityFX EASU + RCAS, or CAS) |
 | Display | Frame rate 30 / 40 / 50 / 60 | `--frame_rate` (`src/fps_unlock.cpp`) |
-| Display | V-sync | `--vsync` |
+| Display | V-sync | `--vulkan_allow_present_mode_immediate`, `--vulkan_allow_present_mode_fifo_relaxed` (off = both allowed; `--vsync` is always false) |
 | Display | Field of view 65-110 | `--fov` (`src/fov.cpp`) |
 | Display | FPS counter | `--show_fps`, `--show_fps_detail` (drawn by the native renderer) |
 | Display | Hide achievement pop-ups | `--achievement_popups=false` |
