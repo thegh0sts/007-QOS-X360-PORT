@@ -9,16 +9,17 @@ and drawing it with [Skullburglar](https://github.com/nlwstein/skullburglar)'s n
 **No game files are included.** You need your own copy of the Xbox 360 disc. Everything here is our own code, patches,
 tools and art.
 
-**Status: playable, tailored for 60 FPS.** The whole single-player campaign has been played through from start to
-finish at 60 FPS, with the parts of the game that broke above 30 FPS fixed (see
-[Playing at 60 FPS](#playing-at-60-fps)). Bugs can still turn up: please report them. [HANDOFF.md](HANDOFF.md) has the
+**Status: playable, tailored for 60 FPS on PCs with a dedicated graphics card.** The whole single-player campaign has
+been played through from start to finish at 60 FPS, with the parts of the game that broke above 30 FPS fixed (see
+[Playing at 60 FPS](#playing-at-60-fps)). Built-in graphics can play it too, but not at a steady 60: see
+[What to expect](#for-players). Bugs can still turn up: please report them. [HANDOFF.md](HANDOFF.md) has the
 detailed state of the work.
 
 ## Features
 
 - **Native renderer** with render scales up to 3× (2560×1440 or 3840×2160 from the game's 1280×720) and 480p for slow graphics, FXAA,
   forced anisotropic filtering, and AMD FidelityFX **FSR 1** or **CAS** for the final scale to the screen.
-- **Made for 60 FPS** (the game is 30 FPS): see [Playing at 60 FPS](#playing-at-60-fps) below.
+- **Made for 60 FPS** on a dedicated graphics card (the original game is 30 FPS): see [Playing at 60 FPS](#playing-at-60-fps) below.
 - **Field of view** from 65 (the original) to 110.
 - **Keyboard and mouse**, laid out as the PC version's manual: mouse look through the game's own PC mouse code,
   WASD takedowns, key pictures in the menus, HUD, tutorials and takedowns, in single player and multiplayer.
@@ -72,8 +73,8 @@ disc (its language folders) help us add it.
 
 ### Playing at 60 FPS
 
-The aim of this port is a 60 FPS game, not just the 30 FPS original running on a PC. The game was built and tuned for
-30 FPS, and some of its code assumes it: running it faster can break things that have nothing to do with graphics.
+The aim of this port is a 60 FPS game on PCs with a dedicated graphics card, not just the 30 FPS original running on a
+PC. The game was built and tuned for 30 FPS, and some of its code assumes it: running it faster can break things that have nothing to do with graphics.
 We fix those as they're found, so they play at 60 the way they played at 30. Examples so far:
 
 - **Balance beams:** the wobble grew far faster at 60 FPS (uncontrollable with a controller); it now builds up as at 30.

@@ -1904,6 +1904,25 @@ copy of the own47 build, weren't rebuilt).
 
 ## Resume here
 
+- **Draw state reused between draws (28 Dec, native 0129, works, user: looks right; not released yet, needs a new SDK bundle):**
+  92% of draws in the opera house change no state register, shader or primitive type, yet everything was worked out again
+  for each. Now kept from the last draw: shader variants, targets, viewport, system constants, pipeline, pass, scissor,
+  dynamic state, and the textures (~60% of draws) while no fetch constant was written. The renderer's log line "draw state
+  reused for N of M draws a frame, textures for T". Opera house opening, 4K output, profiler on: ~11,000 draws 13.5 -> 10.9 ms
+  in draws (1.23 -> 0.98 us each), frames 15.8 -> 13.1 ms. BOTS_GFX_STATE_MEMO=0 off; =check compares instead of
+  reusing: 622 million parts, 0 different. Only the opera house played with it so far. Left per draw at 11,000 draws:
+  constants 1.6 ms, textures 1.6, tracker 1.5, descriptors 1.2, setup 0.9, indices 0.9, record 0.8.
+- **V-sync fixed (28 Dec, works, user; not released yet):** the launcher's V-sync set the runtime's --vsync, which is a 60 Hz
+  timer of its own that the game's swap waits for, not the screen's refresh: a frame that took 17 ms waited until 33,
+  and the swapchain stayed on IMMEDIATE (mode 0), so it never stopped tearing. Now --vsync is always false and V-sync on leaves out
+  the tearing present modes (vulkan_allow_present_mode_immediate and _fifo_relaxed false: MAILBOX, mode 1, else FIFO).
+  The game logs "the runtime's vblank timer ...". Same spot, renderer slowed on purpose, ~10,500 draws, 60 cap: 33 FPS
+  (500 of 600 frames over 25 ms, 13.6 ms idle) -> 57 FPS (none over 25 ms).
+- **Issue 13 again (28 Dec, log of 0.6.2-test1, plugged in, 1080p, 120 cap, opera house):** no more 17 -> 33 ms jumps (above 60
+  the timer isn't used). 10,690 draws: 25 ms a frame, GPU 23.4 ms, renderer ~23.5 ms with 2 render threads (Auto would be
+  4). In his earlier logs 7-12 ms of every frame was that timer's wait, not work. Told: 720p, Render threads Auto, 30 or 40 cap.
+  Next: a "Built-in graphics" button on Display (user's idea; vulkan_gpus() already reads the device type), mockup first.
+- Dev runs one after another from a prompt: `start "" /wait qos.exe ...` (a windowed program isn't waited for).
 - **0.6.2-test1 on the Intel laptop of issue 13 (27 Dec, two logs, Siena rooftops):** the player reports drops from 60 to 30 at
   every render resolution. Not the GPU: at 480p with the smoothing off, 5,634 draws a frame, GPU 11.2 ms, renderer CPU 14.4 ms,
   wall 29.3 ms. Slow frames go from 17 straight to 33 ms (of 600, 455 over 20 ms and 451 over 25), so V-sync is most likely on
