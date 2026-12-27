@@ -1904,6 +1904,13 @@ copy of the own47 build, weren't rebuilt).
 
 ## Resume here
 
+- **0.6.2-test1 on the Intel laptop of issue 13 (27 Dec, two logs, Siena rooftops):** the player reports drops from 60 to 30 at
+  every render resolution. Not the GPU: at 480p with the smoothing off, 5,634 draws a frame, GPU 11.2 ms, renderer CPU 14.4 ms,
+  wall 29.3 ms. Slow frames go from 17 straight to 33 ms (of 600, 455 over 20 ms and 451 over 25), so V-sync is most likely on
+  (the log doesn't record it; the same in his 0.6.0 log); battery saver was on in both. Calmer parts with ~2,600 draws: GPU
+  13.2-13.7 ms at 720p, 9.1-10.2 at 480p, both with the smoothing off. Preparing the shaders for 480p took 736 s there.
+  Asked him for a run with V-sync and battery saver off. If it still dips, the next step is the renderer's CPU cost per draw.
+  Not checked: cutscenes with the smoothing off. README "What to expect" and the notes' wait times written for 0.6.3.
 - **Test release 0.6.2-test1 prepared (27 Dec, user):** a GitHub pre-release, never `--latest`, so the launcher doesn't offer it.
   Named after the release before it: version_key counts "-test1" as newer than the plain number, so 0.6.3-test1 would never
   be offered 0.6.3. SDK bundle **qos35** (native 0128). The 480p and edge smoothing options below. 0.6.3 next, with a new

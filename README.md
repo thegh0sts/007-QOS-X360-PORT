@@ -44,6 +44,12 @@ screen with **Play**.
 Requirements: 64-bit Windows, a GPU with up-to-date Vulkan drivers, and a few GB of disk for the build tools and the
 game.
 
+**What to expect:** a dedicated graphics card is recommended for 60 FPS at 1080p and above. On built-in graphics (Intel
+laptops, handhelds) expect roughly 30 to 60 FPS at 720p, with dips where the game draws a lot at once; that's a rough
+guide from a few players' reports. V-sync off and Windows battery saver off help, and so does a 30 or 40 FPS cap if the
+frame rate jumps around. The first start prepares the game's shaders: a minute or two on a fast PC, ten minutes or more
+on a slow laptop.
+
 **Linux:** a Linux launcher is built by GitHub Actions (`QuantumOfSolace-linux-x86_64.tar.gz` on the release). It
 installs and plays the same way; see [docs/linux.md](docs/linux.md) for what it needs.
 
