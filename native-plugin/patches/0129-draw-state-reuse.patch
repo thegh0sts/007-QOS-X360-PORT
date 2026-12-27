@@ -1,0 +1,813 @@
+qos: draw state reused between draws that don't change it (0129)
+
+For every draw the renderer worked out the shader variants, render targets, viewport, system constants, pipeline key,
+scissor and dynamic state again, also when the game had changed none of the registers they come from. They are now
+kept from the last draw while the state registers (86, compared by value), both shaders and the primitive type are the
+same; render targets only while nothing else was written since (write_clock_). The textures are kept too while no fetch
+constant was written, in the same frame; the pass and pipeline while that pass is still open. The command packet only
+carries the dynamic state when some of it changed. Rectangle and point draws go the old way.
+
+BOTS_GFX_STATE_MEMO=0 turns it off (A/B). =check works everything out as before, compares it with what would have been
+reused and logs any difference. One log line per stats interval says how many draws reused it.
+
+diff --git a/src/gfx/native.cpp b/src/gfx/native.cpp
+--- a/src/gfx/native.cpp
++++ b/src/gfx/native.cpp
+@@ -241,6 +241,7 @@
+         if (sync_) sync_->LogHotPages(n);  // qos (patch 0112)
+         renderer_->LogStreamDiag(n);
+         renderer_->LogSubProfile(n);  // qos (patch 0113)
++        renderer_->LogStateMemo(n);  // qos (patch 0129)
+         if (renderer_->draw_profile()) {
+           std::string phases;
+           for (size_t i = 0; i < std::size(st.draw_phase_ns); ++i) {
+diff --git a/src/gfx/vk/draw.cpp b/src/gfx/vk/draw.cpp
+--- a/src/gfx/vk/draw.cpp
++++ b/src/gfx/vk/draw.cpp
+@@ -243,6 +243,13 @@
+   if (const char* v = std::getenv("BOTS_GFX_PASS_MERGE"); v && *v) pass_merge_ = *v == '1';
+   if (const char* v = std::getenv("BOTS_GFX_LAZY_RAW_DEPTH"); v && *v) lazy_raw_depth_ = *v == '1';
+   if (const char* v = std::getenv("BOTS_GFX_DRAW_MEMO"); v && *v == '0') draw_memo_ = false;
++  // qos (patch 0129): =0 off (A/B); =check works everything out as before and compares, for testing.
++  if (const char* v = std::getenv("BOTS_GFX_STATE_MEMO"); v && *v) {
++    state_memo_on_ = *v != '0', state_memo_check_ = std::string_view(v) == "check";
++  }
++  REXLOG_INFO("gfx native: draw state {}", !state_memo_on_    ? "worked out for every draw (BOTS_GFX_STATE_MEMO=0)"
++                                           : state_memo_check_ ? "reuse checked, not used (BOTS_GFX_STATE_MEMO=check)"
++                                                               : "reused between draws that don't change it");
+   // qos (patch 0115): push descriptors for the pixel textures, when the device has them (SDK own 0032).
+   if (vk_.vkCmdPushDescriptorSetKHR) {
+     const auto& ifn = device_->vulkan_instance()->functions();
+@@ -955,6 +962,73 @@
+   }
+ }
+ 
++// qos (patch 0129): whether this draw has the last one's shaders, primitive and state registers. If not, what was kept
++// is forgotten and these become the ones to compare with. Registers that differ from draw to draw without mattering to
++// what is kept are left out: the base vertex and index range, the index buffer, the shader addresses, constants.
++bool Renderer::SameState(const rg::RegisterFile& regs, const void* vs, const void* ps) {
++  // Everything IssueDraw and the draw_util functions it calls read (first register, count).
++  static constexpr std::pair<uint32_t, uint32_t> kRanges[] = {
++      {0x2000, 6},   // RB_SURFACE_INFO, RB_COLOR_INFO, RB_DEPTH_INFO, RB_COLOR1..3_INFO
++      {0x200E, 2},   // PA_SC_SCREEN_SCISSOR
++      {0x2080, 3},   // PA_SC_WINDOW_OFFSET, PA_SC_WINDOW_SCISSOR
++      {0x2104, 17},  // RB_COLOR_MASK, RB_BLEND_*, RB_STENCILREFMASK(_BF), RB_ALPHA_REF, PA_CL_VPORT_*
++      {0x2180, 3},   // SQ_PROGRAM_CNTL, SQ_CONTEXT_MISC, SQ_INTERPOLATOR_CNTL
++      {0x2200, 12},  // RB_DEPTHCONTROL, RB_BLENDCONTROL0..3, RB_COLORCONTROL, PA_CL_*, PA_SU_SC_MODE_CNTL, RB_MODECONTROL
++      {0x2280, 8},   // PA_SU_POINT_*, VGT_OUTPUT_PATH_CNTL, VGT_HOS_*
++      {0x2300, 3},   // PA_SU_VTX_CNTL
++      {0x2380, 32},  // PA_SU_POLY_OFFSET_*, PA_CL_UCP_*
++  };
++  static constexpr uint32_t kCount = [] {
++    uint32_t n = 0;
++    for (const auto& [first, count] : kRanges) n += count;
++    return n;
++  }();
++  static_assert(kCount == std::tuple_size_v<decltype(StateMemo::registers)>);
++  StateMemo& memo = state_memo_;
++  // The primitive type, index source, major mode and index size; not the index count above them.
++  const uint32_t primitive = regs.values[rg::XE_GPU_REG_VGT_DRAW_INITIATOR] & 0xFFFF;
++  uint32_t differ = (memo.vs != vs) | (memo.ps != ps) | (memo.primitive != primitive);
++  uint32_t at = 0;
++  for (const auto& [first, count] : kRanges) {
++    for (uint32_t i = 0; i < count; ++i) differ |= memo.registers[at + i] ^ regs.values[first + i];
++    at += count;
++  }
++  if (!differ) return true;
++  at = 0;
++  for (const auto& [first, count] : kRanges) {
++    std::memcpy(&memo.registers[at], &regs.values[first], count * sizeof(uint32_t));
++    at += count;
++  }
++  memo.vs = vs, memo.ps = ps, memo.primitive = primitive;
++  memo.have = 0;
++  return false;
++}
++
++void Renderer::CheckState(uint32_t part, bool equal) {
++  if (equal) {
++    ++state_stats_.checked;
++    return;
++  }
++  if (++state_stats_.wrong <= 20) {
++    REXLOG_ERROR("gfx native: draw state check: part {} would have been reused but differs (draw {}, frame {})", part,
++                 stats_.draws + 1, frame_);
++  }
++}
++
++void Renderer::LogStateMemo(double frames) {
++  if (!state_memo_on_ || frames <= 0) return;
++  const StateStats a = state_stats_, b = state_stats_last_;
++  state_stats_last_ = a;
++  const double draws = double(a.draws - b.draws) / frames, same = double(a.same - b.same) / frames;
++  if (state_memo_check_) {
++    REXLOG_INFO("gfx native: draw state check: {:.0f} of {:.0f} draws a frame could reuse the last one's; {} parts "
++                "compared equal, {} different (totals)", same, draws, a.checked, a.wrong);
++  } else {
++    REXLOG_INFO("gfx native: draw state reused for {:.0f} of {:.0f} draws a frame, textures for {:.0f}", same, draws,
++                double(a.textures - b.textures) / frames);
++  }
++}
++
+ void Renderer::IssueDraw(const rg::RegisterFile& regs, const ShaderLoad& vs, const ShaderLoad& ps,
+                          const Draw& draw) {
+   const auto& props = device_->properties();
+@@ -1057,11 +1131,6 @@
+   }
+   const reg::RB_DEPTHCONTROL depth_control = du::GetNormalizedDepthControl(regs);
+   const auto program_cntl = regs.Get<reg::SQ_PROGRAM_CNTL>();
+-  uint32_t param_gen_pos = UINT32_MAX;
+-  const uint32_t interpolator_mask =
+-      pshader ? vshader->writes_interpolators() &
+-                    pshader->GetInterpolatorInputMask(program_cntl, regs.Get<reg::SQ_CONTEXT_MISC>(), param_gen_pos)
+-              : 0;
+ 
+   // Primitive type -> host topology.
+   const xe::PrimitiveType prim = draw.initiator.prim_type;
+@@ -1085,6 +1154,18 @@
+     }
+     ++stats_.unsupported_primitives;
+   };
++  // qos (patch 0129): what depends only on the state registers, the shaders and the primitive is worked out once and
++  // kept for the draws after it that change none of those (renderer.h, StateMemo).
++  StateMemo& memo = state_memo_;
++  const bool memo_same = state_memo_on_ && !expanded && SameState(regs, vshader, pshader);
++  auto kept = [&](uint32_t part) { return memo_same && !state_memo_check_ && (memo.have & part); };
++  auto keep = [&](uint32_t part) { memo.have |= state_memo_on_ && !expanded ? part : 0; };
++  // BOTS_GFX_STATE_MEMO=check: worked out every time and compared with what would have been reused.
++  auto check = [&](uint32_t part, bool equal) {
++    if (state_memo_check_ && memo_same && (memo.have & part)) CheckState(part, equal);
++  };
++  ++state_stats_.draws;
++  if (memo_same) ++state_stats_.same;
+   switch (prim) {
+     case xe::PrimitiveType::kLineList: topology = VK_PRIMITIVE_TOPOLOGY_LINE_LIST; break;
+     // A line loop's closing segment is left out.
+@@ -1114,14 +1195,25 @@
+   const bool index32 = draw.initiator.index_size == xe::IndexFormat::kInt32;
+ 
+   // Shader modifications (VulkanPipelineCache::GetCurrent*ShaderModification).
++  const auto clip = regs.Get<reg::PA_CL_CLIP_CNTL>();
++  uint32_t user_clip_planes = clip.clip_disable ? 0 : clip.ucp_ena;
++  const bool sync = !async_pipelines_ || !tracker_ || rect || point;
++  ShaderCache::Translation *vt = nullptr, *pt = nullptr;
++  if (kept(kStateShaders)) {
++    vt = memo.vt, pt = memo.pt, user_clip_planes = memo.user_clip_planes;  // both translated
++    profile.Mark(kPhaseShaders);
++  } else {
++  uint32_t param_gen_pos = UINT32_MAX;
++  const uint32_t interpolator_mask =
++      pshader ? vshader->writes_interpolators() &
++                    pshader->GetInterpolatorInputMask(program_cntl, regs.Get<reg::SQ_CONTEXT_MISC>(), param_gen_pos)
++              : 0;
+   const Translator& translator = shaders_->translator();
+   Translator::Modification vmod(translator.GetDefaultVertexShaderModification(
+       vshader->GetDynamicAddressableRegisterCount(program_cntl.vs_num_reg),
+       rect    ? rg::Shader::HostVertexShaderType::kRectangleListAsTriangleStrip
+       : point ? rg::Shader::HostVertexShaderType::kPointListAsTriangleStrip
+               : rg::Shader::HostVertexShaderType::kVertex));
+-  const auto clip = regs.Get<reg::PA_CL_CLIP_CNTL>();
+-  uint32_t user_clip_planes = clip.clip_disable ? 0 : clip.ucp_ena;
+   vmod.vertex.interpolator_mask = interpolator_mask;
+   vmod.vertex.user_clip_plane_cull =
+       !point && user_clip_planes && clip.ucp_cull_only_ena && props.shaderCullDistance;
+@@ -1157,8 +1249,6 @@
+   // Shaders are translated and pipelines created on worker threads; a draw whose aren't ready yet is skipped (a new
+   // effect shows up a few frames late instead of stalling the frame). Rectangle lists - XDK clears and screen-space
+   // passes, few and cheap - wait instead, as does everything when not live (replay, shadow: exact frames).
+-  const bool sync = !async_pipelines_ || !tracker_ || rect || point;
+-  ShaderCache::Translation *vt = nullptr, *pt = nullptr;
+   const Async vs_state = shaders_->Request(*vshader, vmod.value, vt, sync);
+   const Async ps_state = pshader ? shaders_->Request(*pshader, pmod.value, pt, sync) : Async::kReady;
+   if (vs_state == Async::kFailed || ps_state == Async::kFailed) {
+@@ -1172,6 +1262,12 @@
+     }
+     return;
+   }
++  if (!expanded) {
++  check(kStateShaders, memo.vt == vt && memo.pt == pt && memo.user_clip_planes == user_clip_planes);
++  memo.vt = vt, memo.pt = pt, memo.user_clip_planes = user_clip_planes;
++  keep(kStateShaders);
++  }
++  }
+ 
+   profile.Mark(kPhaseTracker);
+   // qos: BOTS_GFX_VFETCH_TRACE=1 prints, for the first 400 auto-indexed draws with vertex streams (not point lists) after 600 presents (menu text), the
+@@ -1302,12 +1398,29 @@
+   trace_textures_ = trace;
+   static const bool trace_signs = std::getenv("BOTS_TRACE_SIGNS") != nullptr;  // fetch swizzle/signs/exp_adjust
+   std::string trace_textures;
+-  uint32_t texture_swizzles[32], texture_signs[32];
++  uint32_t swizzle_storage[32], sign_storage[32];
++  uint32_t *texture_swizzles = swizzle_storage, *texture_signs = sign_storage;
+   // qos: fetch constants bound to resolve destinations (host images at the render scale), for the translator's
+   // textures_resolution_scaled (texture weights and fetch offsets on the host texel grid; SDK patch 0014).
+   uint32_t textures_resolution_scaled = 0;
++  // qos (0129): the last draw's textures again, when the game wrote no fetch constant since, the frame is the same
++  // (textures are marked used once a frame), no texture was dropped or changed (texture_memo_epoch_) and nothing was
++  // drawn or resolved elsewhere (write_clock_: resolve destinations are read here too).
++  const uint64_t fetch_version = draw.constant_writes ? draw.constant_writes[kFetchConstantGroup] + 1 : 0;
++  const bool textures_same = memo_same && (memo.have & kStateTextures) && !trace && fetch_version &&
++                             memo.fetch_version == fetch_version && memo.frame == frame_ &&
++                             memo.texture_epoch == texture_memo_epoch_ && memo.write_clock == write_clock_;
++  const bool textures_kept = textures_same && !state_memo_check_;
++  if (textures_same) ++state_stats_.textures;
++  bool texture_part_same = textures_kept;  // swizzles, signs and scaled textures in the system constants
++  if (textures_kept) {
++    texture_swizzles = memo.swizzles, texture_signs = memo.signs;
++    textures_resolution_scaled = memo.textures_scaled;
++  } else {
+   for (uint32_t i = 0; i < 32; ++i) texture_swizzles[i] = xe::XE_GPU_TEXTURE_SWIZZLE_RGBA, texture_signs[i] = 0;
++  }
+   draw_reads_.clear();
++  bool textures_keepable = !trace;  // every view can be had again without TextureView
+   // At most 32 fetch constants, two bindings each (3D-or-stacked fetches); fixed arrays, no allocation per draw.
+   using Views = std::array<VkImageView, 64>;
+   static_assert(sizeof(rg::xenos::xe_gpu_texture_fetch_t) == sizeof(TextureMemo::words));
+@@ -1388,6 +1501,7 @@
+           view = null_image->view;
+           if (texture) memoize = true, memo.texture = nullptr;
+         }
++        if (!memoize) textures_keepable = false;
+       }
+       if (memoize) {
+         std::memcpy(memo.words, &fetch, sizeof(memo.words));
+@@ -1443,8 +1557,36 @@
+     return;
+   }
+   Views vview_storage, pview_storage;
+-  const std::span<const VkImageView> vviews = texture_views(vtextures, vview_storage, 0),
+-                                     pviews = texture_views(ptextures, pview_storage, 1);
++  std::span<const VkImageView> vviews, pviews;
++  if (textures_kept) {
++    vviews = {memo.views[0].data(), vtextures.size()}, pviews = {memo.views[1].data(), ptextures.size()};
++    draw_reads_ = memo.reads;
++  } else {
++    const uint64_t epoch = texture_memo_epoch_;
++    vviews = texture_views(vtextures, vview_storage, 0), pviews = texture_views(ptextures, pview_storage, 1);
++    if (!expanded && state_memo_on_) {
++      texture_part_same = memo_same && (memo.have & kStateTextures) &&
++                          memo.textures_scaled == textures_resolution_scaled &&
++                          std::memcmp(memo.swizzles, texture_swizzles, sizeof(memo.swizzles)) == 0 &&
++                          std::memcmp(memo.signs, texture_signs, sizeof(memo.signs)) == 0;
++      if (textures_same) {
++        check(kStateTextures, texture_part_same && std::ranges::equal(vviews, std::span(memo.views[0].data(), vviews.size())) &&
++                                  std::ranges::equal(pviews, std::span(memo.views[1].data(), pviews.size())) &&
++                                  draw_reads_ == memo.reads);
++      }
++      memo.textures_scaled = textures_resolution_scaled;
++      std::memcpy(memo.swizzles, texture_swizzles, sizeof(memo.swizzles));
++      std::memcpy(memo.signs, texture_signs, sizeof(memo.signs));
++      std::ranges::copy(vviews, memo.views[0].begin());
++      std::ranges::copy(pviews, memo.views[1].begin());
++      memo.reads = draw_reads_;
++      // Something loaded on the way may have dropped a texture looked up before it: 0 is never the current epoch.
++      memo.texture_epoch = textures_keepable && epoch == texture_memo_epoch_ ? epoch : 0;
++      memo.fetch_version = fetch_version, memo.frame = frame_;
++      memo.push_current = false;  // until this draw's are pushed
++      keep(kStateTextures);
++    }
++  }
+ 
+   profile.Mark(kPhaseRing);
+   // B-218: a scene queued for this frame does what flushes (the n1 preload hold) here, not inside DrawSceneFill below.
+@@ -1466,17 +1608,46 @@
+   // Render targets.
+   const uint32_t color_mask = du::GetNormalizedColorMask(regs, pshader ? pshader->writes_color_targets() : 0);
+   Attachments attachments;
++  uint32_t width = UINT32_MAX, height = UINT32_MAX;
++  // Surface() also copies a surface's contents over from another one at the same place in EDRAM that was written since:
++  // reused only while nothing was written after the draw they were kept from (write_clock_).
++  const bool targets_same = memo.write_clock == write_clock_ && !expanded;
++  if (targets_same && kept(kStateTargets)) {
++    attachments = memo.attachments, width = memo.width, height = memo.height;
++  } else {
+   for (uint32_t i = 0; i < 4; ++i) {
+     if ((color_mask >> (4 * i)) & 0xF) attachments.color[i] = Surface(regs, false, i);
+   }
+   if (depth_control.z_enable || depth_control.stencil_enable) attachments.depth = Surface(regs, true, 0);
+-  uint32_t width = UINT32_MAX, height = UINT32_MAX;
+   for (Image* image : attachments.color) {
+     if (image) width = std::min(width, image->width), height = std::min(height, image->height);
+   }
+   if (attachments.depth) {
+     width = std::min(width, attachments.depth->width), height = std::min(height, attachments.depth->height);
+   }
++  if (!expanded) {
++  if (targets_same) {
++    check(kStateTargets, memo.attachments == attachments && memo.width == width && memo.height == height);
++  }
++  if (memo.width != width || memo.height != height) memo.have &= ~(kStateScissor | kStateDynamic | kStatePass);
++  if (memo.attachments != attachments) memo.have &= ~kStatePass;
++  memo.attachments = attachments, memo.width = width, memo.height = height, memo.write_clock = write_clock_;
++  // Not with two targets at one place in EDRAM: the draw itself then makes one newer than the other.
++  bool overlap = false;
++  uint32_t bases[5], base_count = 0;
++  for (uint32_t i = 0; i < 4; ++i) {
++    if (attachments.color[i]) {
++      bases[base_count++] = regs.Get<reg::RB_COLOR_INFO>(reg::RB_COLOR_INFO::rt_register_indices[i]).color_base;
++    }
++  }
++  if (attachments.depth) bases[base_count++] = regs.Get<reg::RB_DEPTH_INFO>().depth_base;
++  for (uint32_t i = 0; i < base_count; ++i) {
++    for (uint32_t j = 0; j < i; ++j) overlap |= bases[i] == bases[j];
++  }
++  memo.have &= ~kStateTargets;
++  if (!overlap) keep(kStateTargets);
++  }
++  }
+   if (width == UINT32_MAX) {
+     ++stats_.skipped_draws;  // nothing written
+     return;
+@@ -1684,13 +1855,29 @@
+   // Multisampled surfaces are drawn supersampled (Surface()): scale like the SDK's draw resolution scale.
+   uint32_t samples_x, samples_y;
+   SampleGrid(regs, samples_x, samples_y);
++  const auto depth_info = regs.Get<reg::RB_DEPTH_INFO>();
+   du::ViewportInfo viewport;
++  Translator::SystemConstants sc;
++  // The whole block is the last draw's when its per-draw part (below) is too, and no other draw made its own since.
++  const uint32_t vertex_range[3] = {regs.values[rg::XE_GPU_REG_VGT_INDX_OFFSET],
++                                    regs.values[rg::XE_GPU_REG_VGT_MIN_VTX_INDX],
++                                    regs.values[rg::XE_GPU_REG_VGT_MAX_VTX_INDX]};
++  const bool system_expected = memo_same && (memo.have & kStateConstants) && texture_part_same &&
++                               memo.system_version && memo.system_version == system_constants_version_ &&
++                               std::memcmp(memo.vertex_range, vertex_range, sizeof(vertex_range)) == 0;
++  const bool system_kept = system_expected && !state_memo_check_;
++  if (system_kept) {
++    viewport = memo.viewport;
++    sub_add(sub_.viewport_ns, sub_t);
++  } else {
++  if (kept(kStateConstants)) {
++    viewport = memo.viewport, sc = memo.constants;
++    sub_add(sub_.viewport_ns, sub_t);
++  } else {
+   du::GetHostViewportInfo(regs, samples_x, samples_y, false, props.maxViewportDimensions[0], props.maxViewportDimensions[1], true,
+                           depth_control, false, false, pshader && pshader->writes_depth(), viewport);
+   sub_add(sub_.viewport_ns, sub_t);
+-  Translator::SystemConstants sc;
+   std::memset(&sc, 0, sizeof(sc));
+-  if (scale_ != 1.0f) sc.textures_resolution_scaled = textures_resolution_scaled;
+   uint32_t flags = 0;
+   if (expanded && dma) {
+     flags |= Translator::kSysFlag_ComputeOrPrimitiveVertexIndexLoad;
+@@ -1710,7 +1897,6 @@
+                                            ? xe::MsaaSamples::k1X
+                                            : surface_info.msaa_samples;
+   flags |= uint32_t(msaa_samples) << Translator::kSysFlag_MsaaSamples_Shift;
+-  const auto depth_info = regs.Get<reg::RB_DEPTH_INFO>();
+   if (depth_info.depth_format == xe::DepthRenderTargetFormat::kD24FS8) flags |= Translator::kSysFlag_DepthFloat24;
+   const auto color_control = regs.Get<reg::RB_COLORCONTROL>();
+   const xe::CompareFunction alpha_func =
+@@ -1732,9 +1918,6 @@
+     std::memcpy(&sc.color_exp_bias[i], &scale_bits, 4);
+   }
+   sc.flags = flags;
+-  sc.vertex_base_index = regs.Get<int32_t>(rg::XE_GPU_REG_VGT_INDX_OFFSET);
+-  sc.vertex_index_min = regs.values[rg::XE_GPU_REG_VGT_MIN_VTX_INDX];
+-  sc.vertex_index_max = regs.values[rg::XE_GPU_REG_VGT_MAX_VTX_INDX];
+   {
+     float* plane = sc.user_clip_planes[0];
+     for (uint32_t planes = user_clip_planes; planes; planes &= planes - 1) {
+@@ -1755,14 +1938,28 @@
+     sc.point_screen_diameter_to_ndc_radius[0] = float(samples_x) / float(std::max(viewport.xy_extent[0], uint32_t(1)));
+     sc.point_screen_diameter_to_ndc_radius[1] = float(samples_y) / float(std::max(viewport.xy_extent[1], uint32_t(1)));
+   }
+-  for (uint32_t i = 0; i < 32; ++i) {
+-    sc.texture_swizzles[i >> 1] |= texture_swizzles[i] << (12 * (i & 1));  // used without view swizzles
+-    sc.texture_swizzled_signs[i >> 2] |= texture_signs[i] << (8 * (i & 3));
+-  }
+   sc.alpha_test_reference = regs.Get<float>(rg::XE_GPU_REG_RB_ALPHA_REF);
+   sc.alpha_to_mask = color_control.alpha_to_mask_enable ? (color_control.value >> 24) | (1u << 8) : 0;
+   sc.tessellation_factor_range_min = regs.Get<float>(rg::XE_GPU_REG_VGT_HOS_MIN_TESS_LEVEL) + 1.0f;
+   sc.tessellation_factor_range_max = regs.Get<float>(rg::XE_GPU_REG_VGT_HOS_MAX_TESS_LEVEL) + 1.0f;
++  if (!expanded) {
++  check(kStateConstants, std::memcmp(&memo.viewport, &viewport, sizeof(viewport)) == 0 &&
++                             std::memcmp(&memo.constants, &sc, sizeof(sc)) == 0);
++  memo.viewport = viewport;
++  std::memcpy(&memo.constants, &sc, sizeof(sc));
++  keep(kStateConstants);
++  }
++  }
++  // Per draw: the base vertex and index range, and the textures' part.
++  sc.vertex_base_index = regs.Get<int32_t>(rg::XE_GPU_REG_VGT_INDX_OFFSET);
++  sc.vertex_index_min = regs.values[rg::XE_GPU_REG_VGT_MIN_VTX_INDX];
++  sc.vertex_index_max = regs.values[rg::XE_GPU_REG_VGT_MAX_VTX_INDX];
++  if (scale_ != 1.0f) sc.textures_resolution_scaled = textures_resolution_scaled;
++  for (uint32_t i = 0; i < 32; ++i) {
++    sc.texture_swizzles[i >> 1] |= texture_swizzles[i] << (12 * (i & 1));  // used without view swizzles
++    sc.texture_swizzled_signs[i >> 2] |= texture_signs[i] << (8 * (i & 3));
++  }
++  }
+ 
+   // Constant buffers (VulkanCommandProcessor::UpdateBindings): float constants packed in use order.
+   const VkDeviceSize ubo_align = props.minUniformBufferOffsetAlignment;
+@@ -1819,13 +2016,18 @@
+     remember(index, key, shader);
+   };
+   // System constants are built per draw: compared by value.
+-  const bool same_system = last_system_constants_.size() == sizeof(sc) &&
+-                           std::memcmp(last_system_constants_.data(), &sc, sizeof(sc)) == 0;
++  const bool same_system = system_kept || (last_system_constants_.size() == sizeof(sc) &&
++                                           std::memcmp(last_system_constants_.data(), &sc, sizeof(sc)) == 0);
++  if (system_expected) check(kStateConstants, same_system);
+   if (!same_system) {
+     last_system_constants_.assign(reinterpret_cast<const uint8_t*>(&sc), reinterpret_cast<const uint8_t*>(&sc + 1));
+     ++system_constants_version_;
+   }
+-  put(Translator::kConstantBufferSystem, &sc, sizeof(sc), system_constants_version_);
++  if (!expanded) {
++    memo.system_version = system_constants_version_;
++    std::memcpy(memo.vertex_range, vertex_range, sizeof(vertex_range));
++  }
++  put(Translator::kConstantBufferSystem, last_system_constants_.data(), sizeof(sc), system_constants_version_);
+   sub_add(sub_.system_ns, sub_t);
+   put_floats(Translator::kConstantBufferFloatVertex, vshader, rg::XE_GPU_REG_SHADER_CONSTANT_000_X);
+   put_floats(Translator::kConstantBufferFloatPixel, pshader, rg::XE_GPU_REG_SHADER_CONSTANT_256_X);
+@@ -1962,10 +2164,12 @@
+     }
+   };
+   texture_set(sets[2], layout->textures_vertex, vviews, vsamplers, 0);
+-  texture_set(sets[3], layout->textures_pixel, pviews, psamplers, 1);
++  // qos (0129): the same pixel textures and samplers as the last push: decided at the binds, below.
++  const bool push_kept = textures_kept && layout->pixel_push && memo.push_current && push_memo_.layout == layout->layout;
++  if (!push_kept) texture_set(sets[3], layout->textures_pixel, pviews, psamplers, 1);
+   sub_add(sub_.sets_ns, sub_t);
+   if ((sets[2] == VK_NULL_HANDLE && !(vtextures.empty() && vsamplers.empty())) ||
+-      (sets[3] == VK_NULL_HANDLE && !push_pending && !(ptextures.empty() && psamplers.empty()))) {
++      (sets[3] == VK_NULL_HANDLE && !push_pending && !push_kept && !(ptextures.empty() && psamplers.empty()))) {
+     ++stats_.skipped_draws;
+     return;
+   }
+@@ -2000,6 +2204,10 @@
+   profile.Mark(kPhasePipeline);
+   // Pipeline (VulkanPipelineCache::GetCurrentStateDescription + EnsurePipelineCreated, simplified).
+   PipelineKey key;
++  if (kept(kStateKey)) {
++    std::memcpy(&key, &memo.key, sizeof(key));
++    key.layout = layout->layout, key.restart = restart;
++  } else {
+   std::memset(&key, 0, sizeof(key));
+   key.vs = vt;
+   key.ps = pt;
+@@ -2035,7 +2243,22 @@
+       }
+     }
+   }
++  if (!expanded) {
++  if (state_memo_check_) memo.key.layout = key.layout, memo.key.restart = key.restart;
++  check(kStateKey, std::memcmp(&memo.key, &key, sizeof(key)) == 0);
++  std::memcpy(&memo.key, &key, sizeof(key));
++  keep(kStateKey);
++  }
++  }
+   GpuMark(kGpuDraw);  // after any transfers Surface() recorded
++  uint32_t viewport_x1, viewport_y1, sx, sy, scissor_x1, scissor_y1;
++  VkRect2D scissor_rect;
++  bool bounded;
++  if (kept(kStateScissor)) {
++    const ScissorMemo& m = memo.scissor;
++    viewport_x1 = m.viewport_x1, viewport_y1 = m.viewport_y1, sx = m.sx, sy = m.sy;
++    scissor_x1 = m.x1, scissor_y1 = m.y1, scissor_rect = m.rect, bounded = m.bounded;
++  } else {
+   du::Scissor scissor;
+   du::GetScissor(regs, scissor);
+   // Guest samples -> host pixels (render scale), edge by edge.
+@@ -2045,20 +2268,20 @@
+     scissor.extent[i] = Host((scissor.offset[i] + scissor.extent[i]) * samples) - x0;
+     scissor.offset[i] = x0;
+   }
+-  const uint32_t viewport_x1 = Host(viewport.xy_offset[0] + viewport.xy_extent[0]);
+-  const uint32_t viewport_y1 = Host(viewport.xy_offset[1] + viewport.xy_extent[1]);
+-  const uint32_t sx = std::min(scissor.offset[0], width), sy = std::min(scissor.offset[1], height);
+-  VkRect2D scissor_rect{{int32_t(sx), int32_t(sy)},
+-                        {std::min(scissor.extent[0], width - sx), std::min(scissor.extent[1], height - sy)}};
++  viewport_x1 = Host(viewport.xy_offset[0] + viewport.xy_extent[0]);
++  viewport_y1 = Host(viewport.xy_offset[1] + viewport.xy_extent[1]);
++  sx = std::min(scissor.offset[0], width), sy = std::min(scissor.offset[1], height);
++  scissor_rect = {{int32_t(sx), int32_t(sy)},
++                  {std::min(scissor.extent[0], width - sx), std::min(scissor.extent[1], height - sy)}};
+   // How far this draw can write: fragments land inside scissor and viewport (Vulkan always clips x/y to the
+   // viewport), with some slack for wide points. Games leave the scissor wide open, so the viewport is the real bound.
+-  uint32_t scissor_x1 = sx + scissor_rect.extent.width, scissor_y1 = sy + scissor_rect.extent.height;
++  scissor_x1 = sx + scissor_rect.extent.width, scissor_y1 = sy + scissor_rect.extent.height;
+   if (viewport.xy_extent[0] && viewport.xy_extent[1]) {
+     scissor_x1 = std::min(scissor_x1, viewport_x1 + 16);
+     scissor_y1 = std::min(scissor_y1, viewport_y1 + 16);
+   }
+   // Screen-space draws (VTE off) get a viewport bigger than the surface: they don't shape the render area hint.
+-  bool bounded = viewport.xy_extent[0] && viewport.xy_extent[1] && viewport_x1 <= width && viewport_y1 <= height;
++  bounded = viewport.xy_extent[0] && viewport.xy_extent[1] && viewport_x1 <= width && viewport_y1 <= height;
+   // Except screen-space rectangle lists - XDK Clear() and the like, with the scissor wide open too - whose vertex
+   // shader passes positions (guest pixels) through: their rectangle is in the vertex data. Bounded by it (scissor
+   // included, so the draw stays defined if a shader didn't pass them through), they stop counting as covering the
+@@ -2073,6 +2296,13 @@
+       bounded = true;
+     }
+   }
++  if (!expanded) {
++  const ScissorMemo now{viewport_x1, viewport_y1, sx, sy, scissor_x1, scissor_y1, scissor_rect, bounded};
++  check(kStateScissor, now == memo.scissor);
++  memo.scissor = now;
++  keep(kStateScissor);
++  }
++  }
+   // Pass merging. UE3 marks stencil around each light's colour pass with depth-only draws (depth-only, colour,
+   // depth-only: three passes per light, ~45 lights a frame). So a draw whose targets are a subset of the open
+   // pass's runs in that pass with the extra attachments write-masked, and a depth-only pass also attaches the
+@@ -2080,6 +2310,17 @@
+   // surfaces, so an extra attachment can't be a feedback loop. The merged attachments must cover what this draw
+   // can write; BOTS_GFX_PASS_MERGE=0 turns it off.
+   Attachments pass = attachments;
++  uint32_t pass_width = width, pass_height = height;
++  bool pending = false;
++  VkPipeline pipeline = VK_NULL_HANDLE;
++  // qos (0129): the last draw's pass, still open, and its pipeline.
++  const bool pass_same = memo_same && (memo.have & kStatePass) && rendering_ && open_pass_ == memo.pass &&
++                         memo.restart == restart && memo.layout == layout->layout;
++  if (pass_same && !state_memo_check_) {
++    pass = memo.pass, pass_width = memo.pass_width, pass_height = memo.pass_height;
++    std::memcpy(&key, &memo.full_key, sizeof(key));
++    pipeline = memo.pipeline;
++  } else {
+   if (pass_merge_) {
+     auto covers = [&](const Image* image) {
+       return !image || (image->width >= scissor_x1 && image->height >= scissor_y1);
+@@ -2096,7 +2337,6 @@
+       pass.color = attachments.depth->companions;
+     }
+   }
+-  uint32_t pass_width = width, pass_height = height;
+   for (const Image* image : pass.color) {
+     if (image) pass_width = std::min(pass_width, image->width), pass_height = std::min(pass_height, image->height);
+   }
+@@ -2119,8 +2359,21 @@
+     if (no_blend) key.blend[i] = 0x00010001;
+   }
+ 
+-  bool pending = false;
+-  const VkPipeline pipeline = GetPipeline(key, sync, pending);
++  pipeline = GetPipeline(key, sync, pending);
++  if (!expanded) {
++    if (pass_same) {
++      check(kStatePass, pass == memo.pass && pass_width == memo.pass_width && pass_height == memo.pass_height &&
++                            pipeline == memo.pipeline && std::memcmp(&key, &memo.full_key, sizeof(key)) == 0);
++    }
++    memo.have &= ~kStatePass;
++    if (pipeline) {
++      memo.pass = pass, memo.pass_width = pass_width, memo.pass_height = pass_height;
++      std::memcpy(&memo.full_key, &key, sizeof(key));
++      memo.pipeline = pipeline, memo.restart = restart, memo.layout = layout->layout;
++      keep(kStatePass);
++    }
++  }
++  }
+   if (!pipeline) {
+     static int drop_log = [] { const char* v = std::getenv("BOTS_HYBRID_DROP_LOG"); return v ? std::atoi(v) : 0; }();
+     if (scene_fill_seq_ && drop_log > 0) {  // B-210 diagnostics: the draw that would carry the scene has no pipeline
+@@ -2218,6 +2471,13 @@
+   }
+   // qos (0115): the pixel textures pushed, unless the last push had the same layout and handles and nothing bound
+   // since. Recorded here, after the pass and its transfers (which bind other layouts and would disturb it).
++  if (push_kept) {
++    if (same_layout && push_memo_epoch_ == texture_sets_epoch_) {
++      if (draw_profile_) ++sub_.pushes_skipped;
++    } else {
++      push = push_memo_, push_pending = true;  // something else bound since: pushed again
++    }
++  }
+   if (push_pending) {
+     const uint32_t n = push.views + push.samplers;
+     const bool same = same_layout && push_memo_epoch_ == texture_sets_epoch_ && push_memo_.layout == push.layout &&
+@@ -2251,6 +2511,11 @@
+       });
+     }
+   }
++  if (expanded) {
++    if (push_pending) memo.push_current = false;  // push_memo_ is this draw's now
++  } else if (push_pending) {
++    memo.push_current = true;
++  }
+   // qos (0093): the draw's commands go to the worker as one packet (DrawPacket::Record), handed over at the draw
+   // (or, if the draw is dropped after this, with the binds alone: bound_pipeline_ and the bound sets assume them).
+   DrawPacket packet;
+@@ -2263,7 +2528,7 @@
+     DrawPacket* p;
+     bool armed = true;
+     ~BindsOnly() {
+-      if (armed) r->Rec([r = r, p = *p](VkCommandBuffer cmd) { p.Record(r->vk_, cmd, false); });
++      if (armed) r->Rec([r = r, p = *p](VkCommandBuffer cmd) { p.Record(r->vk_, cmd, nullptr, false); });
+     }
+   } binds_only{this, &packet};
+   bound_set_layout_ = layout->layout;
+@@ -2271,6 +2536,14 @@
+ 
+   profile.Mark(kPhaseRecord);
+   // Dynamic state (VulkanCommandProcessor::UpdateDynamicState).
++  uint32_t dyn_mask = 0;
++  // qos (0129): the state last set is the last draw's, and this draw's is the same: nothing to set.
++  const bool dynamic_same = !eds_ && memo_same && (memo.have & kStateDynamic) && memo.dynamic_current && dynamic_valid_;
++  if (!dynamic_same || state_memo_check_) {
++  DynamicState state;
++  if (!eds_ && kept(kStateDynamic)) {
++    state = memo.dynamic;
++  } else {
+   VkViewport vp{-1.0f, -1.0f, 1.0f, 1.0f, viewport.z_min, viewport.z_max};
+   if (viewport.xy_extent[0] && viewport.xy_extent[1]) {
+     // tbc: edge by edge, rounded as Host() rounds images, scissors and resolve rects. The SDK gives whole-pixel
+@@ -2336,7 +2609,7 @@
+   const auto ref_back = polygonal && depth_control.backface_enable
+                             ? regs.Get<reg::RB_STENCILREFMASK>(rg::XE_GPU_REG_RB_STENCILREFMASK_BF)
+                             : ref_front;
+-  DynamicState state{vp,
++  state = DynamicState{vp,
+                            scissor_rect,
+                            {bias_constant, bias_slope * xe::kPolygonOffsetScaleSubpixelUnit},
+                            {regs.Get<float>(rg::XE_GPU_REG_RB_BLEND_RED), regs.Get<float>(rg::XE_GPU_REG_RB_BLEND_GREEN),
+@@ -2359,11 +2632,16 @@
+     }
+     if (eds2_) e[14] = key.restart;
+   }
++  if (!eds_ && !expanded) {
++    check(kStateDynamic, std::memcmp(&memo.dynamic, &state, sizeof(state)) == 0);
++    memo.dynamic = state;
++    keep(kStateDynamic);
++  }
++  }
+   const DynamicState* last = dynamic_valid_ ? &dynamic_ : nullptr;
+   auto changed = [&](auto member) { return !last || std::memcmp(&(last->*member), &(state.*member), sizeof(state.*member)); };
+   // qos (0093): which dynamic states changed (bits 0-3: viewport, scissor, bias, blend; 4-9: stencil words), and
+   // one packet setting them.
+-  uint32_t dyn_mask = 0;
+   if (changed(&DynamicState::viewport)) dyn_mask |= 1;
+   if (changed(&DynamicState::scissor)) dyn_mask |= 2;
+   if (changed(&DynamicState::bias)) dyn_mask |= 4;
+@@ -2386,8 +2664,11 @@
+     if (eds_changed(10, 4)) dyn_mask |= 1u << 17;
+     if (eds2_ && eds_changed(14, 1)) dyn_mask |= 1u << 18;
+   }
+-  packet.dyn_mask = dyn_mask, packet.state = state;
++  if (dynamic_same) check(kStateDynamic, dyn_mask == 0);
+   dynamic_ = state, dynamic_valid_ = true;
++  memo.dynamic_current = !expanded && !eds_;
++  }
++  packet.dyn_mask = dyn_mask;
+ 
+   if (gpu_draw_labels_) {
+     char label[128];
+@@ -2552,7 +2833,12 @@
+     bound_pipeline_ = pipeline, dynamic_valid_ = true;
+   }
+   BeginDrawQuery();
+-  Rec([r = this, packet](VkCommandBuffer cmd) { packet.Record(r->vk_, cmd, true); });
++  // qos (0129): the dynamic state (dynamic_ is this draw's) only goes along when some of it changed.
++  if (packet.dyn_mask) {
++    Rec([r = this, packet, state = dynamic_](VkCommandBuffer cmd) { packet.Record(r->vk_, cmd, &state, true); });
++  } else {
++    Rec([r = this, packet](VkCommandBuffer cmd) { packet.Record(r->vk_, cmd, nullptr, true); });
++  }
+   EndDrawQuery();
+   ++stats_.draws;
+   for (Image* image : attachments.color) {
+@@ -2563,6 +2849,9 @@
+     if (attachments.color[i] && key.write_mask[i]) attachments.color[i]->written = ++write_clock_;
+   }
+   if (attachments.depth && (key.depth_write || key.stencil)) attachments.depth->written = ++write_clock_;
++  // qos (0129): this draw's own writes don't change its targets. A rectangle or point draw has none in the memo, so
++  // its writes leave the clocks apart and the next draw looks its targets up again.
++  if (!expanded) memo.write_clock = write_clock_;
+   // qos: 007 draws its 3D view at 1024x608 (2x MSAA), stretches it to 1024x720, then to the 1280x720 front buffer,
+   // both with a filter that reads whole guest texels, so above render scale 1 the scaled view still reached the
+   // screen at 1024 columns and 608 rows
+@@ -2797,13 +3086,15 @@
+   }
+ }
+ 
+-void Renderer::DrawPacket::Record(const Api& vk, VkCommandBuffer cmd, bool draw) const {
++void Renderer::DrawPacket::Record(const Api& vk, VkCommandBuffer cmd, const DynamicState* dynamic, bool draw) const {
+   if (bind_pipeline) vk.vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
+   vk.vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 0, 2, sets, offset_count, offsets.data());
+   for (uint32_t i = 2; i < 4; ++i) {
+     if (bind_mask & (1u << i)) vk.vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, i, 1, &sets[i], 0, nullptr);
+   }
+   if (!draw) return;
++  if (dyn_mask) {
++  const DynamicState& state = *dynamic;
+   if (dyn_mask & 1) vk.vkCmdSetViewport(cmd, 0, 1, &state.viewport);
+   if (dyn_mask & 2) vk.vkCmdSetScissor(cmd, 0, 1, &state.scissor);
+   if (dyn_mask & 4) vk.vkCmdSetDepthBias(cmd, state.bias[0], 0.0f, state.bias[1]);
+@@ -2832,6 +3123,7 @@
+     }
+     if (dyn_mask & (1u << 18)) vk.vkCmdSetPrimitiveRestartEnableEXT(cmd, e[14]);
+   }
++  }
+   if (indexed) {
+     vk.vkCmdBindIndexBuffer(cmd, index_buffer, index_offset, index_type);
+     vk.vkCmdDrawIndexed(cmd, count, 1, 0, 0, 0);
+diff --git a/src/gfx/vk/renderer.cpp b/src/gfx/vk/renderer.cpp
+--- a/src/gfx/vk/renderer.cpp
++++ b/src/gfx/vk/renderer.cpp
+@@ -1137,6 +1137,7 @@
+   for (auto& image : dummy_depths_) DestroyImage(*image);
+   dummy_depths_.clear();
+   surfaces_.clear();
++  state_memo_ = {};  // qos (patch 0129): it names surfaces
+   textures_.clear();
+   crops_.clear();
+   guest_textures_.clear();
+diff --git a/src/gfx/vk/renderer.h b/src/gfx/vk/renderer.h
+--- a/src/gfx/vk/renderer.h
++++ b/src/gfx/vk/renderer.h
+@@ -33,6 +33,7 @@
+ #include <utility>
+ #include <vector>
+ 
++#include <rex/graphics/util/draw.h>
+ #include <rex/ui/vulkan/mem_alloc.h>
+ 
+ #include "../pm4.h"
+@@ -738,6 +739,7 @@
+   void LogStreamDiag(double frames);
+   // qos (patch 0113): BOTS_DRAW_PROFILE=1 splits the constants and descriptors phases (time and outcomes).
+   void LogSubProfile(double frames);
++  void LogStateMemo(double frames);  // qos (patch 0129)
+   bool stream_diag() const { return stream_diag_; }
+ 
+  private:
+@@ -1126,11 +1128,10 @@
+     VkDescriptorSet sets[4] = {};
+     std::array<uint32_t, 8> offsets{};
+     uint32_t offset_count = 0, bind_mask = 0, dyn_mask = 0, count = 0;
+-    DynamicState state{};
+     VkBuffer index_buffer = VK_NULL_HANDLE;
+     VkDeviceSize index_offset = 0;
+     VkIndexType index_type = VK_INDEX_TYPE_UINT16;
+-    void Record(const Api& vk, VkCommandBuffer cmd, bool draw) const;
++    void Record(const Api& vk, VkCommandBuffer cmd, const DynamicState* dynamic, bool draw) const;
+   };
+   VkDescriptorPool persistent_pool_ = VK_NULL_HANDLE, transient_pool_ = VK_NULL_HANDLE;
+   VkDescriptorSet shared_set_ = VK_NULL_HANDLE;
+@@ -1210,6 +1211,63 @@
+   // 680M, the Deck) look the same in Vulkan and need the budget.
+   bool unified_memory_ = false;
+   uint64_t write_clock_ = 0;
++
++  // qos (patch 0129): what IssueDraw works out from the state registers, the shaders and the primitive alone, kept for
++  // the next draw when it changes none of them (SameState): shader variants, render targets, viewport and system
++  // constants, most of the pipeline key, the scissor and the dynamic state. BOTS_GFX_STATE_MEMO=0 off, =check compares.
++  enum : uint32_t {
++    kStateShaders = 1, kStateTargets = 2, kStateConstants = 4, kStateKey = 8, kStateScissor = 16, kStateDynamic = 32,
++    kStateTextures = 64, kStatePass = 128,
++  };
++  struct ScissorMemo {
++    uint32_t viewport_x1, viewport_y1, sx, sy, x1, y1;
++    VkRect2D rect;
++    bool bounded;
++    bool operator==(const ScissorMemo& o) const {
++      return viewport_x1 == o.viewport_x1 && viewport_y1 == o.viewport_y1 && sx == o.sx && sy == o.sy && x1 == o.x1 &&
++             y1 == o.y1 && std::memcmp(&rect, &o.rect, sizeof(rect)) == 0 && bounded == o.bounded;
++    }
++  };
++  struct StateMemo {
++    std::array<uint32_t, 86> registers{};
++    const void *vs = nullptr, *ps = nullptr;
++    uint32_t primitive = 0;
++    uint32_t have = 0;  // kState* parts
++    ShaderCache::Translation *vt = nullptr, *pt = nullptr;
++    uint32_t user_clip_planes = 0;
++    Attachments attachments;
++    uint32_t width = 0, height = 0;
++    uint64_t write_clock = 0;
++    rex::graphics::draw_util::ViewportInfo viewport{};
++    rex::graphics::SpirvShaderTranslator::SystemConstants constants{};
++    PipelineKey key;
++    ScissorMemo scissor{};
++    DynamicState dynamic{};
++    bool dynamic_current = false;  // dynamic_ (what the command buffer has) is `dynamic`
++    // Textures, while no fetch constant was written.
++    uint64_t fetch_version = 0, texture_epoch = 0, frame = 0;
++    std::array<std::array<VkImageView, 64>, 2> views{};
++    uint32_t swizzles[32] = {}, signs[32] = {}, textures_scaled = 0;
++    std::vector<Image*> reads;
++    bool push_current = false;  // push_memo_ holds these textures
++    // The system constants' per-draw part, and the version they became.
++    uint32_t vertex_range[3] = {};
++    uint64_t system_version = 0;
++    // The pass drawn in, the whole pipeline key and its pipeline.
++    Attachments pass;
++    uint32_t pass_width = 0, pass_height = 0;
++    PipelineKey full_key;
++    VkPipeline pipeline = VK_NULL_HANDLE;
++    VkPipelineLayout layout = VK_NULL_HANDLE;
++    bool restart = false;
++  };
++  StateMemo state_memo_;
++  bool state_memo_on_ = true, state_memo_check_ = false;
++  struct StateStats {
++    uint64_t draws = 0, same = 0, textures = 0, checked = 0, wrong = 0;
++  } state_stats_, state_stats_last_;
++  bool SameState(const rex::graphics::RegisterFile& regs, const void* vs, const void* ps);
++  void CheckState(uint32_t part, bool equal);
+   VkDescriptorSetLayout transfer_set_layout_ = VK_NULL_HANDLE;
+   VkPipelineLayout transfer_layout_ = VK_NULL_HANDLE;
+   VkShaderModule transfer_vs_ = VK_NULL_HANDLE;
