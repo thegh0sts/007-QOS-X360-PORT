@@ -33,8 +33,6 @@ detailed state of the work.
   game, so you can also edit them there: a change made in the file stays until you change that setting in the
   launcher.
 
-Not done yet: FSR 2/3.
-
 ## For players
 
 Build the launcher (see [installer/README.md](installer/README.md)), or use a release when there is one. Run
