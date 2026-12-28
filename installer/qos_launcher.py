@@ -214,6 +214,30 @@ MOST_BOTS = 11  # a match holds 12
 BOT_SKILLS = ["Easy", "Normal", "Hard", "Mixed", "Adapts to you"]
 BOT_SKILL = {"Mixed": 0, "Easy": 1, "Normal": 2, "Hard": 3, "Adapts to you": 4}
 BOT_SKILLS_WITH = ["Same", "Easy", "Normal", "Hard", "Mixed"]
+# Quality presets (user, 28 Dec), the tiles over the Display tab: name -> the settings it sets. Any other mix of these is
+# CUSTOM. Original is the defaults below. Quality's render resolution is the screen's own (quality_scale). Only the one
+# for built-in graphics sets the frame rate (_pick_preset gives the player's own back afterwards); its values come from the
+# logs of an Intel laptop (GitHub issue 13). V-sync, field of view and multiplayer aren't part of them.
+BUILT_IN = "Built-in graphics"
+CUSTOM = "Custom"
+PRESETS = {
+    BUILT_IN: {"render_scale": SCALES[1], "upscaling": UPSCALING[1], "game_msaa": False, "aa": "Off",
+               "texture_filtering": TEXTURE_FILTERING[0], "detail_distance": DETAIL_DISTANCE[0], "fps": "40"},
+    "Original": {"render_scale": SCALES[1], "upscaling": UPSCALING[0], "game_msaa": True, "aa": "Off",
+                 "texture_filtering": TEXTURE_FILTERING[0], "detail_distance": DETAIL_DISTANCE[0]},
+    "Balanced": {"render_scale": SCALES[2], "upscaling": UPSCALING[1], "game_msaa": True, "aa": "SMAA",
+                 "texture_filtering": TEXTURE_FILTERING[2], "detail_distance": DETAIL_DISTANCE[0]},
+    "Quality": {"render_scale": None, "upscaling": UPSCALING[1], "game_msaa": True, "aa": "SMAA",
+                "texture_filtering": TEXTURE_FILTERING[3], "detail_distance": DETAIL_DISTANCE[1]},
+}
+PRESET_WORDS = {
+    BUILT_IN: "For laptops and handhelds without a separate graphics card.",
+    "Original": "The picture as the game drew it in 2008.",
+    "Balanced": "A sharper picture for most graphics cards.",
+    "Quality": "The sharpest picture, at your screen's own resolution. For a strong graphics card.",
+    CUSTOM: "Your own mix. Change any of a preset's settings below and it's kept here.",
+}
+PRESET_KEYS = ("render_scale", "upscaling", "game_msaa", "aa", "texture_filtering", "detail_distance", "fps")
 DEFAULTS = {
     "display_mode": "Borderless",
     "screen_ratio": RATIOS[0],
@@ -235,6 +259,11 @@ DEFAULTS = {
     "fps": "60",
     "mp_fps": "60",
     "vsync": False,  # off: the least delay
+    # Quality presets: the player's own mix, for Custom; the frame rate before the preset for built-in graphics; and
+    # what the last preset changed, [before, after] ("Was 1080p" under those settings).
+    "custom_mix": {},
+    "fps_before_preset": "",
+    "before_preset": {},
     "fov": 65,
     "mp_fov": 65,
     "fps_counter": "Off",
@@ -990,6 +1019,13 @@ def output_size(s):
     return RES_SIZE.get(s["resolution"], (1280, 720))
 
 
+def quality_scale(s):
+    """The Quality preset's render resolution: the biggest that isn't bigger than the picture on the screen, and at
+    least the game's own."""
+    lines, own = output_size(s)[1], 540 if ultrawide(s) else 720
+    return max((x for x in SCALES[1:] if own * SCALE_FACTOR[x] <= lines), key=SCALE_FACTOR.get, default=SCALES[1])
+
+
 def window_size(s, screen):
     """Window size for windowed mode: the output size, shrunk (keeping its shape) to fit 85% of the screen."""
     w, h = output_size(s)
@@ -1105,6 +1141,12 @@ def game_gpu(choice):
     picked = next((d for d in _GPU_DETAILS if d[0] == choice), None) if choice != "Auto" else None
     picked = picked or next((d for d in _GPU_DETAILS if d[1] == 2), _GPU_DETAILS[0])  # 2: a discrete GPU
     return picked[0], picked[2]
+
+
+def built_in_graphics(choice):
+    """Whether the card the game will use (game_gpu) is the processor's own."""
+    found = game_gpu(choice)
+    return bool(found) and next((d[1] for d in _GPU_DETAILS if d[0] == found[0]), 0) == 1  # 1: an integrated GPU
 
 
 def gpu_index(name):
@@ -1715,6 +1757,7 @@ class SettingsView(ui.Shell):
                             "It may have been copied from another install. Reinstall to rebuild it.",
                             found=found or tr("an older build"), expected=expected))
         self._build_aside()
+        self._build_presets()
         for name in NAV:
             self.columns[name] = ui.Column(self)
         self._build_settings()
@@ -1907,6 +1950,11 @@ class SettingsView(ui.Shell):
             return
         settings = self.page_name == "Settings"
         name = self.tab if settings else self.page_name
+        preset = getattr(self.tip, "preset", None)
+        if preset and settings and name == "Display" and self.preset_strip.winfo_manager():
+            self._fill_preset_card(preset)
+            self._pack_aside([self.preset_card, self.tools])
+            return
         tip = self.tip if self.tip is not None and self.tip.on and self.tip.more else None
         title, words = (tip.title, tip.more) if tip else self._about(name)
         self.tip_card.title.configure(text=title)
@@ -1930,6 +1978,9 @@ class SettingsView(ui.Shell):
                     cards.append(card)
         wanted = cards + [self.tip_card] + ([self.tools] if settings else []) + \
             ([self.saved_note] if (settings and self.tab != "Control maps") or name == "Multiplayer" else [])
+        self._pack_aside(wanted)
+
+    def _pack_aside(self, wanted):
         if wanted != getattr(self, "_aside_now", None):
             for child in self.aside.winfo_children():
                 child.pack_forget()
@@ -1939,6 +1990,7 @@ class SettingsView(ui.Shell):
 
     def sized(self):
         """The window changed size: every row wraps in its new room."""
+        self._fit_presets()
         for page in self.pages.values():
             for item, _ in page.walk():
                 if item.row:
@@ -2013,6 +2065,7 @@ class SettingsView(ui.Shell):
             return
         words = self.search.get().lower().split()
         finding = bool(words) or self.only_changed
+        self._show_presets(self.page_name == "Settings" and self.tab == "Display" and not finding)
         found = changed_count = 0
         for name, page in self.pages.items():
             tab = name in SETTINGS_TABS
@@ -2141,6 +2194,8 @@ class SettingsView(ui.Shell):
         control = ui.Selector(row.ctl, labels, lambda: values.index(v.get()) if v.get() in values else 0,
                               lambda i: v.set(values[i]), v)
         self._put(row, control)
+        if key in PRESET_KEYS:
+            self.preset_rows.append((key, row, dict(zip(values, labels))))
 
     def _toggle(self, group, key, name, hint=None, more=None, invert=False):
         """On or off, as a choice of the two (user, 24 Dec). invert: stored the other way round (hide_achievements
@@ -2149,6 +2204,119 @@ class SettingsView(ui.Shell):
         row = self._row(group, name, hint, more, key)
         self._put(row, ui.Selector(row.ctl, [tr("Off"), tr("On")], lambda: int(bool(v.get()) != invert),
                                    lambda i: v.set(bool(i) != invert), v))
+        if key in PRESET_KEYS:
+            self.preset_rows.append((key, row, {False: tr("Off"), True: tr("On")}))
+
+    # quality presets ------------------------------------------------------
+    def _build_presets(self):
+        """The tiles between the page's title and its rows (Display only)."""
+        self.preset_strip = tk.Frame(self.main, bg=ui.BG)
+        tk.Label(self.preset_strip, text=tr("Quality preset"), font=ui.text(13, True), fg=ui.DIM, bg=ui.BG, bd=0,
+                 pady=0).pack(anchor="w", pady=ui.px((0, 6)))
+        line = tk.Frame(self.preset_strip, bg=ui.BG)
+        line.pack(fill="x")
+        self.preset_tiles, self.preset = {}, None
+        self.preset_card = ui.Card(self.aside)
+        for name in (*PRESETS, CUSTOM):
+            tile = self.preset_tiles[name] = ui.PresetTile(line, tr(name), lambda n=name: self._pick_preset(n))
+            tile.pack(side="left", padx=ui.px((0 if name == BUILT_IN else 10, 0)))
+            # As a row pointed at (point): the card at the right says what it sets.
+            tile.item = types.SimpleNamespace(on=True, preset=name, more="", title=tr(name),
+                                              page=types.SimpleNamespace(name="Display"))
+            for event in ("<Enter>", "<FocusIn>"):
+                tile.bind(event, lambda _e, i=tile.item: self.point(i), add="+")
+
+    def _preset_values(self, name):
+        """What a preset sets here: Quality's render resolution filled in, no settings this launcher doesn't show (Linux
+        has no upscaling)."""
+        s = {k: self.vars[k].get() for k in ("screen_ratio", "resolution", "uw_resolution")}
+        values = PRESETS[name] if name in PRESETS else self.s.get("custom_mix") or {}
+        return {k: quality_scale(s) if v is None else v for k, v in values.items() if k in self.vars}
+
+    def _in_use(self, values):
+        return bool(values) and all(self.vars[k].get() == v for k, v in values.items())
+
+    def _pick_preset(self, name):
+        now = {k: self.vars[k].get() for k in PRESET_KEYS if k in self.vars}
+        if name == self.preset:
+            return
+        if self.preset == CUSTOM:
+            self.s["custom_mix"] = dict(now)
+        wanted = self._preset_values(name)
+        if not wanted:  # Custom, and there's no mix of their own yet
+            return
+        if name == BUILT_IN:
+            self.s["fps_before_preset"] = now["fps"] if now["fps"] != wanted["fps"] else ""
+        elif name != CUSTOM and self.preset == BUILT_IN and self.s.get("fps_before_preset"):
+            wanted["fps"] = self.s["fps_before_preset"]
+        if name != BUILT_IN:
+            self.s["fps_before_preset"] = ""
+        self.s["before_preset"] = {k: [now[k], v] for k, v in wanted.items() if now[k] != v}
+        self.preset = name
+        for key, value in wanted.items():
+            if now[key] != value:
+                self.vars[key].set(value)
+        self.lay_out()
+
+    def _show_presets(self, shown):
+        """Which preset the settings are now, the tiles, and "Was ..." under what the last one changed."""
+        quality = self._preset_values("Quality")["render_scale"]
+        if self.preset == "Quality" and quality != self.quality_was and self.vars["render_scale"].get() == self.quality_was:
+            self.vars["render_scale"].set(quality)  # another output resolution: Quality stays the screen's own
+        self.quality_was = quality
+        self.preset = next((n for n in PRESETS if self._in_use(self._preset_values(n))), CUSTOM)
+        if self.preset == CUSTOM:
+            self.s["custom_mix"] = {k: self.vars[k].get() for k in PRESET_KEYS if k in self.vars}
+        labels = UW_SCALE_LABELS if self.vars["screen_ratio"].get() == RATIOS[1] else SCALE_LABELS
+        for name, tile in self.preset_tiles.items():
+            values = self._preset_values(name)
+            line = tr("Your own mix")
+            if name != CUSTOM:
+                line = labels[SCALES.index(values["render_scale"])]
+                if "fps" in values:
+                    line = tr("{render} · {fps} FPS", render=line, fps=values["fps"])
+                if name == BUILT_IN and built_in_graphics(self.vars["gpu"].get() if "gpu" in self.vars else
+                                                          self.s.get("gpu", "Auto")):
+                    line = tr("For this PC") + " · " + line
+            tile.set(on=name == self.preset, line=line)
+        # Until a setting is changed by hand, it says what it was before the preset.
+        before = {k: v for k, v in (self.s.get("before_preset") or {}).items()
+                  if k in self.vars and self.vars[k].get() == v[1]}
+        self.s["before_preset"] = before
+        for key, row, words in self.preset_rows:
+            note = getattr(row, "was_note", None)
+            if key not in before:
+                if note:
+                    note.pack_forget()
+                continue
+            if note is None:
+                note = row.was_note = row.note("", ui.text(12, True), ui.ACCENT_HOVER)
+            note.configure(text=tr("Was {value}", value=words.get(before[key][0], str(before[key][0]))))
+            note.pack(fill="x", pady=ui.px((1, 0)))
+        if shown:
+            self.preset_strip.pack(fill="x", pady=ui.px((0, 14)), before=self.list_area.master)
+        else:
+            self.preset_strip.pack_forget()
+
+    def _fit_presets(self):
+        width = (self.list_width + ui.px(ui.ASIDE_WIDTH + 44)) / ui.SCALE  # the tiles are sized at 100%
+        for tile in self.preset_tiles.values():
+            tile.widen(int((width - 10 * len(PRESETS)) / len(self.preset_tiles)))
+            tile.redraw()
+
+    def _fill_preset_card(self, name):
+        """The card at the right for a preset: each setting and what it becomes."""
+        values, pairs, wide = self._preset_values(name), [], self.vars["screen_ratio"].get() == RATIOS[1]
+        for key, row, words in self.preset_rows:
+            if key == "render_scale":
+                words = dict(zip(SCALES, UW_SCALE_LABELS if wide else SCALE_LABELS))
+            pair = (row.item.title, words.get(values.get(key), ""))
+            if key in values and pair not in pairs:  # the render resolution has a row for each screen ratio
+                pairs.append(pair)
+        self.preset_card.title.configure(text=tr(name))
+        self.preset_card.lines(pairs)
+        self.preset_card.paragraph(tr(PRESET_WORDS[name]))
+        self.preset_card.fit()
 
     def _slider(self, group, key, name, lo, hi, step, unit, hint=None, more=None):
         v = self.vars[key] = tk.IntVar(value=int(self.s[key]))
@@ -2177,6 +2345,8 @@ class SettingsView(ui.Shell):
 
     def _build_settings(self):
         info = self.info
+        self.preset_rows = []  # (key, row, its values' labels) of the settings in PRESET_KEYS
+        self.quality_was = None
         nothing = ui.wrapped(self.columns["Settings"].inner, tr("Nothing found. Try another word."), ui.text(15), ui.DIM,
                              ui.BG, ui.px(700))
         nothing.grid(row=0, column=0, sticky="ew", pady=ui.px(16))

@@ -297,6 +297,23 @@ class TabButton(Control):
             self.create_rectangle(2, self.h - 3, self.w - 2, self.h, fill=ACCENT if self.on else EDGE_HOVER, width=0)
 
 
+class PresetTile(Control):
+    """A quality preset: its name with a short line under it; the one in use on copper."""
+
+    def __init__(self, parent, words, command, width=150, size=21):
+        self.words, self.line, self.on = words, "", False
+        self.font, self.small = Font(parent, font=condensed(size)), Font(parent, font=text(13))
+        super().__init__(parent, width, 66, BG, command)
+        self.redraw()
+
+    def draw(self):
+        fill = ACCENT if self.on else BUTTON if self.hover else PANEL
+        round_rect(self, 0, 0, self.w - 1, self.h - 1, 10, fill=fill, outline="" if self.on else EDGE)
+        self.ring(10)
+        self.create_text(16, 24, text=self.words, anchor="w", fill=ON_ACCENT if self.on else FG, font=self.font)
+        self.create_text(16, 47, text=self.line, anchor="w", fill=ON_ACCENT if self.on else DIM, font=self.small)
+
+
 class ThemeButton(Control):
     """The sun (in dark, for light) or the moon (in light, for dark)."""
 
