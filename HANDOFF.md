@@ -1904,6 +1904,11 @@ copy of the own47 build, weren't rebuilt).
 
 ## Resume here
 
+- **Release 0.6.3 prepared (28 Dec, user):** QOS_RELEASE, launcher VERSION and GAME_VERSION 0.6.3 (installs rebuild), SDK bundle
+  **qos36** (native 0128 and 0129; the SDK's own patches unchanged): upload it to the "sdk" release before the tag. Notes
+  docs/releases/0.6.3.md: draw state reuse, V-sync, quality presets, 480p, Original edge smoothing. A full release, not a
+  second test one (user asked; the player it was for has left, and the renderer's own check covered five levels). Tag v0.6.3
+  on the release commit by its ID.
 - **Draw state reused between draws (28 Dec, native 0129, works, user: looks right; not released yet, needs a new SDK bundle):**
   92% of draws in the opera house change no state register, shader or primitive type, yet everything was worked out again
   for each. Now kept from the last draw: shader variants, targets, viewport, system constants, pipeline, pass, scissor,
