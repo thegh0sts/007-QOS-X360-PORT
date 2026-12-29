@@ -41,7 +41,7 @@ from qos_installer import (APP_NAME, IS_WINDOWS, LAUNCHER_HOME, InstallView, cle
                            hardware_summary, install_info_path, launcher_beside, make_root, make_shortcut, open_path,
                            plugin_glob, shortcut_state, start_game, style_title_bar, supported_editions)
 
-VERSION = "0.6.3"
+VERSION = "0.6.3-test1"
 # The last launcher version that changed the game itself: installs built before it are asked to rebuild.
 GAME_VERSION = "0.6.3"
 RELEASES_API = "https://api.github.com/repos/thegh0sts/007-QOS-X360-PORT/releases/latest"

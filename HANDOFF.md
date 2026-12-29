@@ -1945,6 +1945,14 @@ copy of the own47 build, weren't rebuilt).
   13.2-13.7 ms at 720p, 9.1-10.2 at 480p, both with the smoothing off. Preparing the shaders for 480p took 736 s there.
   Asked him for a run with V-sync and battery saver off. If it still dips, the next step is the renderer's CPU cost per draw.
   Not checked: cutscenes with the smoothing off. README "What to expect" and the notes' wait times written for 0.6.3.
+- **Test release 0.6.3-test1 prepared (29 Dec, user):** a GitHub pre-release, never `--latest`. Linux only: a Steam Deck player's
+  0.6.3 install stopped with "Some build tools are missing: CMake 3.25 or newer" with CMake 4.4 installed; their strace shows
+  `cmake --version` started and gone with exit code 1. PyInstaller's LD_LIBRARY_PATH: the launcher carries OpenSSL 3.0.2 (built
+  on Ubuntu 22.04), the system's CMake loaded it through libcurl and the loader stopped it ("version ... not found"). Clang
+  doesn't use it, so only CMake was missing. `_tool_version`, `linux_cxx23_ok`, the pkg-config check and `run_logged` now use
+  clean_env() on Linux (Windows as before). Reproduced and fixed in the cloud with a stand-in old libcrypto; not run on a Deck.
+  GAME_VERSION stays 0.6.3 and the SDK bundle qos36 (nothing in the game changed). Next: 0.6.4, not 0.6.3-anything. Wanted's
+  installer has the same check; Bourne and Eat Lead build in a container.
 - **Test release 0.6.2-test1 prepared (27 Dec, user):** a GitHub pre-release, never `--latest`, so the launcher doesn't offer it.
   Named after the release before it: version_key counts "-test1" as newer than the plain number, so 0.6.3-test1 would never
   be offered 0.6.3. SDK bundle **qos35** (native 0128). The 480p and edge smoothing options below. 0.6.3 next, with a new
