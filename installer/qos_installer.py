@@ -638,7 +638,7 @@ LINUX_PACKAGES = {
 
 def _tool_version(cmd):
     try:
-        out = subprocess.run(cmd, capture_output=True, text=True, timeout=20).stdout
+        out = subprocess.run(cmd, capture_output=True, text=True, timeout=20, env=clean_env()).stdout
     except (OSError, subprocess.SubprocessError):
         return None
     m = re.search(r"(\d+)\.(\d+)(?:\.(\d+))?", out)
@@ -666,7 +666,8 @@ def linux_cxx23_ok(cxx) -> bool:
         f = Path(d) / "t.cpp"
         f.write_text(src, encoding="utf-8")
         try:
-            r = subprocess.run([cxx, "-std=c++23", str(f), "-o", str(Path(d) / "t")], capture_output=True, timeout=120)
+            r = subprocess.run([cxx, "-std=c++23", str(f), "-o", str(Path(d) / "t")], capture_output=True, timeout=120,
+                               env=clean_env())
         except (OSError, subprocess.SubprocessError):
             return False
         return r.returncode == 0
@@ -800,7 +801,9 @@ class Installer:
 
     def run_logged(self, cmd, progress=None, cwd=None):
         self.log("> " + cmd)
-        env = dict(os.environ)
+        # Linux: without the launcher's own library folder, or the system's CMake loads the launcher's older OpenSSL
+        # and stops at once (SteamOS, 29 Dec: "CMake 3.25 or newer" missing with 4.4 installed).
+        env = dict(os.environ) if IS_WINDOWS else clean_env()
         env.pop("REXSDK_DIR", None)
         # Tool folders go first on PATH here, in the environment the command starts with, never as
         # `set "PATH=...;%PATH%"` in the command: cmd expands %PATH% when it reads the whole line,
@@ -987,7 +990,7 @@ class Installer:
             missing.append("pkg-config")
         else:
             for mod in LINUX_PKG_MODULES:
-                if subprocess.run(["pkg-config", "--exists", mod]).returncode != 0:
+                if subprocess.run(["pkg-config", "--exists", mod], env=clean_env()).returncode != 0:
                     missing.append(tr("the {module} development files", module=mod))
         if missing:
             raise InstallError(tr("Some build tools are missing: {missing}.\n\nInstall them, for example with:\n"
